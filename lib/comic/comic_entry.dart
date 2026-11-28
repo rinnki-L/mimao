@@ -30,6 +30,7 @@ import 'package:mimao/comic/history_service.dart';
 import 'package:mimao/comic/image_favorite_service.dart';
 import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/comic/keyword/keyword_settings_store.dart';
+import 'package:mimao/comic/library_api.dart';
 import 'package:mimao/comic/library_api_impl.dart';
 import 'package:mimao/comic/local_comic_content.dart';
 import 'package:mimao/comic/local_comic_service.dart';
@@ -105,6 +106,7 @@ class ComicModule implements AppModule {
     this.immersiveReaderBuilder,
     this.readerSettingsStoreFactory,
     this.keywordStore,
+    this.cbz,
   });
 
   final ComicDataSource dataSource;
@@ -177,6 +179,10 @@ class ComicModule implements AppModule {
   /// 生产由 app_registry 用 core 的 SettingsRepository 构造。
   final KeywordSettingsStore? keywordStore;
 
+  /// CBZ 合集导入 / 导回能力；null 时本地页不显示导入导出入口。
+  /// 生产由 app_registry 组装（file_picker 闸门 + 下载根目录）。
+  final ComicCbzApi? cbz;
+
   /// 关键词屏蔽会话控制器（懒创建，整个模块生命周期复用）。
   ComicKeywordController? _keywordController;
 
@@ -238,6 +244,7 @@ class ComicModule implements AppModule {
           ? null
           : () => _openImageFavorites(context),
       keywordController: keywordController,
+      cbz: cbz,
     );
   }
 

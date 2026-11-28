@@ -86,6 +86,22 @@ abstract interface class ComicLocalApi {
   Future<void> remove(ComicSummary item);
 }
 
+/// CBZ 批量导入结果：(成功数, 失败信息列表)。
+typedef ComicCbzImportResult = (int imported, List<String> failures);
+
+/// CBZ 合集导入 / 导回能力（本地漫画页入口）；null 时入口隐藏。
+///
+/// 导入把用户选的 .cbz/.zip 落成本地漫画（复用 comic_local 通路，幂等）；
+/// 导出把一部本地漫画打包成 .cbz 让用户保存。页面不 import 服务类，
+/// 只认这个窄接口（测试注入内存闸门 + 临时目录即可）。
+abstract interface class ComicCbzApi {
+  /// 让用户选 CBZ 文件并批量导入。单个失败不影响其它文件。
+  Future<ComicCbzImportResult> importPicked();
+
+  /// 导出一部本地漫画为 CBZ；返回保存路径，用户取消返回 null。
+  Future<String?> exportComic(ComicSummary item);
+}
+
 /// 主页/收藏页的数据入口。
 abstract interface class ComicLibraryApi {
   /// 已收藏，按收藏时间倒序。

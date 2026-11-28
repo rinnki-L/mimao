@@ -5,6 +5,8 @@
 /// 一侧而不是 pages/，保持「页面不 import 服务类」的分层。
 library;
 
+import 'package:mimao/comic/cbz/cbz_export_service.dart';
+import 'package:mimao/comic/cbz/cbz_import_service.dart';
 import 'package:mimao/comic/collect_service.dart';
 import 'package:mimao/comic/comic_models.dart';
 import 'package:mimao/comic/comic_projection.dart';
@@ -172,3 +174,21 @@ class ComicLibraryApiImpl
 
 /// 本地漫画条目的 [ComicRef]（供详情/阅读接线反查用）。
 ComicRef comicLocalRef(ComicLocalEntry entry) => entry.ref;
+
+/// CBZ 导入 / 导出服务 → [ComicCbzApi] 的适配（本地页入口）。
+class ComicCbzApiImpl implements ComicCbzApi {
+  ComicCbzApiImpl({required this.importService, required this.exportService});
+
+  final ComicCbzImportService importService;
+  final ComicCbzExportService exportService;
+
+  @override
+  Future<ComicCbzImportResult> importPicked() async {
+    final outcome = await importService.importPicked();
+    return (outcome.imported, outcome.failures);
+  }
+
+  @override
+  Future<String?> exportComic(ComicSummary item) =>
+      exportService.exportFor(item);
+}

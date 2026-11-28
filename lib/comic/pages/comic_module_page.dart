@@ -56,6 +56,7 @@ class ComicModulePage extends StatefulWidget {
     this.onDeleteSource,
     this.onOpenImageFavorites,
     this.keywordController,
+    this.cbz,
   });
 
   final ComicDataSource dataSource;
@@ -100,6 +101,9 @@ class ComicModulePage extends StatefulWidget {
 
   /// 本地漫画管理入口（主页「本地」卡片 + 本地详情打开）。
   final ComicLocalApi? localApi;
+
+  /// CBZ 合集导入 / 导回能力（本地页入口）；null 时入口隐藏。
+  final ComicCbzApi? cbz;
 
   /// 在线漫画下载能力（详情页章节下载按钮）。
   final ComicDownloadApi? downloads;
@@ -281,7 +285,11 @@ class _ComicModulePageState extends State<ComicModulePage> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: 'comic/local'),
-        builder: (_) => ComicLocalPage(local: api, onOpenDetail: _openDetail),
+        builder: (_) => ComicLocalPage(
+          local: api,
+          onOpenDetail: _openDetail,
+          cbz: widget.cbz,
+        ),
       ),
     );
     if (mounted) setState(() => _libraryRevision++);

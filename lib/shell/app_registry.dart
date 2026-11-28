@@ -7,7 +7,11 @@ import 'package:flutter/material.dart' show MaterialPageRoute;
 import 'package:flutter/widgets.dart' show Center, Text;
 import 'package:mimao/comic/collect_service.dart';
 import 'package:mimao/comic/comic_db.dart';
+import 'package:mimao/comic/cbz/cbz_export_service.dart';
+import 'package:mimao/comic/cbz/cbz_file_gate.dart';
+import 'package:mimao/comic/cbz/cbz_import_service.dart';
 import 'package:mimao/comic/comic_entry.dart';
+import 'package:mimao/comic/library_api_impl.dart';
 import 'package:mimao/comic/comic_models.dart';
 import 'package:mimao/comic/download_store.dart';
 import 'package:mimao/comic/pages/challenge_verify_page.dart';
@@ -306,6 +310,19 @@ Future<void> initAppModules({
         loadBytes: (url) => _fetchComicImageBytes(client, url),
         loadChapterImages: adapter.loadImagesForChapter,
       );
+      // CBZ 合集导入 / 导回：与下载共用根目录与内部库；闸门走 file_picker。
+      const cbzGate = FilePickerCbzFileGate();
+      final cbz = ComicCbzApiImpl(
+        importService: ComicCbzImportService(
+          local: localService,
+          rootDirectory: defaultComicDownloadDirectory,
+          gate: cbzGate,
+        ),
+        exportService: ComicCbzExportService(
+          localContent: localContent,
+          gate: cbzGate,
+        ),
+      );
       appModules[MediaType.comic] = ComicModule(
         dataSource: adapter,
         sourceRepository: adapter,
@@ -315,6 +332,7 @@ Future<void> initAppModules({
         // 本地漫画（主页「本地漫画」区块/本地详情/阅读）：下载与导入共用。
         localService: localService,
         localContent: localContent,
+        cbz: cbz,
         readLater: ComicReadLaterService(db),
         imageFavorites: ComicImageFavoriteService(db),
         downloads: downloads,

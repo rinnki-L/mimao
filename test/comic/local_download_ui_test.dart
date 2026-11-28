@@ -481,4 +481,91 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('本地页 CBZ 导入导出', () {
+    testWidgets('cbz 为 null 时两个入口都隐藏', (tester) async {
+      _usePhoneSize(tester);
+      final local = FakeLocalApi([_entry('l1', '本地甲', '第 1 话')]);
+      await tester.pumpWidget(_app(ComicLocalPage(local: local)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('comic-local-import-cbz')), findsNothing);
+      expect(find.byKey(const Key('local-export-l1')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('导入 CBZ：点右上角按钮调用导入并提示结果', (tester) async {
+      _usePhoneSize(tester);
+      final local = FakeLocalApi([_entry('l1', '本地甲', '第 1 话')]);
+      final cbz = FakeComicCbzApi();
+      await tester.pumpWidget(_app(ComicLocalPage(local: local, cbz: cbz)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('comic-local-import-cbz')), findsOneWidget);
+      expect(find.byKey(const Key('local-export-l1')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('comic-local-import-cbz')));
+      await tester.pumpAndSettle();
+
+      expect(cbz.importCalls, 1);
+      expect(find.text('已导入 1 部 CBZ 漫画'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('导出 CBZ：点条目右侧按钮调用导出并提示路径', (tester) async {
+      _usePhoneSize(tester);
+      final local = FakeLocalApi([_entry('l1', '本地甲', '第 1 话')]);
+      final cbz = FakeComicCbzApi();
+      await tester.pumpWidget(_app(ComicLocalPage(local: local, cbz: cbz)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('local-export-l1')));
+      await tester.pumpAndSettle();
+
+      expect(cbz.exportedIds, <String>['l1']);
+      expect(find.textContaining('已导出：'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('导入失败：提示失败信息，不崩页', (tester) async {
+      _usePhoneSize(tester);
+      final local = FakeLocalApi([_entry('l1', '本地甲', '第 1 话')]);
+      final cbz = FakeComicCbzApi(
+        result: const (0, <String>['坏.cbz: 不是有效的 CBZ']),
+      );
+      await tester.pumpWidget(_app(ComicLocalPage(local: local, cbz: cbz)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('comic-local-import-cbz')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('导入失败'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+/// CBZ 能力假实现：计数并返回预设结果。
+class FakeComicCbzApi implements ComicCbzApi {
+  FakeComicCbzApi({
+    this.result = const (1, <String>[]),
+    this.savedPath = '/fake-out/甲.cbz',
+  });
+
+  final ComicCbzImportResult result;
+  final String? savedPath;
+  int importCalls = 0;
+  final List<String> exportedIds = <String>[];
+
+  @override
+  Future<ComicCbzImportResult> importPicked() async {
+    importCalls++;
+    return result;
+  }
+
+  @override
+  Future<String?> exportComic(ComicSummary item) async {
+    exportedIds.add(item.id);
+    return savedPath;
+  }
 }
