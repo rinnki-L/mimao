@@ -51,4 +51,13 @@ void main() {
     );
     expect(restored.quickCollectImage, QuickCollectImage.off);
   });
+
+  test('saveImageDir 往返保留；缺字段按未设置处理', () {
+    const settings = ReaderSettings(saveImageDir: 'D:/pics');
+    final restored = ReaderSettings.deserialize(settings.serialize());
+    expect(restored.saveImageDir, 'D:/pics');
+
+    final legacy = ReaderSettings.deserialize('{"mode":"galleryLeftToRight"}');
+    expect(legacy.saveImageDir, '');
+  });
 }

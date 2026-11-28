@@ -21,6 +21,7 @@ void main() {
     WidgetTester tester, {
     ReaderSettings initial = const ReaderSettings(),
     VoidCallback? onClose,
+    Future<String?> Function()? onPickSaveDirectory,
   }) async {
     // 面板内容长，放大测试画布让 ListView 一次建出全部条目，便于断言。
     tester.view.physicalSize = const Size(1000, 2400);
@@ -38,6 +39,7 @@ void main() {
             initial: initial,
             onChanged: changes.add,
             onClose: onClose,
+            onPickSaveDirectory: onPickSaveDirectory,
           ),
         ),
       ),
@@ -255,5 +257,71 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(closed, isTrue);
+  });
+
+  group('存图默认目录', () {
+    testWidgets('未设置时显示占位文案与文件夹图标，没有清除按钮', (tester) async {
+      await pumpPanel(tester);
+
+      expect(find.byKey(const Key('reader-settings-save-dir')), findsOneWidget);
+      expect(find.text('默认保存目录'), findsOneWidget);
+      expect(find.textContaining('未设置'), findsOneWidget);
+      expect(
+        find.byKey(const Key('reader-settings-save-dir-clear')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('已设置时显示路径，点清除按钮退回未设置', (tester) async {
+      await pumpPanel(
+        tester,
+        initial: const ReaderSettings(saveImageDir: 'D:/pics'),
+      );
+
+      expect(find.text('D:/pics'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('reader-settings-save-dir-clear')));
+      await tester.pumpAndSettle();
+
+      expect(changes, hasLength(1));
+      expect(changes.single.saveImageDir, '');
+      expect(find.textContaining('未设置'), findsOneWidget);
+    });
+
+    testWidgets('点行触发注入的选择器，选中后落盘', (tester) async {
+      var pickCalls = 0;
+      await pumpPanel(
+        tester,
+        onPickSaveDirectory: () async {
+          pickCalls++;
+          return 'E:/shots';
+        },
+      );
+
+      await tester.tap(find.byKey(const Key('reader-settings-save-dir')));
+      await tester.pumpAndSettle();
+
+      expect(pickCalls, 1);
+      expect(changes.last.saveImageDir, 'E:/shots');
+      expect(find.text('E:/shots'), findsOneWidget);
+    });
+
+    testWidgets('选择器取消（null）不改设置', (tester) async {
+      await pumpPanel(tester, onPickSaveDirectory: () async => null);
+
+      await tester.tap(find.byKey(const Key('reader-settings-save-dir')));
+      await tester.pumpAndSettle();
+
+      expect(changes, isEmpty);
+    });
+
+    testWidgets('没注入选择器时点行无效但不崩', (tester) async {
+      await pumpPanel(tester);
+
+      await tester.tap(find.byKey(const Key('reader-settings-save-dir')));
+      await tester.pumpAndSettle();
+
+      expect(changes, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

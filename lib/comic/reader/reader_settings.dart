@@ -49,6 +49,7 @@ class ReaderSettings {
     this.volumeKeys = true,
     this.autoReadingInterval = 8,
     this.dimBrightness = 100,
+    this.saveImageDir = '',
   });
 
   final ReaderViewMode mode;
@@ -80,6 +81,11 @@ class ReaderSettings {
   final int autoReadingInterval; // 自动翻页秒数 1~20
   final int dimBrightness; // 阅读内遮罩亮度 20~100（100 = 不压暗）
 
+  /// 存图默认保存目录；空串 = 没设，保存时走「另存为」对话框。
+  /// 设置后存图直接写 `<目录>/<漫画标题>/<章名>_<页码3位>.<扩展名>`，
+  /// 不再每次弹窗；右键菜单「另存为」永远保留弹窗路径。
+  final String saveImageDir;
+
   ReaderSettings copyWith({
     ReaderViewMode? mode,
     bool? autoLayout,
@@ -105,6 +111,7 @@ class ReaderSettings {
     bool? volumeKeys,
     int? autoReadingInterval,
     int? dimBrightness,
+    String? saveImageDir,
   }) => ReaderSettings(
     mode: mode ?? this.mode,
     autoLayout: autoLayout ?? this.autoLayout,
@@ -131,6 +138,7 @@ class ReaderSettings {
     volumeKeys: volumeKeys ?? this.volumeKeys,
     autoReadingInterval: autoReadingInterval ?? this.autoReadingInterval,
     dimBrightness: dimBrightness ?? this.dimBrightness,
+    saveImageDir: saveImageDir ?? this.saveImageDir,
   );
 
   /// 该模式下每屏实际图数：连续/瀑布恒为 1。
@@ -162,6 +170,7 @@ class ReaderSettings {
     'volumeKeys': volumeKeys,
     'autoReadingInterval': autoReadingInterval,
     'dimBrightness': dimBrightness,
+    'saveImageDir': saveImageDir,
   };
 
   static ReaderSettings fromJson(Map<String, Object?> json) {
@@ -202,6 +211,7 @@ class ReaderSettings {
       volumeKeys: _bool(json['volumeKeys'], true),
       autoReadingInterval: _int(json['autoReadingInterval'], 8, 1, 20),
       dimBrightness: _int(json['dimBrightness'], 100, 20, 100),
+      saveImageDir: json['saveImageDir']?.toString() ?? '',
     );
   }
 

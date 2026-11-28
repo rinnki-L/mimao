@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -38,6 +39,7 @@ import 'reader_immersive_viewport.dart';
 import 'reader_layout_detect.dart';
 import 'reader_models.dart';
 import 'reader_progress.dart';
+import 'reader_save_image.dart';
 import 'reader_settings.dart';
 import 'reader_settings_panel.dart';
 import 'reader_view_mode.dart';
@@ -258,6 +260,8 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
         initial: _effectiveSettings,
         onChanged: _applySettings,
         onClose: () => Navigator.of(context).pop(),
+        onPickSaveDirectory: () =>
+            FilePicker.getDirectoryPath(dialogTitle: '选择存图默认目录'),
       ),
     );
     // 锁菜单时不能把面板藏掉后又不还原，否则解锁按钮也看不见。
@@ -375,6 +379,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
         const PopupMenuItem<String>(value: 'settings', child: Text('阅读设置')),
         const PopupMenuItem<String>(value: 'chapters', child: Text('章节目录')),
         const PopupMenuItem<String>(value: 'save', child: Text('保存当前图片')),
+        const PopupMenuItem<String>(value: 'saveAs', child: Text('另存为…')),
         PopupMenuItem<String>(
           value: 'fullscreen',
           child: Text(_fullscreen ? '退出全屏' : '全屏'),
@@ -397,6 +402,8 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
         await _openChapterMenu();
       case 'save':
         await _saveCurrentImage();
+      case 'saveAs':
+        await _saveCurrentImage(forceDialog: true);
       case 'fullscreen':
         await _toggleFullscreen();
       case 'auto':
@@ -608,7 +615,11 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
   }
 
   /// 保存当前显示的第一张图（翻页模式一屏多图时取左上/第一张）。
-  Future<void> _saveCurrentImage() async {
+  ///
+  /// 设置了默认保存目录时直接落盘（`<目录>/<漫画标题>/<章名>_<页码3位>`），
+  /// 不再每次弹窗；[forceDialog]（右键菜单「另存为」）或未设目录时走
+  /// 保存对话框，建议名带上漫画标题。
+  Future<void> _saveCurrentImage({bool forceDialog = false}) async {
     final current = await _viewport.currentImage();
     if (!mounted) return;
     if (current == null) {
@@ -618,6 +629,11 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
     final (bytes, url) = current;
     final extension = _imageExtension(url);
     final position = _reading.position;
+    final defaultDir = _settings.saveImageDir.trim();
+    if (!forceDialog && defaultDir.isNotEmpty) {
+      await _saveToDefaultDir(defaultDir, bytes, extension, position.page);
+      return;
+    }
     final fileName = _safeFileName(
       '${widget.title}_${_reading.chapterTitle}_${position.page}',
     );
@@ -631,6 +647,35 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
       if (!mounted || uri == null) return;
       final path = uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
       _showSnack('已保存：$path');
+    } on Object catch (error) {
+      if (mounted) _showSnack('保存失败：$error');
+    }
+  }
+
+  /// 直存默认目录：文件名按章节/页码（可排序），按漫画标题分子目录；
+  /// 同名覆盖（同一页重复保存幂等），父目录不存在就建。
+  Future<void> _saveToDefaultDir(
+    String defaultDir,
+    Uint8List bytes,
+    String extension,
+    int page,
+  ) async {
+    final fileName = readerSaveImageFileName(
+      chapterTitle: _reading.chapterTitle,
+      page: page,
+      extension: '.$extension',
+    );
+    final segments = readerSaveImagePathSegments(
+      saveDir: defaultDir,
+      comicTitle: widget.title,
+      fileName: fileName,
+    );
+    final path = p.joinAll(segments);
+    try {
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) _showSnack('已保存：$path');
     } on Object catch (error) {
       if (mounted) _showSnack('保存失败：$error');
     }
@@ -661,8 +706,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
     _ => 'image/jpeg',
   };
 
-  String _safeFileName(String name) =>
-      name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+  String _safeFileName(String name) => sanitizeReaderFileName(name);
 
   @override
   Widget build(BuildContext context) {

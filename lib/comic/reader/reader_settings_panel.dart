@@ -23,11 +23,17 @@ class ReaderSettingsPanel extends StatefulWidget {
     required this.initial,
     required this.onChanged,
     this.onClose,
+    this.onPickSaveDirectory,
   });
 
   final ReaderSettings initial;
   final ValueChanged<ReaderSettings> onChanged;
   final VoidCallback? onClose;
+
+  /// 选「存图默认目录」的缝：返回用户选的目录路径，取消返回 null。
+  /// null（如 widget 测试不注入）时入口仍显示，只是选择动作无效；
+  /// 清除目录不需要这个回调。
+  final Future<String?> Function()? onPickSaveDirectory;
 
   @override
   State<ReaderSettingsPanel> createState() => _ReaderSettingsPanelState();
@@ -35,6 +41,7 @@ class ReaderSettingsPanel extends StatefulWidget {
 
 class _ReaderSettingsPanelState extends State<ReaderSettingsPanel> {
   late ReaderSettings _settings = widget.initial;
+  bool _pickingSaveDir = false;
 
   @override
   void didUpdateWidget(covariant ReaderSettingsPanel oldWidget) {
@@ -219,12 +226,62 @@ class _ReaderSettingsPanelState extends State<ReaderSettingsPanel> {
                   _buildPreloadCount(theme),
                   _buildScrollSpeed(theme),
                   _buildAutoReadingInterval(theme),
+                  _sectionTitle(theme, '图片保存'),
+                  _buildSaveDirectory(theme),
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// 存图默认目录：设置后存图直接落盘（按漫画/章节/页码命名），
+  /// 不再每次弹「另存为」。清除按钮只在已设置时出现。
+  Widget _buildSaveDirectory(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final dir = _settings.saveImageDir.trim();
+    final picking = _pickingSaveDir;
+    return ListTile(
+      key: const Key('reader-settings-save-dir'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('默认保存目录'),
+      subtitle: Text(
+        dir.isEmpty ? '未设置（每次保存弹「另存为」）' : dir,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: picking
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : dir.isEmpty
+          ? const Icon(Icons.folder_open_outlined)
+          : IconButton(
+              key: const Key('reader-settings-save-dir-clear'),
+              tooltip: '清除默认目录',
+              icon: const Icon(Icons.close),
+              onPressed: () => _apply(_settings.copyWith(saveImageDir: '')),
+            ),
+      onTap: picking || widget.onPickSaveDirectory == null
+          ? null
+          : () async {
+              setState(() => _pickingSaveDir = true);
+              try {
+                final picked = await widget.onPickSaveDirectory!();
+                if (picked != null && picked.trim().isNotEmpty) {
+                  _apply(_settings.copyWith(saveImageDir: picked.trim()));
+                }
+              } finally {
+                if (mounted) setState(() => _pickingSaveDir = false);
+              }
+            },
     );
   }
 
