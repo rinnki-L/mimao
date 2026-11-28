@@ -357,6 +357,18 @@ class _KeywordRuleEditorState extends State<_KeywordRuleEditor> {
                     color: cs.onSurfaceVariant,
                   ),
                 ),
+                if (_mode == KeywordMatchMode.exactTag)
+                  Padding(
+                    key: const Key('comic-keyword-tag-limitation'),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      '当前列表数据源不含标签字段：标签规则只在试匹配中生效，'
+                      '搜索 / 收藏列表暂不按标签过滤。',
+                      style: theme.textTheme.bodySmall?.apply(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 SwitchListTile(
                   key: const Key('comic-keyword-ignore-case'),
                   contentPadding: EdgeInsets.zero,

@@ -84,6 +84,37 @@ void main() {
       expect(controller.rules.first.mode, KeywordMatchMode.wholeWord);
     });
 
+    testWidgets('标签完全匹配模式编辑时显示列表不生效的限制说明', (tester) async {
+      _usePhoneSize(tester);
+      // 用已有 exactTag 规则打开编辑器：避开下拉菜单覆盖层的命中测试坑，
+      // 断言的是同一段 UI 文案（模式为 exactTag 时必显）。
+      final controller = _controller([
+        const KeywordRule('BL', mode: KeywordMatchMode.exactTag),
+      ]);
+      await controller.load();
+      await tester.pumpWidget(
+        _app(ComicKeywordBlockingPage(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      // 列表态不显示限制说明。
+      expect(
+        find.byKey(const Key('comic-keyword-tag-limitation')),
+        findsNothing,
+      );
+
+      // 点规则进入编辑器（编辑器保留该规则的 exactTag 模式）。
+      await tester.tap(find.byKey(const Key('comic-keyword-rule-BL')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('comic-keyword-tag-limitation')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('搜索 / 收藏列表暂不按标签过滤'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('试匹配反例：文字包含但独立词不命中', (tester) async {
       _usePhoneSize(tester);
       final controller = _controller();
