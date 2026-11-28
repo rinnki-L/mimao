@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/novel/engine/explore_kinds.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
 import 'package:mimao/novel/models/novel_models.dart';
@@ -200,18 +201,17 @@ void main() {
     expect(find.byKey(const Key('novel-reader-nextChapter')), findsOneWidget);
   });
 
-  testWidgets('底栏圆角配置真正落到 Material 的 shape 上', (tester) async {
+  testWidgets('底栏圆角配置真正落到玻璃面板的裁剪圆角上', (tester) async {
     await _pump(tester, const NovelReaderSettings(menuBottomRadius: 0));
-    final panel = tester.widget<Material>(
+    final panel = tester.widget<MimaoGlassPanel>(
       find
           .ancestor(
             of: find.byKey(const Key('novel-reader-catalog')),
-            matching: find.byType(Material),
+            matching: find.byType(MimaoGlassPanel),
           )
           .first,
     );
-    final shape = panel.shape! as RoundedRectangleBorder;
-    expect(shape.borderRadius, BorderRadius.zero);
+    expect(panel.radius, BorderRadius.zero);
   });
 
   testWidgets('底栏放不下的动作收进「更多动作」，不静默消失', (tester) async {

@@ -2,13 +2,15 @@
 // 阅读器浮层组件：顶部栏、底部菜单面板、页脚。
 //
 // 颜色取自当前阅读背景（深底浅字 / 浅底深字），这是「覆盖在阅读画布上」
-// 的例外场景；面板本身用与背景同族的加深/提亮色，不用 ColorScheme 角色，
-// 否则选羊皮纸背景时会出现灰色面板。其余尺寸/圆角仍走 [MimaoRadii]。
+// 的例外场景；玻璃浮层的 tint 走 MimaoGlassPanel.tintOverride 传每书派生色
+// （背景/面板色 + MimaoGlass.tintAlpha），不用 ColorScheme 角色，否则选羊皮纸
+// 背景时会出现灰色面板。其余尺寸/圆角仍走 [MimaoRadii]。
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/glass.dart';
 import '../../core/theme.dart';
 import 'novel_click_actions.dart';
 import 'novel_menu_actions.dart';
@@ -77,8 +79,11 @@ class NovelReaderTopBar extends StatelessWidget {
       context: actionContext,
       compact: settings.titleBarCompact,
     );
-    return Material(
-      color: bg.withValues(alpha: 0.94),
+    // 通栏几何不动，只换材质；tint 传每书背景派生色（画布例外场景）。
+    return MimaoGlassPanel(
+      radius: BorderRadius.zero,
+      border: MimaoGlassBorder.mediaBottom,
+      tintOverride: bg.withValues(alpha: MimaoGlass.tintAlpha),
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -243,12 +248,9 @@ class NovelReaderBottomPanel extends StatelessWidget {
       showMore: true,
     );
 
-    return Material(
-      color: panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(settings.menuBottomRadiusValue),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return MimaoGlassPanel(
+      radius: BorderRadius.circular(settings.menuBottomRadiusValue),
+      tintOverride: panel.withValues(alpha: MimaoGlass.tintAlpha),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         child: Column(
@@ -1283,12 +1285,9 @@ class NovelReaderFloatingBar extends StatelessWidget {
     final text = novelReaderTextColor(settings);
     final secondary = novelReaderSecondaryColor(settings);
     final panel = novelReaderPanelColor(settings);
-    return Material(
-      color: panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(settings.menuBottomRadiusValue),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return MimaoGlassPanel(
+      radius: BorderRadius.circular(settings.menuBottomRadiusValue),
+      tintOverride: panel.withValues(alpha: MimaoGlass.tintAlpha),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Column(
