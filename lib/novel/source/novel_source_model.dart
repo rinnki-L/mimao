@@ -68,6 +68,12 @@ class NovelSourceRules {
   String get infoWordCount => _get('ruleBookInfo', 'wordCount');
   String get infoCanRename => _get('ruleBookInfo', 'canReName');
 
+  /// 详情页相关书模块定义（legado `ruleBookInfo.relatedBooks`，JSON 数组字符串）。
+  ///
+  /// 权威形态仍是书源原始 JSON；这里只把规则串取出来，解析在
+  /// `engine/related_books.dart`。空串表示书源没配相关书。
+  String get infoRelatedBooks => _get('ruleBookInfo', 'relatedBooks');
+
   String get tocPreUpdateJs => _get('ruleToc', 'preUpdateJs');
   String get tocChapterList => _get('ruleToc', 'chapterList');
   String get tocChapterName => _get('ruleToc', 'chapterName');

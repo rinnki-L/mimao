@@ -18,6 +18,7 @@ import 'package:mimao/novel/engine/explore_kinds.dart';
 import 'package:mimao/novel/engine/novel_http_client.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
 import 'package:mimao/novel/engine/source_capability.dart';
+import 'package:mimao/novel/engine/source_variables.dart';
 import 'package:mimao/novel/js/legado_js_host.dart';
 import 'package:mimao/novel/models/novel_models.dart';
 import 'package:mimao/novel/source/novel_source_model.dart';
@@ -48,6 +49,11 @@ class LegadoNovelEngine
   }) : _transport = transport ?? DioNovelHttpTransport();
 
   final NovelHttpTransport _transport;
+
+  /// 源级变量表：java.put/get 跨 search → detail → toc 阶段的唯一事实源，
+  /// 按源 key 隔离，生命周期随本引擎实例（不落库、不跨进程）。
+  final NovelSourceVariables sourceVariables = NovelSourceVariables();
+
   final Map<String, LegadoJsHost> _hosts = <String, LegadoJsHost>{};
   final Set<String> _loadedLibraries = <String>{};
   final Map<String, String> _warnings = <String, String>{};
@@ -506,10 +512,18 @@ class LegadoNovelEngine
         final value = await runner(
           formatJs,
           RuleJsContext(
-            callbacks: _analyzer(source),
+            callbacks: _analyzer(
+              source,
+              localVariables: <String, String>{
+                'gInt': '0',
+                'index': '${i + 1}',
+              },
+            ),
             result: chapter.title,
             chapterTitle: chapter.title,
             page: i + 1,
+            // 局部计数器绑定给 JS 全局（index/gInt）；analyzer 侧同源值，
+            // putRuleVariable 会识别这两个名字只写局部、不污染源级表。
             variables: <String, String>{'gInt': '0', 'index': '${i + 1}'},
             chapterInfo: <String, String>{
               'title': chapter.title,
@@ -1023,8 +1037,14 @@ class LegadoNovelEngine
     String? redirectUrl,
     Map<String, String>? bookInfo,
     NovelChapter? chapter,
+    Map<String, String>? localVariables,
   }) {
     final analyzer = LegadoRuleAnalyzer(
+      // 源级变量表贯穿所有阶段；局部覆盖（gInt/index）走 localVariables，
+      // 不写进持久表。
+      variables: localVariables,
+      sourceVariables: sourceVariables,
+      sourceKey: source.key,
       traceRule: (rule, summary) {
         _trace(NovelTraceKind.rule, rule, detail: summary);
         _flushJsLogs(source);
@@ -1050,7 +1070,12 @@ class LegadoNovelEngine
 
   LegadoJsHost _host(NovelBookSource source) => _hosts.putIfAbsent(
     source.key,
-    () => LegadoJsHost(transport: _transport, source: source),
+    () => LegadoJsHost(
+      transport: _transport,
+      source: source,
+      sourceVariables: sourceVariables,
+      sourceKey: source.key,
+    ),
   );
 
   Future<void> _loadLibrary(NovelBookSource source) async {

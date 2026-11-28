@@ -9,7 +9,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:mimao/core/theme.dart';
+import 'package:mimao/novel/engine/explore_kinds.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
+import 'package:mimao/novel/engine/related_books.dart';
 import 'package:mimao/novel/library_api.dart';
 import 'package:mimao/novel/local/local_book_service.dart';
 import 'package:mimao/novel/local/local_models.dart';
@@ -36,6 +38,7 @@ class NovelBookDetailPage extends StatefulWidget {
     this.history,
     this.localBooks,
     this.openRoute,
+    this.relatedBooksLoader,
   });
 
   final String bookId;
@@ -53,6 +56,15 @@ class NovelBookDetailPage extends StatefulWidget {
   /// 本地书门面：文件被移动/删除时给「重新定位文件」入口。
   final NovelLocalBookStorage? localBooks;
   final NovelRouteOpener? openRoute;
+
+  /// 相关书加载器（可选）：给书源代数模块 def 返回一组书；null 且书源配了
+  /// relatedBooks 时，页面用 [onlineEngine.exploreSource] 按发现规则加载。
+  /// 测试用它注入假数据，不联网。
+  final Future<List<NovelRelatedBookGroup>> Function(
+    NovelBookSource source,
+    List<NovelRelatedBookDef> defs,
+  )?
+  relatedBooksLoader;
 
   @override
   State<NovelBookDetailPage> createState() => _NovelBookDetailPageState();
@@ -184,6 +196,9 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
         // 探测本身出别的错不改变页面（真读正文时还会再报一次）。
       }
     }
+    // 相关书是可选增强：书源没配 relatedBooks 时完全不加载、不渲染空壳；
+    // 单个模块失败只跳过该模块，绝不影响详情/目录主流程。
+    final relatedBooks = await _loadRelatedBooks(source, book);
     final groups = await widget.collect?.groups() ?? const <String>[];
     return _DetailData(
       book: book,
@@ -195,7 +210,51 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
       source: source,
       isLocal: isLocal,
       missingPath: missingPath,
+      relatedBooks: relatedBooks,
     );
+  }
+
+  Future<List<NovelRelatedBookGroup>> _loadRelatedBooks(
+    NovelBookSource? source,
+    NovelSummary book,
+  ) async {
+    if (source == null) return const <NovelRelatedBookGroup>[];
+    final rules = source.ruleSet;
+    final defs = parseRelatedBookModules(rules.infoRelatedBooks);
+    if (defs.isEmpty) return const <NovelRelatedBookGroup>[];
+    try {
+      final groups = <NovelRelatedBookGroup>[];
+      final loader = widget.relatedBooksLoader;
+      if (loader != null) {
+        groups.addAll(await loader(source, defs));
+      } else {
+        final engine = widget.onlineEngine;
+        if (engine == null) return const <NovelRelatedBookGroup>[];
+        for (final def in defs) {
+          try {
+            final url = expandRelatedBookUrl(def.url, book.title);
+            final books = await engine.exploreSource(
+              source,
+              NovelExploreKind(name: def.title, url: url),
+            );
+            final filtered = filterCurrentBook(books, book);
+            if (filtered.isNotEmpty) {
+              groups.add(
+                NovelRelatedBookGroup(
+                  title: def.title.isEmpty ? '相关推荐' : def.title,
+                  books: filtered,
+                ),
+              );
+            }
+          } on Object {
+            // 单模块失败跳过。
+          }
+        }
+      }
+      return groups;
+    } on Object {
+      return const <NovelRelatedBookGroup>[];
+    }
   }
 
   void _reload() {
@@ -264,6 +323,24 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
       },
     );
     if (mounted) _reload();
+  }
+
+  /// 点相关书：用书条目里的地址打开新的详情页（同模块路由，不跨模块）。
+  Future<void> _openRelatedBook(_DetailData data, NovelSummary book) async {
+    if (book.bookUrl.isEmpty) return;
+    await openNovelRoute(
+      context,
+      widget.openRoute,
+      NovelRoute.bookInfo,
+      args: <String, Object?>{
+        'bookId': book.id,
+        'title': book.title,
+        'author': book.author,
+        'coverUrl': book.coverUrl,
+        'sourceKey': book.sourceKey,
+        'bookUrl': book.bookUrl,
+      },
+    );
   }
 
   Future<void> _setGroup(_DetailData data) async {
@@ -436,10 +513,79 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
                   )
                 else
                   const _TocBoundaryCard(),
+                for (final group in data.relatedBooks) ...<Widget>[
+                  const SizedBox(height: 20),
+                  _RelatedBooksCard(
+                    title: group.title,
+                    books: group.books,
+                    onTap: (book) => _openRelatedBook(data, book),
+                  ),
+                ],
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// 相关书区：复用 [NovelCard] / [NovelSectionHeader] / [NovelCoverStrip]
+/// 共用件，不另造样式。窄窗由横向 [NovelCoverStrip] 承载，不会溢出。
+class _RelatedBooksCard extends StatelessWidget {
+  const _RelatedBooksCard({
+    required this.title,
+    required this.books,
+    required this.onTap,
+  });
+
+  final String title;
+  final List<NovelSummary> books;
+  final void Function(NovelSummary book) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return NovelCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          NovelSectionHeader(icon: Icons.auto_stories_outlined, title: title),
+          const SizedBox(height: 10),
+          NovelCoverStrip(
+            itemCount: books.length,
+            itemBuilder: (context, index) {
+              final book = books[index];
+              return InkWell(
+                onTap: () => onTap(book),
+                child: SizedBox(
+                  width: 116,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      AspectRatio(
+                        aspectRatio: 2 / 3,
+                        child: NovelBookCover(
+                          url: book.coverUrl,
+                          title: book.title,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        book.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -572,6 +718,7 @@ class _DetailData {
     this.source,
     this.isLocal = false,
     this.missingPath,
+    this.relatedBooks = const <NovelRelatedBookGroup>[],
   });
 
   final NovelSummary book;
@@ -588,6 +735,9 @@ class _DetailData {
 
   /// 本地文件已不可读时的原路径（非 null = 渲染「重新定位文件」）。
   final String? missingPath;
+
+  /// 相关书分组（空 = 整块不渲染）。
+  final List<NovelRelatedBookGroup> relatedBooks;
 
   bool get collected => collect != null;
 }
