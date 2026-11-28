@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:mimao/core/glass.dart';
+import 'package:mimao/core/theme.dart';
 import 'package:mimao/shell/app.dart';
 import 'package:mimao/shell/network_settings.dart';
 import 'package:mimao/shell/shell_store.dart';
@@ -17,21 +19,32 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Drawer(
-    child: SafeArea(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-            child: Text('设置', style: Theme.of(context).textTheme.headlineSmall),
-          ),
-          const _AppearanceGroup(),
-          const Divider(),
-          const _NetworkGroup(),
-          const Divider(),
-          const _StorageGroup(),
-          const SizedBox(height: 24),
-        ],
+    // 抽屉本体透明，玻璃面板（左侧 r28 圆角）承担全部观感。
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    child: MimaoGlassPanel(
+      radius: const BorderRadius.horizontal(
+        left: Radius.circular(MimaoRadii.xl),
+      ),
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+              child: Text(
+                '设置',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            const _AppearanceGroup(),
+            const Divider(),
+            const _NetworkGroup(),
+            const Divider(),
+            const _StorageGroup(),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     ),
   );
