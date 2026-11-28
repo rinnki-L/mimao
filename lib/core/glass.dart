@@ -184,6 +184,10 @@ class _GlassEdgePainter extends CustomPainter {
 /// 对话框玻璃门面：与 SDK [showDialog] 同参，builder 结果包进 r28 玻璃面板，
 /// 并把 dialogTheme 背景压成透明——AlertDialog 的 Material 不再挡在玻璃前面。
 /// 迁移即改名，调用点结构不动；builder 里自绘背景的组件迁移时去掉自家背景色。
+///
+/// 结构必须是 Dialog(透明宿主) → 玻璃面板 → AlertDialog：DialogRoute 的 page
+/// 拿到的是全屏 tight 约束，玻璃面板直接当 page 会撑满整屏把整个页面霜化；
+/// 套一层 Dialog 后面板贴住 AlertDialog 的实际内容尺寸。
 Future<T?> showMimaoDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -204,16 +208,20 @@ Future<T?> showMimaoDialog<T>({
     routeSettings: routeSettings,
     anchorPoint: anchorPoint,
     traversalEdgeBehavior: traversalEdgeBehavior,
-    builder: (context) => MimaoGlassPanel(
-      radius: MimaoShapes.xl,
-      child: Builder(
-        builder: (context) => Theme(
-          data: Theme.of(context).copyWith(
-            dialogTheme: Theme.of(
-              context,
-            ).dialogTheme.copyWith(backgroundColor: Colors.transparent),
+    builder: (context) => Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: MimaoGlassPanel(
+        radius: MimaoShapes.xl,
+        child: Builder(
+          builder: (context) => Theme(
+            data: Theme.of(context).copyWith(
+              dialogTheme: Theme.of(
+                context,
+              ).dialogTheme.copyWith(backgroundColor: Colors.transparent),
+            ),
+            child: Builder(builder: builder),
           ),
-          child: Builder(builder: builder),
         ),
       ),
     ),

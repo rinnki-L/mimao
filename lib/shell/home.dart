@@ -106,6 +106,7 @@ class _EntryPage extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 IconButton.filledTonal(
+                  key: const Key('shell-library-gear'),
                   tooltip: '统一书架',
                   icon: const Icon(Icons.collections_bookmark_outlined),
                   onPressed: shellStore.openLibrary,
@@ -113,6 +114,8 @@ class _EntryPage extends StatelessWidget {
                 const SizedBox(width: 8),
                 Builder(
                   builder: (iconContext) => IconButton.filledTonal(
+                    // dev /tap 用 key 点按的唯一入口（齿轮是 Icon 按钮，无 Text 目标）。
+                    key: const Key('shell-settings-gear'),
                     tooltip: '设置',
                     icon: const Icon(Icons.settings_outlined),
                     onPressed: () => Scaffold.of(iconContext).openEndDrawer(),
