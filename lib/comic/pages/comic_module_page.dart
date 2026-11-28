@@ -19,6 +19,7 @@ import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/download_api.dart';
 import 'package:mimao/comic/engine/engine.dart' show ComicSourceCatalog;
+import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/comic/library_api.dart';
 import 'package:mimao/comic/pages/comic_category_page.dart';
 import 'package:mimao/comic/pages/comic_detail_page.dart';
@@ -53,6 +54,7 @@ class ComicModulePage extends StatefulWidget {
     this.onImportSource,
     this.onDeleteSource,
     this.onOpenImageFavorites,
+    this.keywordController,
   });
 
   final ComicDataSource dataSource;
@@ -115,6 +117,9 @@ class ComicModulePage extends StatefulWidget {
 
   /// 打开「图片收藏」页；null 时主页不显示该入口。
   final VoidCallback? onOpenImageFavorites;
+
+  /// 关键词屏蔽控制器；透传给搜索页（浏览页默认过滤）。
+  final ComicKeywordController? keywordController;
 
   @override
   State<ComicModulePage> createState() => _ComicModulePageState();
@@ -361,6 +366,7 @@ class _ComicModulePageState extends State<ComicModulePage> {
                   onOpenReadLater: _openReadLater,
                   onOpenLocalLibrary: _openLocalLibrary,
                   onOpenImageFavorites: widget.onOpenImageFavorites,
+                  keywordController: widget.keywordController,
                 ),
                 if (library != null)
                   ComicFavoritesPage(
@@ -368,6 +374,7 @@ class _ComicModulePageState extends State<ComicModulePage> {
                     showAppBar: !widget.embedded,
                     onOpenDetail: _openDetail,
                     refreshKey: _libraryRevision,
+                    keywordController: widget.keywordController,
                   )
                 else
                   const _NotWiredPage(

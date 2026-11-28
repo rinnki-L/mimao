@@ -20,6 +20,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
+import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/comic/library_api.dart';
 import 'package:mimao/comic/pages/comic_cover.dart';
@@ -42,6 +43,7 @@ class ComicHomePage extends StatefulWidget {
     this.onOpenReadLater,
     this.onOpenLocalLibrary,
     this.onOpenImageFavorites,
+    this.keywordController,
   });
 
   final ComicDataSource dataSource;
@@ -83,6 +85,9 @@ class ComicHomePage extends StatefulWidget {
 
   /// 打开「图片收藏」页；null 时不显示入口。
   final VoidCallback? onOpenImageFavorites;
+
+  /// 关键词屏蔽控制器；透传给搜索页（浏览页默认过滤）。
+  final ComicKeywordController? keywordController;
 
   @override
   State<ComicHomePage> createState() => _ComicHomePageState();
@@ -307,6 +312,7 @@ class _ComicHomePageState extends State<ComicHomePage> {
           builder: (_) => ComicSearchPage(
             dataSource: widget.dataSource,
             onOpenDetail: widget.onOpenDetail,
+            keywordController: widget.keywordController,
           ),
         ),
       ),

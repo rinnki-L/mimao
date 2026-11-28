@@ -8,7 +8,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:mimao/comic/data/comic_models.dart';
+import 'package:mimao/comic/keyword/keyword_controller.dart';
+import 'package:mimao/comic/keyword/keyword_filter.dart';
 import 'package:mimao/comic/library_api.dart';
+import 'package:mimao/comic/pages/comic_keyword_hidden_notice.dart';
 import 'package:mimao/comic/pages/comic_poster_card.dart';
 
 /// 收藏分区。
@@ -19,6 +22,7 @@ class ComicFavoritesPage extends StatefulWidget {
     this.showAppBar = true,
     this.onOpenDetail,
     this.refreshKey,
+    this.keywordController,
   });
 
   final ComicLibraryApi library;
@@ -30,6 +34,10 @@ class ComicFavoritesPage extends StatefulWidget {
   /// 外部变化信号：值变化即重读收藏列表（如从详情页返回后模块层自增）。
   final Object? refreshKey;
 
+  /// 关键词屏蔽控制器；个人列表默认不过滤，只有规则作用域为「全部列表」
+  /// 且总开关打开时才应用。null 时不过滤。
+  final ComicKeywordController? keywordController;
+
   @override
   State<ComicFavoritesPage> createState() => _ComicFavoritesPageState();
 }
@@ -40,7 +48,18 @@ class _ComicFavoritesPageState extends State<ComicFavoritesPage> {
   @override
   void initState() {
     super.initState();
+    widget.keywordController?.addListener(_refresh);
     _future = widget.library.collected();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.keywordController?.removeListener(_refresh);
+    super.dispose();
   }
 
   @override
@@ -71,6 +90,20 @@ class _ComicFavoritesPageState extends State<ComicFavoritesPage> {
             }
             final entries = snapshot.data ?? const <ComicLibraryEntry>[];
             if (entries.isEmpty) return const _FavoritesEmptyState();
+            final summaries = <ComicSummary>[
+              for (final e in entries) e.asSummary(),
+            ];
+            final controller = widget.keywordController;
+            final filtered = controller == null
+                ? ComicKeywordFilterResult(
+                    visible: summaries,
+                    hidden: const <(ComicSummary, KeywordMatch)>[],
+                  )
+                : filterComicsForDisplay(
+                    summaries,
+                    controller: controller,
+                    personalList: true,
+                  );
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Column(
@@ -79,12 +112,17 @@ class _ComicFavoritesPageState extends State<ComicFavoritesPage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      '共 ${entries.length} 部',
+                      '共 ${filtered.visible.length} 部',
                       style: Theme.of(context).textTheme.labelLarge?.apply(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
+                  if (controller != null)
+                    ComicKeywordHiddenNotice(
+                      hidden: filtered.hidden,
+                      controller: controller,
+                    ),
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: () async {
@@ -92,7 +130,7 @@ class _ComicFavoritesPageState extends State<ComicFavoritesPage> {
                         await _future;
                       },
                       child: ComicPosterGrid(
-                        items: [for (final e in entries) e.asSummary()],
+                        items: filtered.visible,
                         keyPrefix: 'favorite',
                         onOpen: widget.onOpenDetail,
                       ),
