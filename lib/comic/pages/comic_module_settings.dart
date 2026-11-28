@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/engine/engine.dart' show ComicSourceCatalog;
+import 'package:mimao/comic/keyword/keyword_controller.dart';
+import 'package:mimao/comic/pages/comic_keyword_blocking_page.dart';
 import 'package:mimao/comic/pages/comic_source_page.dart';
 import 'package:mimao/comic/search_history_service.dart';
 
@@ -16,6 +18,7 @@ class ComicModuleSettings extends StatefulWidget {
     this.sourceCatalog,
     this.onImportSource,
     this.onDeleteSource,
+    this.keywordController,
   });
 
   final ComicSourceRepository sourceRepository;
@@ -28,6 +31,9 @@ class ComicModuleSettings extends StatefulWidget {
   /// （与 ComicModulePage 的同名回调语义一致，两条入口路径行为对齐）。
   final ValueChanged<String>? onImportSource;
   final ValueChanged<ComicSourceInfo>? onDeleteSource;
+
+  /// 关键词屏蔽控制器；null 时不显示「关键词屏蔽」入口（测试旧路径零改动）。
+  final ComicKeywordController? keywordController;
 
   @override
   State<ComicModuleSettings> createState() => _ComicModuleSettingsState();
@@ -69,6 +75,17 @@ class _ComicModuleSettingsState extends State<ComicModuleSettings> {
     );
   }
 
+  void _openKeywordBlocking() {
+    final controller = widget.keywordController;
+    if (controller == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'comic/keyword-blocking'),
+        builder: (_) => ComicKeywordBlockingPage(controller: controller),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -80,6 +97,15 @@ class _ComicModuleSettingsState extends State<ComicModuleSettings> {
           icon: const Icon(Icons.source_outlined),
           label: const Text('打开源管理'),
         ),
+        if (widget.keywordController != null) ...<Widget>[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('comic-settings-keyword-blocking'),
+            onPressed: _openKeywordBlocking,
+            icon: const Icon(Icons.block_outlined),
+            label: const Text('关键词屏蔽'),
+          ),
+        ],
         const SizedBox(height: 8),
         OutlinedButton.icon(
           key: const Key('comic-settings-clear-history'),

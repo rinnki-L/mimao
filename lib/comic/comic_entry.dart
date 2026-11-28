@@ -27,6 +27,8 @@ import 'package:mimao/comic/download_api.dart';
 import 'package:mimao/comic/engine/engine.dart' show ComicSourceCatalog;
 import 'package:mimao/comic/history_service.dart';
 import 'package:mimao/comic/image_favorite_service.dart';
+import 'package:mimao/comic/keyword/keyword_controller.dart';
+import 'package:mimao/comic/keyword/keyword_settings_store.dart';
 import 'package:mimao/comic/library_api_impl.dart';
 import 'package:mimao/comic/local_comic_content.dart';
 import 'package:mimao/comic/local_comic_service.dart';
@@ -45,6 +47,7 @@ import 'package:mimao/comic/reader/reader_progress.dart';
 import 'package:mimao/comic/reader/reader_settings.dart' as reader;
 import 'package:mimao/comic/search_history_service.dart';
 import 'package:mimao/core/contract.dart';
+import 'package:mimao/core/settings.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -100,6 +103,7 @@ class ComicModule implements AppModule {
     this.imageCacheFactory,
     this.immersiveReaderBuilder,
     this.readerSettingsStoreFactory,
+    this.keywordStore,
   });
 
   final ComicDataSource dataSource;
@@ -168,6 +172,13 @@ class ComicModule implements AppModule {
   /// 阅读设置存储工厂；生产注入文件版，测试可注入内存版。
   final reader.ReaderSettingsStore Function()? readerSettingsStoreFactory;
 
+  /// 关键词屏蔽存储端口；null 时退化为内存实现（页面入口隐藏）。
+  /// 生产由 app_registry 用 core 的 SettingsRepository 构造。
+  final KeywordSettingsStore? keywordStore;
+
+  /// 关键词屏蔽会话控制器（懒创建，整个模块生命周期复用）。
+  ComicKeywordController? _keywordController;
+
   /// 内存回退缓存（懒创建，整个模块生命周期复用）。
   reader.ReaderImageCache? _fallbackCache;
 
@@ -225,6 +236,7 @@ class ComicModule implements AppModule {
       onOpenImageFavorites: imageFavorites == null
           ? null
           : () => _openImageFavorites(context),
+      keywordController: keywordController,
     );
   }
 
@@ -279,12 +291,22 @@ class ComicModule implements AppModule {
     );
   }
 
+  /// 关键词屏蔽控制器：优先用注入的存储端口；未注入时从历史服务持有的
+  /// 统一库（[LibraryRepository.db]，模块已注入、core 允许 import）派生
+  /// KV store——这样生产装配无需改 shell，测试也不碰插件/文件系统。
+  ComicKeywordController get keywordController =>
+      _keywordController ??= ComicKeywordController(
+        keywordStore ??
+            KvKeywordSettingsStore(SettingsRepository(history.library.db)),
+      );
+
   @override
   Widget buildSettings(BuildContext context) {
     return ComicModuleSettings(
       sourceRepository: sourceRepository,
       sourceCatalog: sourceCatalog,
       searchHistory: searchHistory,
+      keywordController: keywordController,
       // 与 buildHome 的模块页路径对齐：写操作后触发执行池对账（导入失败
       // 回滚池条目时，下次写操作能把仍存在的源补注册回来）。
       onImportSource: (url) => _syncSources(),

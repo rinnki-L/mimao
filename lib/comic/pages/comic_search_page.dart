@@ -2,6 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
+import 'package:mimao/comic/keyword/keyword_controller.dart';
+import 'package:mimao/comic/keyword/keyword_filter.dart';
+import 'package:mimao/comic/pages/comic_keyword_hidden_notice.dart';
 import 'package:mimao/comic/pages/comic_poster_card.dart'
     show ComicPosterGrid, ComicSectionHeader;
 
@@ -21,6 +24,7 @@ class ComicSearchPage extends StatefulWidget {
     required this.dataSource,
     this.showAppBar = true,
     this.onOpenDetail,
+    this.keywordController,
   });
 
   final ComicDataSource dataSource;
@@ -30,6 +34,9 @@ class ComicSearchPage extends StatefulWidget {
 
   /// 点结果卡片时回调；由模块层决定如何钻进详情页。
   final ValueChanged<ComicSummary>? onOpenDetail;
+
+  /// 关键词屏蔽控制器；null 时不过滤（既有调用方零改动）。
+  final ComicKeywordController? keywordController;
 
   @override
   State<ComicSearchPage> createState() => _ComicSearchPageState();
@@ -96,9 +103,15 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
   @override
   void initState() {
     super.initState();
+    widget.keywordController?.addListener(_refresh);
     _sourceKeys = widget.dataSource.availableSourceKeys();
     _historyFuture = widget.dataSource.recentSearchTerms();
     _future = _runQuery(_query);
+  }
+
+  /// 规则变更后重建结果（过滤在 build 时按最新快照计算，无需重新查询）。
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -117,6 +130,7 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
 
   @override
   void dispose() {
+    widget.keywordController?.removeListener(_refresh);
     _controller.dispose();
     super.dispose();
   }
@@ -296,8 +310,59 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
           }
           return _SearchEmptyState(query: _query);
         }
-        return _buildFlatResults(context, cs, view.items!);
+        final filtered = _filterForDisplay(view.items!);
+        if (filtered.visible.isEmpty && filtered.hidden.isNotEmpty) {
+          // 全部命中时保留结果区域 + 隐藏提示，而不是退化成"没找到"。
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.only(top: 4, bottom: 8),
+                child: Text('共 0 部', key: Key('search-flat-count')),
+              ),
+              _notice(filtered),
+              Expanded(
+                child: ComicPosterGrid(
+                  items: const <ComicSummary>[],
+                  keyPrefix: 'search-result',
+                  onOpen: widget.onOpenDetail,
+                ),
+              ),
+            ],
+          );
+        }
+        return _buildFlatResults(
+          context,
+          cs,
+          filtered.visible,
+          notice: _notice(filtered),
+        );
       },
+    );
+  }
+
+  /// 当前页的关键词过滤结果；控制器为 null 时原样返回。
+  ComicKeywordFilterResult _filterForDisplay(List<ComicSummary> items) {
+    final controller = widget.keywordController;
+    if (controller == null) {
+      return ComicKeywordFilterResult(
+        visible: items,
+        hidden: const <(ComicSummary, KeywordMatch)>[],
+      );
+    }
+    return filterComicsForDisplay(
+      items,
+      controller: controller,
+      personalList: false,
+    );
+  }
+
+  Widget _notice(ComicKeywordFilterResult result) {
+    final controller = widget.keywordController;
+    if (controller == null) return const SizedBox.shrink();
+    return ComicKeywordHiddenNotice(
+      hidden: result.hidden,
+      controller: controller,
     );
   }
 
@@ -305,19 +370,22 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
   Widget _buildFlatResults(
     BuildContext context,
     ColorScheme cs,
-    List<ComicSummary> results,
-  ) => Column(
+    List<ComicSummary> results, {
+    required Widget notice,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 8),
         child: Text(
           '共 ${results.length} 部',
+          key: const Key('search-flat-count'),
           style: Theme.of(
             context,
           ).textTheme.labelLarge?.apply(color: cs.onSurfaceVariant),
         ),
       ),
+      notice,
       Expanded(
         child: ComicPosterGrid(
           items: results,
@@ -405,16 +473,25 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
                 style: theme.textTheme.bodySmall?.apply(color: cs.error),
               ),
             ),
-          if (section.items.isNotEmpty)
-            ComicPosterGrid(
-              items: section.items,
-              // 卡片 key 沿用 search-result-<id>：既有调用方/测试用该 key 定位
-              // 结果卡片，分组只是外层包裹，不应破坏卡片级定位契约。不同源的
-              // 网格是不同父节点，key 不构成兄弟冲突。
-              keyPrefix: 'search-result',
-              onOpen: widget.onOpenDetail,
-              shrinkWrap: true,
-            ),
+          () {
+            final filtered = _filterForDisplay(section.items);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _notice(filtered),
+                if (filtered.visible.isNotEmpty)
+                  ComicPosterGrid(
+                    items: filtered.visible,
+                    // 卡片 key 沿用 search-result-<id>：既有调用方/测试用该 key 定位
+                    // 结果卡片，分组只是外层包裹，不应破坏卡片级定位契约。不同源的
+                    // 网格是不同父节点，key 不构成兄弟冲突。
+                    keyPrefix: 'search-result',
+                    onOpen: widget.onOpenDetail,
+                    shrinkWrap: true,
+                  ),
+              ],
+            );
+          }(),
         ],
       ),
     );
