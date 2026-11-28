@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/engine/explore_kinds.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
@@ -267,7 +268,7 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _toggleCollect(_DetailData data) async {
@@ -346,7 +347,7 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
   Future<void> _setGroup(_DetailData data) async {
     final api = widget.collect;
     if (api == null || data.collect == null) return;
-    final choice = await showDialog<String>(
+    final choice = await showMimaoDialog<String>(
       context: context,
       builder: (_) => _DetailGroupDialog(
         groups: data.groups,
@@ -366,7 +367,7 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
   Future<void> _clearHistory(_DetailData data) async {
     final api = widget.history;
     if (api == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('清空这本书的阅读记录？'),
@@ -408,7 +409,7 @@ class _NovelBookDetailPageState extends State<NovelBookDetailPage> {
   }
 
   Future<void> _removeLocal(_DetailData data) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('从本地移除《${data.book.title}》？'),

@@ -12,6 +12,8 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
+import 'package:mimao/core/theme.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../source/novel_source_importer.dart';
@@ -66,9 +68,14 @@ class _NovelSourceSitePageState extends State<NovelSourceSitePage> {
   void _toast(String message, {required bool error}) {
     final theme = Theme.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      mimaoGlassSnackBar(
         content: Text(message),
-        backgroundColor: error ? theme.colorScheme.errorContainer : null,
+        // 失败提示用 errorContainer 玻璃底；中性提示保持默认 tint。
+        tintOverride: error
+            ? theme.colorScheme.errorContainer.withValues(
+                alpha: MimaoGlass.tintAlpha,
+              )
+            : null,
       ),
     );
   }

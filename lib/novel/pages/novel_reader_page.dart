@@ -25,6 +25,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/gestures.dart'
     show PointerScrollEvent, TapGestureRecognizer;
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/bookmark/novel_bookmark_models.dart';
@@ -1636,7 +1637,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     final progress = ValueNotifier<int>(0);
     var dialogOpen = true;
     unawaited(
-      showDialog<void>(
+      showMimaoDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
@@ -1734,10 +1735,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         pageCount: pageMode ? pageCount : null,
       ),
     );
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0x00000000),
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.4),
       builder: (sheetContext) => _sheetTheme(
         Padding(
@@ -1786,10 +1786,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
           isVip: chapter.isVip,
         ),
     ];
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showMimaoModalSheet<int>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _sheetThemeData().colorScheme.surfaceContainerLow,
       showDragHandle: false,
       builder: (sheetContext) => _sheetTheme(
         NovelCatalogSheet(
@@ -1850,10 +1849,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     final titles = <String>[
       for (final chapter in detail.chapters) chapter.title,
     ];
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _sheetThemeData().colorScheme.surfaceContainerLow,
       showDragHandle: false,
       builder: (sheetContext) => _sheetTheme(
         NovelSearchSheet(
@@ -1947,10 +1945,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       return;
     }
     if (!mounted) return;
-    final hit = await showModalBottomSheet<NovelSourceHit>(
+    final hit = await showMimaoModalSheet<NovelSourceHit>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _sheetThemeData().colorScheme.surfaceContainerLow,
       showDragHandle: false,
       builder: (sheetContext) => _sheetTheme(
         NovelSourceSwitchSheet(
@@ -2009,7 +2006,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         if (!chapter.isVolume) chapter,
     ];
     if (chapters.isEmpty) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('缓存全本'),
@@ -2034,7 +2031,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     final navigator = Navigator.of(context);
     var dialogOpen = true;
     unawaited(
-      showDialog<void>(
+      showMimaoDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
@@ -2093,9 +2090,8 @@ class _NovelReaderPageState extends State<NovelReaderPage>
   Future<void> _openMore() async {
     _pauseAutoForSheet();
     _chromeVisible.value = false;
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showMimaoModalSheet<String>(
       context: context,
-      backgroundColor: _sheetThemeData().colorScheme.surfaceContainerLow,
       showDragHandle: false,
       builder: (sheetContext) => _sheetTheme(
         SafeArea(
@@ -2226,9 +2222,8 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     collectOverflow(settings.floatingBarMenu);
     _pauseAutoForSheet();
     _chromeVisible.value = false;
-    final picked = await showModalBottomSheet<NovelMenuActionDef>(
+    final picked = await showMimaoModalSheet<NovelMenuActionDef>(
       context: context,
-      backgroundColor: _sheetThemeData().colorScheme.surfaceContainerLow,
       showDragHandle: false,
       builder: (sheetContext) => _sheetTheme(
         SafeArea(
@@ -2291,7 +2286,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         '${_controller.bookPercent(page: pageMode ? page : null, pageCount: pageMode ? pageCount : null).toStringAsFixed(1)}%',
       ),
     ];
-    await showDialog<void>(
+    await showMimaoDialog<void>(
       context: context,
       builder: (context) {
         final theme = Theme.of(context);
@@ -2340,7 +2335,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   /// 阅读页内浮层跟随阅读背景明暗：深色画布上不弹浅色面板。

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/novel/library_api.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
 import 'package:mimao/novel/shelf/novel_cover_picker.dart';
@@ -48,7 +49,7 @@ Future<NovelBookMetaEdit?> showNovelBookMetaSheet(
   required List<NovelSeriesItem> series,
   required NovelCoverPicker coverPicker,
   required String bookId,
-}) => showDialog<NovelBookMetaEdit>(
+}) => showMimaoDialog<NovelBookMetaEdit>(
   context: context,
   builder: (_) => _NovelBookMetaDialog(
     title: title,

@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
 import 'package:mimao/novel/library_api.dart';
@@ -336,10 +337,9 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
     final sources = _allSources.isEmpty ? await _loadSources() : _allSources;
     if (!mounted) return;
     setState(() => _allSources = sources);
-    final next = await showModalBottomSheet<NovelSearchScope>(
+    final next = await showMimaoModalSheet<NovelSearchScope>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) => _SearchScopeSheet(
         sources: sources,
         initial: _scope,

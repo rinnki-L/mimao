@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/navigation.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/home/home_module_config.dart';
@@ -236,7 +237,7 @@ class _NovelHomePageState extends State<NovelHomePage> with RouteAware {
       _toast('阅读统计服务未启用，目标暂时不能保存。重启应用后再试。');
       return;
     }
-    final minutes = await showDialog<int>(
+    final minutes = await showMimaoDialog<int>(
       context: context,
       builder: (_) => NovelGoalDialog(initialMinutes: data.stats.goalMinutes),
     );
@@ -254,7 +255,7 @@ class _NovelHomePageState extends State<NovelHomePage> with RouteAware {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   /// 首页 WebDAV 卡：地址配置在弹层里做，备份/预览/恢复/撤销统一进备份中心。
@@ -267,9 +268,8 @@ class _NovelHomePageState extends State<NovelHomePage> with RouteAware {
       current = null;
     }
     if (!mounted) return;
-    final action = await showModalBottomSheet<_WebDavAction>(
+    final action = await showMimaoModalSheet<_WebDavAction>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _WebDavSheet(prefs: prefs, config: current),
     );
@@ -1341,7 +1341,7 @@ class _WebDavSheetState extends State<_WebDavSheet> {
     if (!config.isValid) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('请填入完整的 http(s) WebDAV 地址')),
+          mimaoGlassSnackBar(content: Text('请填入完整的 http(s) WebDAV 地址')),
         );
       }
       return;
@@ -1351,7 +1351,7 @@ class _WebDavSheetState extends State<_WebDavSheet> {
     if (saved.passwordSource == NovelPasswordSource.legacyKv) {
       // 不静默失败：安全存储不可用时说清楚，让用户决定要不要留密码。
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('本机安全存储不可用，密码暂时存在模块数据库里；可在备份中心清空密码')),
+        mimaoGlassSnackBar(content: Text('本机安全存储不可用，密码暂时存在模块数据库里；可在备份中心清空密码')),
       );
       return;
     }

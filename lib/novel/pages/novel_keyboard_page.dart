@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
@@ -60,7 +61,7 @@ class _NovelKeyboardPageState extends State<NovelKeyboardPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _save(NovelKeyboardConfig next) async {
@@ -73,7 +74,7 @@ class _NovelKeyboardPageState extends State<NovelKeyboardPage> {
   }
 
   Future<void> _addBinding() async {
-    final binding = await showDialog<NovelKeyboardBinding>(
+    final binding = await showMimaoDialog<NovelKeyboardBinding>(
       context: context,
       builder: (_) => _BindingDialog(existing: _config.bindings),
     );
@@ -108,7 +109,7 @@ class _NovelKeyboardPageState extends State<NovelKeyboardPage> {
   }
 
   Future<void> _resetDefaults() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('恢复默认键位？'),

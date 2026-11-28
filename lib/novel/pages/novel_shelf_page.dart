@@ -15,6 +15,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/navigation.dart';
 import 'package:mimao/core/theme.dart';
@@ -346,7 +347,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   void _selectAll(List<ShelfBook> books) {
@@ -412,7 +413,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       _toast('书架服务未启用，暂时不能管理分组。重启应用后再试。');
       return;
     }
-    final changed = await showDialog<bool>(
+    final changed = await showMimaoDialog<bool>(
       context: context,
       builder: (_) => _GroupManageDialog(collect: collect, groups: groups),
     );
@@ -425,7 +426,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       _toast('书架服务未启用，暂时不能管理系列。重启应用后再试。');
       return;
     }
-    final changed = await showDialog<bool>(
+    final changed = await showMimaoDialog<bool>(
       context: context,
       builder: (_) =>
           _SeriesManageDialog(collect: collect, series: data.series),
@@ -448,7 +449,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
         if (item.groupName != null && item.groupName!.isNotEmpty)
           item.groupName!,
     }.toList()..sort();
-    final choice = await showDialog<_GroupChoice>(
+    final choice = await showMimaoDialog<_GroupChoice>(
       context: context,
       builder: (_) => _GroupChoiceDialog(groups: groups),
     );
@@ -484,7 +485,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
     final selectedBooks = books
         .where((book) => _selected.contains(book.id))
         .toList();
-    final choice = await showDialog<_SeriesChoice>(
+    final choice = await showMimaoDialog<_SeriesChoice>(
       context: context,
       builder: (_) => _SeriesChoiceDialog(series: data.series),
     );
@@ -570,7 +571,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
   Future<void> _removeSelected(List<ShelfBook> books) async {
     if (_selected.isEmpty) return;
     final count = _selected.length;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('从书架移除 $count 本？'),
@@ -614,7 +615,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
   }
 
   Future<void> _removeOne(ShelfBook item) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('移除《${item.title}》？'),
@@ -1829,7 +1830,7 @@ class _GroupManageDialogState extends State<_GroupManageDialog> {
 
   Future<void> _rename(String from) async {
     final controller = TextEditingController(text: from);
-    final name = await showDialog<String>(
+    final name = await showMimaoDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('重命名分组'),
@@ -1866,13 +1867,13 @@ class _GroupManageDialogState extends State<_GroupManageDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('重命名失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('重命名失败：$error')));
       }
     }
   }
 
   Future<void> _delete(String name) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('删除分组「$name」？'),
@@ -1901,7 +1902,7 @@ class _GroupManageDialogState extends State<_GroupManageDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('删除失败：$error')));
       }
     }
   }
@@ -1974,7 +1975,7 @@ class _SeriesManageDialogState extends State<_SeriesManageDialog> {
 
   Future<void> _rename(NovelSeriesItem item) async {
     final controller = TextEditingController(text: item.name);
-    final name = await showDialog<String>(
+    final name = await showMimaoDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('重命名系列'),
@@ -2018,13 +2019,13 @@ class _SeriesManageDialogState extends State<_SeriesManageDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('重命名失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('重命名失败：$error')));
       }
     }
   }
 
   Future<void> _delete(NovelSeriesItem item) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('删除系列「${item.name}」？'),
@@ -2053,7 +2054,7 @@ class _SeriesManageDialogState extends State<_SeriesManageDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('删除失败：$error')));
       }
     }
   }

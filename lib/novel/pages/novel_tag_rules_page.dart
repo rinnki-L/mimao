@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/file_gate.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
@@ -80,7 +81,7 @@ class _NovelTagRulesPageState extends State<NovelTagRulesPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _apply() async {
@@ -108,7 +109,7 @@ class _NovelTagRulesPageState extends State<NovelTagRulesPage> {
   }
 
   Future<void> _edit([NovelTagRule? rule]) async {
-    final saved = await showDialog<NovelTagRule>(
+    final saved = await showMimaoDialog<NovelTagRule>(
       context: context,
       builder: (_) => _TagRuleDialog(rule: rule),
     );
@@ -136,7 +137,7 @@ class _NovelTagRulesPageState extends State<NovelTagRulesPage> {
   Future<void> _delete(NovelTagRule rule) async {
     final id = rule.id;
     if (id == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('删除标签规则「${rule.name}」？'),
@@ -163,7 +164,7 @@ class _NovelTagRulesPageState extends State<NovelTagRulesPage> {
   }
 
   Future<void> _import() async {
-    final text = await showDialog<String>(
+    final text = await showMimaoDialog<String>(
       context: context,
       builder: (_) => _TagImportDialog(fileGate: widget.fileGate),
     );

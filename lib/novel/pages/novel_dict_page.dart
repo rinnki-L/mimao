@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/dict/novel_dict_rule.dart';
@@ -90,7 +91,7 @@ class _NovelDictPageState extends State<NovelDictPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _query() async {
@@ -148,7 +149,7 @@ class _NovelDictPageState extends State<NovelDictPage> {
   }
 
   Future<void> _edit([NovelDictRule? rule]) async {
-    final saved = await showDialog<NovelDictRule>(
+    final saved = await showMimaoDialog<NovelDictRule>(
       context: context,
       builder: (_) => _DictRuleDialog(rule: rule),
     );
@@ -165,7 +166,7 @@ class _NovelDictPageState extends State<NovelDictPage> {
   Future<void> _delete(NovelDictRule rule) async {
     final id = rule.id;
     if (id == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('删除词典「${rule.name}」？'),
@@ -192,7 +193,7 @@ class _NovelDictPageState extends State<NovelDictPage> {
   }
 
   Future<void> _import() async {
-    final text = await showDialog<String>(
+    final text = await showMimaoDialog<String>(
       context: context,
       builder: (_) => _DictImportDialog(fileGate: widget.fileGate),
     );
@@ -550,7 +551,9 @@ class _ResultBlock extends StatelessWidget {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
-                      ..showSnackBar(const SnackBar(content: Text('链接已复制')));
+                      ..showSnackBar(
+                        mimaoGlassSnackBar(content: Text('链接已复制')),
+                      );
                   },
                 ),
             ],
@@ -580,11 +583,9 @@ Future<void> showNovelDictSheet(
   required NovelDictLookup lookup,
   ThemeData? theme,
 }) {
-  return showModalBottomSheet<void>(
+  return showMimaoModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: theme?.colorScheme.surfaceContainerLow,
     builder: (sheetContext) {
       final content = Padding(
         padding: EdgeInsets.fromLTRB(

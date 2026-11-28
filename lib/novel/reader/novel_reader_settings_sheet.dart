@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 
 import '../../core/theme.dart';
 import 'novel_click_actions.dart';
@@ -411,12 +412,12 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
       setState(() {});
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已清理 $removed 段朗读缓存')));
+      ).showSnackBar(mimaoGlassSnackBar(content: Text('已清理 $removed 段朗读缓存')));
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('清理缓存失败：$error')));
+      ).showSnackBar(mimaoGlassSnackBar(content: Text('清理缓存失败：$error')));
     } finally {
       if (mounted) {
         await _loadTtsCacheStats();
@@ -1876,10 +1877,9 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
   }
 
   Future<void> _openClickZones() async {
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0x00000000),
       builder: (sheetContext) => Theme(
         data: Theme.of(context),
         child: Padding(
@@ -2775,7 +2775,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
   // ── 弹窗 ──────────────────────────────────────────────────────────────
   Future<void> _pickFont() async {
     var importRequested = false;
-    final picked = await showDialog<NovelReaderFont>(
+    final picked = await showMimaoDialog<NovelReaderFont>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('正文字体'),
@@ -2845,7 +2845,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
     if (!mounted) return;
     if (font == null) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('字体导入失败，请确认文件是有效的 .ttf/.otf')),
+        mimaoGlassSnackBar(content: Text('字体导入失败，请确认文件是有效的 .ttf/.otf')),
       );
       return;
     }
@@ -2884,7 +2884,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
       0xFFDCE8D5,
       0xFFE7E3F5,
     ];
-    final picked = await showDialog<int>(
+    final picked = await showMimaoDialog<int>(
       context: context,
       builder: (context) {
         final scheme = Theme.of(context).colorScheme;
@@ -2934,7 +2934,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
       ('适中', 260),
       ('优雅', 400),
     ];
-    final picked = await showDialog<int>(
+    final picked = await showMimaoDialog<int>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('翻页动画速度'),
@@ -2960,7 +2960,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
 
   Future<void> _pickMargins() async {
     var padding = _settings.horizontalPadding;
-    final picked = await showDialog<double>(
+    final picked = await showMimaoDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('页边距'),

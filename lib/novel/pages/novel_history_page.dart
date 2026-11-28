@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/novel/library_api.dart';
 import 'package:mimao/novel/models/novel_models.dart';
 import 'package:mimao/novel/pages/novel_routes.dart';
@@ -67,7 +68,7 @@ class _NovelHistoryPageState extends State<NovelHistoryPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _openBook(NovelHistoryItem item) async {
@@ -95,7 +96,7 @@ class _NovelHistoryPageState extends State<NovelHistoryPage> {
   Future<void> _remove(NovelHistoryItem item) async {
     final api = widget.history;
     if (api == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('删除《${item.book.title}》的阅读记录？'),
@@ -125,7 +126,7 @@ class _NovelHistoryPageState extends State<NovelHistoryPage> {
   Future<void> _clearAll() async {
     final api = widget.history;
     if (api == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('清空全部阅读记录？'),

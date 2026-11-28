@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/booklist_io.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
@@ -130,9 +131,8 @@ class _NovelModulePageState extends State<NovelModulePage> {
   Future<void> _openSettings() async {
     final settingsTab = widget.settingsTab;
     if (settingsTab == null) return;
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SingleChildScrollView(

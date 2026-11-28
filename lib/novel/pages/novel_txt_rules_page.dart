@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/novel/local/local_book_service.dart';
 import 'package:mimao/novel/local/local_txt.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
@@ -38,7 +39,7 @@ class _NovelTxtRulesPageState extends State<NovelTxtRulesPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _toggle(NovelTxtRule rule, bool enabled) async {
@@ -65,7 +66,7 @@ class _NovelTxtRulesPageState extends State<NovelTxtRulesPage> {
       _toast('规则仓库未启用，暂时不能编辑。重启应用后再试。');
       return;
     }
-    final result = await showDialog<NovelTxtRule>(
+    final result = await showMimaoDialog<NovelTxtRule>(
       context: context,
       builder: (_) => _TxtRuleEditDialog(rule: rule),
     );
@@ -81,7 +82,7 @@ class _NovelTxtRulesPageState extends State<NovelTxtRulesPage> {
   Future<void> _delete(NovelTxtRule rule) async {
     final storage = widget.rules;
     if (storage == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('删除规则「${rule.name}」？'),

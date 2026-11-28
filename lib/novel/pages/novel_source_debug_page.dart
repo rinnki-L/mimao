@@ -14,6 +14,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/debug/novel_engine_trace.dart';
@@ -204,7 +205,7 @@ class _NovelSourceDebugPageState extends State<NovelSourceDebugPage>
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('已复制$label')));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text('已复制$label')));
   }
 
   @override

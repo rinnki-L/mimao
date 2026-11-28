@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/library_api.dart';
 import 'package:mimao/novel/pages/novel_highlight_rules_page.dart';
@@ -137,7 +138,7 @@ class _NovelSettingsPageState extends State<NovelSettingsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _editGoal(int initial) async {
@@ -146,7 +147,7 @@ class _NovelSettingsPageState extends State<NovelSettingsPage> {
       _toast('阅读统计服务未启用，目标暂时不能保存。重启应用后再试。');
       return;
     }
-    final minutes = await showDialog<int>(
+    final minutes = await showMimaoDialog<int>(
       context: context,
       builder: (_) => NovelGoalDialog(initialMinutes: initial),
     );
@@ -181,7 +182,7 @@ class _NovelSettingsPageState extends State<NovelSettingsPage> {
       _toast('阅读记录服务未启用，暂时不能清空。重启应用后再试。');
       return;
     }
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('清空阅读记录？'),

@@ -10,6 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/models/novel_models.dart';
 import 'package:mimao/novel/engine/online_engine.dart';
@@ -126,7 +127,7 @@ class _NovelDiscoverPageState extends State<NovelDiscoverPage> {
       });
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('启停书源失败：$error')));
+      ).showSnackBar(mimaoGlassSnackBar(content: Text('启停书源失败：$error')));
     }
   }
 
@@ -141,10 +142,9 @@ class _NovelDiscoverPageState extends State<NovelDiscoverPage> {
       await _openManage();
       return;
     }
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) => FractionallySizedBox(
         heightFactor: 0.86,
         child: NovelExploreSheet(

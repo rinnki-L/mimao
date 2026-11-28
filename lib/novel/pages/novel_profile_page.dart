@@ -9,6 +9,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/library_api.dart';
@@ -145,7 +146,7 @@ class _NovelProfilePageState extends State<NovelProfilePage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _clearSearchHistory() async {
@@ -165,7 +166,7 @@ class _NovelProfilePageState extends State<NovelProfilePage> {
       _toast('阅读记录服务未启用，暂时不能清空。重启应用后再试。');
       return;
     }
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('清空阅读记录？'),
@@ -195,7 +196,7 @@ class _NovelProfilePageState extends State<NovelProfilePage> {
   Future<void> _showCacheDialog(_ProfileData data) async {
     final theme = Theme.of(context);
     final (duration, unit) = novelDurationParts(data.stats.totalSeconds);
-    await showDialog<void>(
+    await showMimaoDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('缓存管理'),
@@ -256,7 +257,7 @@ class _NovelProfilePageState extends State<NovelProfilePage> {
     final sourceDir = p.join(support, 'novel_sources');
     final databasePath = p.join(documents, 'mimao_novel.sqlite');
     if (!mounted) return;
-    await showDialog<void>(
+    await showMimaoDialog<void>(
       context: context,
       builder: (context) {
         final theme = Theme.of(context);

@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 
 import '../source/novel_rule_model.dart';
 import '../source/novel_source_importer.dart';
@@ -18,7 +19,7 @@ Future<NovelSourceImportResult?> showNovelRuleImportDialog(
   NovelRuleKind? initialKind,
   bool allowTypeSwitch = true,
 }) {
-  return showDialog<NovelSourceImportResult>(
+  return showMimaoDialog<NovelSourceImportResult>(
     context: context,
     builder: (_) => _NovelRuleImportDialog(
       importer: importer,

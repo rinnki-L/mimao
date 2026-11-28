@@ -10,6 +10,7 @@
 // [NovelMarkingEditResult] 返回。
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/bookmark/novel_bookmark_models.dart';
@@ -201,11 +202,9 @@ Future<NovelMarkingEditResult?> showNovelMarkingEditor(
   bool editing = false,
   ThemeData? theme,
 }) {
-  return showModalBottomSheet<NovelMarkingEditResult>(
+  return showMimaoModalSheet<NovelMarkingEditResult>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: theme?.colorScheme.surfaceContainerLow,
     builder: (sheetContext) {
       final content = Padding(
         padding: EdgeInsets.fromLTRB(

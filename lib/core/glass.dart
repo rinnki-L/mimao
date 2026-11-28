@@ -228,8 +228,10 @@ Future<T?> showMimaoModalSheet<T>({
   bool isScrollControlled = false,
   bool isDismissible = true,
   bool enableDrag = true,
+  bool? showDragHandle,
   bool useSafeArea = true,
   BoxConstraints? constraints,
+  Color? barrierColor,
   String? barrierLabel,
   RouteSettings? routeSettings,
   Offset? anchorPoint,
@@ -244,8 +246,10 @@ Future<T?> showMimaoModalSheet<T>({
     isScrollControlled: isScrollControlled,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
+    showDragHandle: showDragHandle,
     useSafeArea: useSafeArea,
     constraints: constraints,
+    barrierColor: barrierColor,
     barrierLabel: barrierLabel,
     routeSettings: routeSettings,
     anchorPoint: anchorPoint,
@@ -254,6 +258,8 @@ Future<T?> showMimaoModalSheet<T>({
 
 /// 玻璃 snackbar 门面：与 [SnackBar] 常用参数同形。背景透明 + r14 玻璃底，
 /// 文字/动作色由 theme.dart 的 snackBarTheme（onSurface / primary）统一接管。
+/// [tintOverride] 给有语义色的变体（如失败提示的 errorContainer 底），普通
+/// 成功/中性提示不要传。
 SnackBar mimaoGlassSnackBar({
   required Widget content,
   SnackBarAction? action,
@@ -261,11 +267,13 @@ SnackBar mimaoGlassSnackBar({
   Duration? duration,
   EdgeInsetsGeometry? margin,
   double? width,
+  Color? tintOverride,
 }) {
   return SnackBar(
     content: MimaoGlassPanel(
       radius: MimaoShapes.md,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      tintOverride: tintOverride,
       child: content,
     ),
     action: action,

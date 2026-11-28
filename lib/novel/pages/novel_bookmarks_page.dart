@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/bookmark/novel_bookmark_models.dart';
 import 'package:mimao/novel/pages/novel_routes.dart';
@@ -85,7 +86,7 @@ class _NovelBookmarksPageState extends State<NovelBookmarksPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _open(NovelBookmark bookmark) async {
@@ -118,7 +119,7 @@ class _NovelBookmarksPageState extends State<NovelBookmarksPage> {
   Future<void> _delete(NovelBookmark bookmark) async {
     final api = widget.bookmarks;
     if (api == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('删除这条书签？'),

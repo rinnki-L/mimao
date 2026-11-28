@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/novel/home/home_module_config.dart';
 
 /// 打开首页模块管理；返回 null 表示取消。
@@ -15,7 +16,7 @@ Future<NovelHomeModuleConfig?> showNovelHomeModuleManager(
   BuildContext context, {
   required NovelHomeModuleConfig config,
   required List<String> availableGroups,
-}) => showDialog<NovelHomeModuleConfig>(
+}) => showMimaoDialog<NovelHomeModuleConfig>(
   context: context,
   builder: (_) =>
       _NovelHomeModuleManager(config: config, availableGroups: availableGroups),
@@ -39,7 +40,7 @@ class _NovelHomeModuleManagerState extends State<_NovelHomeModuleManager> {
   late NovelHomeModuleConfig _config = widget.config;
 
   Future<void> _addGroup() async {
-    final name = await showDialog<String>(
+    final name = await showMimaoDialog<String>(
       context: context,
       builder: (_) => _AddGroupDialog(availableGroups: widget.availableGroups),
     );
@@ -50,7 +51,7 @@ class _NovelHomeModuleManagerState extends State<_NovelHomeModuleManager> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('「$name」已经有一张卡片了')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('「$name」已经有一张卡片了')));
       }
       return;
     }

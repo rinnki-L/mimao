@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/novel/shelf/shelf_view_config.dart';
 
 /// 打开布局设置；返回 null 表示取消。
@@ -14,7 +15,7 @@ Future<NovelShelfViewConfig?> showNovelShelfLayoutDialog(
   BuildContext context, {
   required NovelShelfViewConfig current,
   required bool canGroupBySeries,
-}) => showDialog<NovelShelfViewConfig>(
+}) => showMimaoDialog<NovelShelfViewConfig>(
   context: context,
   builder: (_) => _NovelShelfLayoutDialog(
     current: current,

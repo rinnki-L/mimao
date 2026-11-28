@@ -15,6 +15,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/core/theme.dart';
 
@@ -353,9 +354,8 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
 
   Future<void> _showExportMenu(List<NovelBookSource> targets) async {
     final scope = targets.length == 1 ? '这条书源' : '${targets.length} 个书源';
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showMimaoModalSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -477,7 +477,7 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
 
   Future<void> _deleteSelected() async {
     if (_selected.isEmpty) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('删除选中的 ${_selected.length} 个书源？'),
@@ -532,9 +532,8 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
 
   /// 分组管理：新建 / 重命名 / 删除。
   Future<void> _manageGroups() async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showMimaoModalSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -615,7 +614,7 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
       case 'delete':
         final group = await _pickGroup('删除分组', '选择要删除的分组');
         if (group == null || !mounted) return;
-        final confirmed = await showDialog<bool>(
+        final confirmed = await showMimaoDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: Text('删除分组「$group」？'),
@@ -652,7 +651,7 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
       _setStatus('还没有任何分组', error: true);
       return null;
     }
-    return showDialog<String>(
+    return showMimaoDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(title),
@@ -682,7 +681,7 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
     required String hint,
     String initial = '',
     bool numeric = false,
-  }) => showDialog<String>(
+  }) => showMimaoDialog<String>(
     context: context,
     builder: (context) => _TextPromptDialog(
       title: title,
@@ -1253,7 +1252,7 @@ class _NovelSourceManagePageState extends State<NovelSourceManagePage>
     required String message,
     required Future<bool> Function() onDelete,
   }) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),

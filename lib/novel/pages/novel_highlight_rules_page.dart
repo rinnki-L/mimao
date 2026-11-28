@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
 import 'package:mimao/novel/reader/novel_highlight_rule_service.dart';
@@ -81,7 +82,7 @@ class _NovelHighlightRulesPageState extends State<NovelHighlightRulesPage> {
   Future<void> _delete(NovelHighlightRule rule) async {
     final id = rule.id;
     if (id == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('删除高亮规则「${rule.name}」？'),
@@ -107,7 +108,7 @@ class _NovelHighlightRulesPageState extends State<NovelHighlightRulesPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   @override
@@ -287,7 +288,7 @@ Future<NovelHighlightRule?> showNovelHighlightRuleDialog(
   required String bookId,
   required String bookTitle,
 }) {
-  return showDialog<NovelHighlightRule>(
+  return showMimaoDialog<NovelHighlightRule>(
     context: context,
     builder: (_) => _HighlightRuleDialog(
       initial: initial,

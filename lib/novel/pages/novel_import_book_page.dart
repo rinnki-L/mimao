@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/library_api.dart';
 import 'package:mimao/novel/local/local_book_service.dart';
@@ -276,7 +277,7 @@ class _NovelImportBookPageState extends State<NovelImportBookPage> {
   Future<void> _openRuleEditor() async {
     final file = _picked;
     if (file == null) return;
-    final changed = await showDialog<bool>(
+    final changed = await showMimaoDialog<bool>(
       context: context,
       builder: (_) => _TxtRuleDialog(
         rules: _rules,
@@ -330,9 +331,9 @@ class _NovelImportBookPageState extends State<NovelImportBookPage> {
         } on Object catch (error) {
           // 上架失败不该把「已导入」整个判失败：文件已经落库，用户可以手动收藏。
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('已导入，但加入书架失败：$error')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              mimaoGlassSnackBar(content: Text('已导入，但加入书架失败：$error')),
+            );
           }
         }
       }
@@ -766,7 +767,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('保存失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('保存失败：$error')));
       }
       return;
     }
@@ -782,7 +783,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
   }
 
   Future<void> _edit(NovelTxtRule rule) async {
-    final result = await showDialog<NovelTxtRule>(
+    final result = await showMimaoDialog<NovelTxtRule>(
       context: context,
       builder: (_) => _RuleEditDialog(rule: rule),
     );
@@ -794,7 +795,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('保存失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('保存失败：$error')));
       }
       return;
     }
@@ -809,7 +810,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
   }
 
   Future<void> _add() async {
-    final result = await showDialog<NovelTxtRule>(
+    final result = await showMimaoDialog<NovelTxtRule>(
       context: context,
       builder: (_) => const _RuleEditDialog(rule: null),
     );
@@ -822,7 +823,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('保存失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('保存失败：$error')));
       }
       return;
     }
@@ -835,7 +836,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
   }
 
   Future<void> _delete(NovelTxtRule rule) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('删除规则「${rule.name}」？'),
@@ -860,7 +861,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('删除失败：$error')));
       }
       return;
     }
@@ -893,7 +894,7 @@ class _TxtRuleDialogState extends State<_TxtRuleDialog> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('恢复默认失败：$error')));
+        ).showSnackBar(mimaoGlassSnackBar(content: Text('恢复默认失败：$error')));
       }
       return;
     }

@@ -10,6 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
 import 'package:mimao/novel/reader/novel_reader_controller.dart';
@@ -67,7 +68,7 @@ class _NovelContentEditPageState extends State<NovelContentEditPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   List<String> _paragraphs() => <String>[
@@ -99,7 +100,7 @@ class _NovelContentEditPageState extends State<NovelContentEditPage> {
   }
 
   Future<void> _restore() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('恢复原样？'),

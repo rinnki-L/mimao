@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/backup/backup_apply.dart';
 import 'package:mimao/novel/backup/backup_crypto.dart';
@@ -243,7 +244,7 @@ class _NovelBackupPageState extends State<NovelBackupPage> {
   Future<String?> _askPassword() async {
     if (!mounted) return null;
     final controller = TextEditingController();
-    final result = await showDialog<String>(
+    final result = await showMimaoDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('输入备份密码'),
@@ -339,7 +340,7 @@ class _NovelBackupPageState extends State<NovelBackupPage> {
     }
 
     if (!mounted) return;
-    final decision = await showDialog<_RestoreDecision>(
+    final decision = await showMimaoDialog<_RestoreDecision>(
       context: context,
       builder: (_) => _RestorePreviewDialog(preview: preview),
     );
@@ -370,7 +371,7 @@ class _NovelBackupPageState extends State<NovelBackupPage> {
   Future<void> _undo() async {
     final journal = _journal;
     if (journal == null) return;
-    final confirm = await showDialog<bool>(
+    final confirm = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('撤销上次恢复？'),

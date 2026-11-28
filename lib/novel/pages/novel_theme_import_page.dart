@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:mimao/core/theme.dart';
@@ -87,7 +88,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   /// 把预览样张抓成 PNG（失败返回 null，包仍能导出，只是没有嵌图）。
@@ -147,7 +148,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
 
   Future<void> _exportCurrent({required bool toFile}) async {
     if (_busy) return;
-    final options = await showDialog<_ExportOptions>(
+    final options = await showMimaoDialog<_ExportOptions>(
       context: context,
       builder: (_) => _ExportOptionsDialog(
         defaultName: '我的阅读主题',
@@ -191,7 +192,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
       raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
 
   Future<void> _showJsonDialog(String name, String json) async {
-    await showDialog<void>(
+    await showMimaoDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('$name · 主题包 JSON'),
@@ -253,7 +254,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
   }
 
   Future<void> _importFromClipboard() async {
-    final text = await showDialog<String>(
+    final text = await showMimaoDialog<String>(
       context: context,
       builder: (_) => const _PasteThemeDialog(),
     );
@@ -270,7 +271,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
       return;
     }
     if (!mounted) return;
-    final choice = await showDialog<_ImportChoice>(
+    final choice = await showMimaoDialog<_ImportChoice>(
       context: context,
       builder: (_) => _ImportPreviewDialog(
         package: package,
@@ -303,7 +304,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
   }
 
   Future<void> _showImportError(NovelThemePackageException error) async {
-    await showDialog<void>(
+    await showMimaoDialog<void>(
       context: context,
       builder: (dialogContext) {
         final cs = Theme.of(dialogContext).colorScheme;
@@ -339,7 +340,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
       _toast('这个主题包已损坏：删掉后重新导入一份。');
       return;
     }
-    final confirmed = await showDialog<_ImportChoice>(
+    final confirmed = await showMimaoDialog<_ImportChoice>(
       context: context,
       builder: (_) => _ImportPreviewDialog(
         package: package,
@@ -393,7 +394,7 @@ class _NovelThemeImportPageState extends State<NovelThemeImportPage> {
   }
 
   Future<void> _deleteRecord(NovelThemePackageRecord record) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('删除主题「${record.name}」？'),

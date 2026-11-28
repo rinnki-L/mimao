@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/novel/pages/novel_widgets.dart';
 import 'package:mimao/novel/source/novel_rule_model.dart';
@@ -220,7 +221,7 @@ class _NovelReplaceEditorPageState extends State<NovelReplaceEditorPage> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已保存；回到阅读页立即按新规则净化正文')));
+      ).showSnackBar(mimaoGlassSnackBar(content: Text('已保存；回到阅读页立即按新规则净化正文')));
       await _reload(selectKey: rule.key);
     } on Object catch (saveError) {
       if (!mounted) return;
@@ -242,7 +243,7 @@ class _NovelReplaceEditorPageState extends State<NovelReplaceEditorPage> {
     final key = _selectedKey;
     if (key == null) return;
     final rule = _rules.where((item) => item.key == key).firstOrNull;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('删除替换规则「${rule?.name ?? ''}」？'),
@@ -353,9 +354,8 @@ class _NovelReplaceEditorPageState extends State<NovelReplaceEditorPage> {
   }
 
   Future<void> _openRulePicker() async {
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showMimaoModalSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: ListView(
           shrinkWrap: true,
