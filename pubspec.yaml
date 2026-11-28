@@ -84,6 +84,11 @@ dependencies:
   archive: ^4.7.1
   chinese_codec: ^0.1.3
 
+  # 小说 · WebDAV 凭据：Windows 端用 dart:ffi 直连 crypt32 的 DPAPI
+  # （CryptProtectData），不引入需要 ATL 的原生插件；calloc 由 ffi 包提供。
+  # 纯 Dart，无原生构建产物。
+  ffi: ^2.2.0
+
   # 小说阅读器朗读：Android 走 flutter_tts（系统语音引擎）；Windows 不用
   # 它的原生端，改走常驻 PowerShell + System.Speech（见
   # lib/novel/reader/novel_tts.dart）：逐段朗读、语速/音色、合成到 wav
