@@ -81,6 +81,10 @@ void main() {
       findsOneWidget,
     );
     expect(
+      find.byKey(const Key('reader-settings-quick-collect')),
+      findsOneWidget,
+    );
+    expect(
       find.byKey(const Key('reader-settings-page-animation')),
       findsOneWidget,
     );
@@ -164,6 +168,28 @@ void main() {
       changes.single.toJson(),
       initial.copyWith(tapToTurnPages: false).toJson(),
     );
+  });
+
+  testWidgets('快速收藏下拉：三档可选，回调携带新档且其余字段不变', (tester) async {
+    await pumpPanel(tester);
+
+    expect(
+      tester
+          .widget<DropdownButton<QuickCollectImage>>(
+            find.byKey(const Key('reader-settings-quick-collect')),
+          )
+          .value,
+      QuickCollectImage.off,
+    );
+
+    await tester.tap(find.byKey(const Key('reader-settings-quick-collect')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('双击收藏').last);
+    await tester.pumpAndSettle();
+
+    expect(changes, hasLength(1));
+    expect(changes.single.quickCollectImage, QuickCollectImage.doubleTap);
+    expect(changes.single.mode, const ReaderSettings().mode);
   });
 
   testWidgets('阅读亮度滑块：按初始值渲染，拖动后回调新值且其余字段不变', (tester) async {

@@ -93,6 +93,7 @@ class ReaderViewport extends StatefulWidget {
     required this.waterfall,
     required this.cache,
     required this.onTapCenter,
+    this.onQuickCollect,
     this.chapterTitles = const <String>[],
     this.viewportController,
     this.diagnostics,
@@ -103,6 +104,10 @@ class ReaderViewport extends StatefulWidget {
   final ReaderWaterfallController waterfall;
   final ReaderImageCache cache;
   final VoidCallback onTapCenter;
+
+  /// 快速收藏当前图的手势回调；由 page 层注入（viewport 不认识收藏服务）。
+  /// null 时双击/划动收藏都不触发（收藏入口本身未启用）。
+  final VoidCallback? onQuickCollect;
   final List<String> chapterTitles;
   final ReaderViewportController? viewportController;
 
@@ -150,6 +155,11 @@ class _ReaderViewportState extends State<ReaderViewport>
 
   /// 已做解码预热的图片身份（有界，避免无限增长）。
   final Set<String> _decodedIds = <String>{};
+
+  /// 划动收藏：只观察指针事件，不消费、不拦滚动。沿"阅读主轴的垂直方向"
+  /// 累计位移（纵向阅读看 dx、横向阅读看 dy），抬手超过阈值即触发收藏。
+  int? _swipePointerId;
+  double _swipeDistance = 0;
 
   bool _disposed = false;
 
@@ -713,6 +723,47 @@ class _ReaderViewportState extends State<ReaderViewport>
     await widget.reading.turnDisplayPage(direction);
   }
 
+  // ── 划动收藏 ────────────────────────────────────────────────────────
+
+  /// 划动收藏阈值（逻辑像素）。对齐 Venera 的 150px。
+  static const double _quickCollectSwipeThreshold = 150;
+
+  bool get _swipeCollectEnabled =>
+      widget.settings.quickCollectImage == QuickCollectImage.swipe &&
+      widget.onQuickCollect != null;
+
+  void _onSwipePointerDown(PointerDownEvent event) {
+    if (!_swipeCollectEnabled) return;
+    // 多指（捏合缩放）不参与划动收藏。
+    if (_swipePointerId != null) return;
+    _swipePointerId = event.pointer;
+    _swipeDistance = 0;
+  }
+
+  void _onSwipePointerMove(PointerMoveEvent event) {
+    if (_swipePointerId != event.pointer || !_swipeCollectEnabled) return;
+    // 纵向阅读沿水平方向划，横向阅读沿垂直方向划（与滚动主轴垂直）。
+    final delta = widget.settings.mode.isVertical
+        ? event.delta.dx
+        : event.delta.dy;
+    _swipeDistance += delta;
+  }
+
+  void _onSwipePointerUp(PointerUpEvent event) {
+    if (_swipePointerId != event.pointer) return;
+    final enabled = _swipeCollectEnabled;
+    final reached = _swipeDistance.abs() > _quickCollectSwipeThreshold;
+    _swipePointerId = null;
+    _swipeDistance = 0;
+    if (enabled && reached) widget.onQuickCollect?.call();
+  }
+
+  void _onSwipePointerCancel(PointerCancelEvent event) {
+    if (_swipePointerId != event.pointer) return;
+    _swipePointerId = null;
+    _swipeDistance = 0;
+  }
+
   // ── 点击热区 ────────────────────────────────────────────────────────
 
   void _onTapAt(double ratio) {
@@ -756,6 +807,10 @@ class _ReaderViewportState extends State<ReaderViewport>
     final mode = widget.settings.mode;
     final content = _gallery ? _buildGallery(mode) : _buildScroll(mode);
     return Listener(
+      onPointerDown: _onSwipePointerDown,
+      onPointerMove: _onSwipePointerMove,
+      onPointerUp: _onSwipePointerUp,
+      onPointerCancel: _onSwipePointerCancel,
       onPointerSignal: (event) {
         if (event is PointerScrollEvent && _gallery) {
           final delta = event.scrollDelta.dy != 0
@@ -1100,6 +1155,10 @@ class _ReaderViewportState extends State<ReaderViewport>
       splitWideImages: widget.settings.splitWideImages && vertical && !fill,
       invertSplit: widget.settings.invertSplit,
       doubleTapToZoom: widget.settings.doubleTapToZoom,
+      quickCollectOnDoubleTap:
+          widget.settings.quickCollectImage == QuickCollectImage.doubleTap &&
+          widget.onQuickCollect != null,
+      onQuickCollect: widget.onQuickCollect,
       longPressToZoom: widget.settings.longPressToZoom,
       onTapAt: _onTapAt,
       onState: (ready, failed) => _onImageState(request, ready, failed),
@@ -1153,6 +1212,8 @@ class _ImmersiveImageSlot extends StatefulWidget {
     required this.splitWideImages,
     required this.invertSplit,
     required this.doubleTapToZoom,
+    required this.quickCollectOnDoubleTap,
+    required this.onQuickCollect,
     required this.longPressToZoom,
     required this.onTapAt,
     required this.onState,
@@ -1175,6 +1236,10 @@ class _ImmersiveImageSlot extends StatefulWidget {
   final bool splitWideImages;
   final bool invertSplit;
   final bool doubleTapToZoom;
+
+  /// 双击档：双击触发收藏而非缩放。
+  final bool quickCollectOnDoubleTap;
+  final VoidCallback? onQuickCollect;
   final bool longPressToZoom;
   final ValueChanged<double> onTapAt;
   final void Function(bool ready, bool failed) onState;
@@ -1451,7 +1516,10 @@ class _ImmersiveImageSlotState extends State<_ImmersiveImageSlot> {
       }
     }
 
-    final useDoubleTap = widget.doubleTapToZoom;
+    // 双击档接管双击：收藏优先，不缩放。此时单击热区直接走 onTapUp，
+    // 不进双击判定窗口（否则每次点屏幕都要等 300ms 才翻页）。
+    final doubleTapCollect = widget.quickCollectOnDoubleTap;
+    final useDoubleTap = widget.doubleTapToZoom && !doubleTapCollect;
     image = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: useDoubleTap
@@ -1462,7 +1530,9 @@ class _ImmersiveImageSlotState extends State<_ImmersiveImageSlot> {
       onDoubleTapDown: useDoubleTap
           ? (details) => _doubleTapPosition = details.localPosition
           : null,
-      onDoubleTap: useDoubleTap ? _toggleDoubleTapZoom : null,
+      onDoubleTap: doubleTapCollect
+          ? () => widget.onQuickCollect?.call()
+          : (useDoubleTap ? _toggleDoubleTapZoom : null),
       onLongPressStart: widget.longPressToZoom
           ? (_) => _startLongPressZoom()
           : null,

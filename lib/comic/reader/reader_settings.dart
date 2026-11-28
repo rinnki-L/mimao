@@ -8,6 +8,20 @@ import 'dart:convert';
 
 import 'reader_view_mode.dart';
 
+/// 快速收藏图片的触发方式（对齐 Venera「quickCollectImage」三档）。
+///
+/// 图片收藏本身已有完整链路（服务 / 表 / 收藏页 / 阅读器按钮），本枚举只
+/// 决定"用什么手势触发"；缺省 [off] 保持改造前的双击缩放行为。
+enum QuickCollectImage {
+  off('关闭'),
+  doubleTap('双击收藏'),
+  swipe('划动收藏');
+
+  const QuickCollectImage(this.label);
+
+  final String label;
+}
+
 /// 一次阅读设置的完整快照（不可变；改设置用 copyWith 产生新对象）。
 class ReaderSettings {
   const ReaderSettings({
@@ -19,6 +33,7 @@ class ReaderSettings {
     this.reverseTapToTurnPages = false,
     this.pageAnimation = true,
     this.doubleTapToZoom = true,
+    this.quickCollectImage = QuickCollectImage.off,
     this.longPressToZoom = true,
     this.showPageNumber = true,
     this.scrollSpeed = 1.0,
@@ -46,6 +61,9 @@ class ReaderSettings {
   final bool reverseTapToTurnPages;
   final bool pageAnimation;
   final bool doubleTapToZoom;
+
+  /// 快速收藏手势；off 时双击仍是缩放。
+  final QuickCollectImage quickCollectImage;
   final bool longPressToZoom;
   final bool showPageNumber;
   final double scrollSpeed; // 连续模式滚轮/自动滚速度系数 0.5~3
@@ -71,6 +89,7 @@ class ReaderSettings {
     bool? reverseTapToTurnPages,
     bool? pageAnimation,
     bool? doubleTapToZoom,
+    QuickCollectImage? quickCollectImage,
     bool? longPressToZoom,
     bool? showPageNumber,
     double? scrollSpeed,
@@ -96,6 +115,7 @@ class ReaderSettings {
     reverseTapToTurnPages: reverseTapToTurnPages ?? this.reverseTapToTurnPages,
     pageAnimation: pageAnimation ?? this.pageAnimation,
     doubleTapToZoom: doubleTapToZoom ?? this.doubleTapToZoom,
+    quickCollectImage: quickCollectImage ?? this.quickCollectImage,
     longPressToZoom: longPressToZoom ?? this.longPressToZoom,
     showPageNumber: showPageNumber ?? this.showPageNumber,
     scrollSpeed: scrollSpeed ?? this.scrollSpeed,
@@ -126,6 +146,7 @@ class ReaderSettings {
     'reverseTapToTurnPages': reverseTapToTurnPages,
     'pageAnimation': pageAnimation,
     'doubleTapToZoom': doubleTapToZoom,
+    'quickCollectImage': quickCollectImage.name,
     'longPressToZoom': longPressToZoom,
     'showPageNumber': showPageNumber,
     'scrollSpeed': scrollSpeed,
@@ -161,6 +182,11 @@ class ReaderSettings {
       reverseTapToTurnPages: _bool(json['reverseTapToTurnPages'], false),
       pageAnimation: _bool(json['pageAnimation'], true),
       doubleTapToZoom: _bool(json['doubleTapToZoom'], true),
+      quickCollectImage: _enumByName(
+        QuickCollectImage.values,
+        json['quickCollectImage'],
+        QuickCollectImage.off,
+      ),
       longPressToZoom: _bool(json['longPressToZoom'], true),
       showPageNumber: _bool(json['showPageNumber'], true),
       scrollSpeed: _double(json['scrollSpeed'], 1.0, 0.5, 3),
@@ -196,6 +222,20 @@ class ReaderSettings {
     'whiteThenBlack' => 'whiteThenBlack',
     _ => 'black',
   };
+
+  /// 未知 / 缺字段一律回退 [fallback]，不认识旧版本写下的任意字符串。
+  static T _enumByName<T extends Enum>(
+    List<T> values,
+    Object? raw,
+    T fallback,
+  ) {
+    if (raw is String) {
+      for (final value in values) {
+        if (value.name == raw) return value;
+      }
+    }
+    return fallback;
+  }
 
   static bool _bool(Object? value, bool fallback) =>
       value is bool ? value : fallback;
