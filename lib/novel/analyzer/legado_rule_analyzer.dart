@@ -17,6 +17,7 @@ import 'package:mimao/novel/analyzer/rule_analyzer.dart' as contract;
 import 'package:mimao/novel/analyzer/rule_models.dart' show Rule;
 import 'package:mimao/novel/analyzer/source_rule.dart';
 import 'package:mimao/novel/analyzer/xpath_analyzer.dart';
+import 'package:mimao/novel/engine/source_variables.dart';
 
 /// JS 执行上下文：宿主在跑 `@js:` 片段时能看到当前结果/内容/URL/变量。
 class RuleJsContext {
@@ -63,6 +64,14 @@ class RuleJsContext {
 typedef RuleJsRunner =
     Future<Object?> Function(String code, RuleJsContext context);
 
+/// 可选能力：暴露当前可见变量的快照。
+///
+/// 单独成接口而非给 [RuleCallbacks] 加方法——后者会静默打断所有 `implements`
+/// 的测试 fake（LESSON §八）。JS 宿主用 `is` 探测，拿不到就退回上下文变量。
+abstract interface class NovelVariableView {
+  Map<String, String> get visibleVariables;
+}
+
 /// 暴露给 JS 宿主的同步规则能力。
 abstract interface class RuleCallbacks {
   String getStringSync(String rule);
@@ -84,7 +93,11 @@ abstract interface class RuleCallbacks {
 
 /// 规则执行器：一个实例绑定一段内容 + 上下文，可在同一段内容上连续取多个字段。
 class LegadoRuleAnalyzer
-    implements contract.RuleAnalyzer, SourceRuleHost, RuleCallbacks {
+    implements
+        contract.RuleAnalyzer,
+        SourceRuleHost,
+        RuleCallbacks,
+        NovelVariableView {
   LegadoRuleAnalyzer({
     Object? content,
     this.baseUrl,
@@ -94,6 +107,8 @@ class LegadoRuleAnalyzer
     this.page,
     this.key,
     Map<String, String>? variables,
+    this.sourceVariables,
+    this.sourceKey = '',
     Map<String, String>? sourceInfo,
     Map<String, String>? bookInfo,
     Map<String, String>? chapterInfo,
@@ -145,6 +160,13 @@ class LegadoRuleAnalyzer
 
   /// 当前章节标题（`get('title')` 用）；与 [chapterTitle] 同步。
   final Map<String, String> _variables;
+
+  /// 源级变量表与源主键：非 null 时 `java.put/get` 落到这张按源隔离的表，
+  /// 跨 search → detail → toc 的 analyzer 实例 persistent。null 时退回
+  /// 实例内 `_variables`（绝大多数 fake/测试走这条路，行为不变）。
+  final NovelSourceVariables? sourceVariables;
+  final String sourceKey;
+
   final Map<String, String> _sourceInfo;
   final Map<String, String> _bookInfo;
   final Map<String, String> _chapterInfo;
@@ -184,14 +206,43 @@ class LegadoRuleAnalyzer
   String getRuleVariable(String key) {
     if (key == 'bookName' && (bookName ?? '').isNotEmpty) return bookName!;
     if (key == 'title' && (chapterTitle ?? '').isNotEmpty) return chapterTitle!;
+    final store = sourceVariables;
+    if (store != null && sourceKey.isNotEmpty) {
+      // 局部覆盖（gInt/index 等）优先，且不写进持久表。
+      final local = _variables[key];
+      if (local != null && local.isNotEmpty) return local;
+      return store.get(sourceKey, key);
+    }
     return _variables[key] ?? '';
   }
 
   @override
-  void putRuleVariable(String key, String value) => _variables[key] = value;
+  void putRuleVariable(String key, String value) {
+    final store = sourceVariables;
+    if (store != null && sourceKey.isNotEmpty) {
+      // gInt/index 是上游刻意的局部计数器（逐章格式化时每轮重置），
+      // 不能污染源级持久表。
+      if (key == 'gInt' || key == 'index') {
+        _variables[key] = value;
+        return;
+      }
+      store.put(sourceKey, key, value);
+      return;
+    }
+    _variables[key] = value;
+  }
 
   Map<String, String> get variables =>
       Map<String, String>.unmodifiable(_variables);
+
+  @override
+  Map<String, String> get visibleVariables {
+    final store = sourceVariables;
+    if (store == null || sourceKey.isEmpty) {
+      return Map<String, String>.from(_variables);
+    }
+    return <String, String>{...store.snapshot(sourceKey), ..._variables};
+  }
 
   static bool _looksLikeJson(Object? content) {
     if (content == null || content is Element || content is Document) {

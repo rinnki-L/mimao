@@ -18,6 +18,7 @@ import 'package:mimao/novel/analyzer/legado_rule_analyzer.dart';
 import 'package:mimao/novel/engine/analyze_url.dart';
 import 'package:mimao/novel/engine/lenient_json.dart';
 import 'package:mimao/novel/engine/novel_http_client.dart';
+import 'package:mimao/novel/engine/source_variables.dart';
 import 'package:mimao/novel/js/js_helpers.dart' as helpers;
 import 'package:mimao/novel/js/js_preamble.dart';
 import 'package:mimao/novel/source/novel_source_model.dart';
@@ -38,6 +39,8 @@ class LegadoJsHost {
     required NovelHttpTransport transport,
     NovelBookSource? source,
     String? userAgent,
+    this.sourceVariables,
+    this.sourceKey = '',
   }) : _transport = transport,
        _source = source,
        _userAgent = userAgent ?? novelDefaultUserAgent;
@@ -45,6 +48,11 @@ class LegadoJsHost {
   final NovelHttpTransport _transport;
   final NovelBookSource? _source;
   final String _userAgent;
+
+  /// 源级变量表（可选）。生产由引擎注入并按源隔离；测试 fake 不传时退回
+  /// 宿主/analyzer 内的局部表，旧行为不变。
+  final NovelSourceVariables? sourceVariables;
+  final String sourceKey;
   final FlutterQjs _engine = FlutterQjs(
     memoryLimit: 64 * 1024 * 1024,
     timeout: 20000,
@@ -65,6 +73,11 @@ class LegadoJsHost {
   String _sourceVariable = '';
   RuleJsContext? _currentContext;
   final List<String> logs = <String>[];
+
+  /// 本次 evaluate 的变量快照：重放期间 java.get 读它，不读实时持久表，
+  /// 否则上一次重放写入的新值会改变脚本签名、导致后续重放陷入死循环。
+  /// java.put 仍走真实持久表（同值幂等，`_commitOnce` 去重）。
+  Map<String, String> _replayVariables = const <String, String>{};
 
   // 整段重放副作用隔离：一段顶层脚本的多次重放视为同一"代"（epoch）。
   // 每个副作用调用（java.put/log/变量写入等）按调用序号去重：第 i 个副作用
@@ -97,6 +110,10 @@ class LegadoJsHost {
     await _ensureInitialized();
     final previous = _currentContext;
     _currentContext = context;
+    // 快照要在执行前取：context.callbacks 可能是带源级变量的 analyzer。
+    // 这份基准在整个 evaluate 内固定；每次重放把可见表重置回它，避免
+    // 上一次重放的 put 改掉下一次 get 的签名素材（重放次数漂移）。
+    final baseVariables = _visibleVariables(context);
     _bookVariables = <String, String>{...context.variables};
     // 新的一段顶层脚本：重开时间/随机数的钉住窗口，让同一段脚本的多次
     // 网络预取重放拿到稳定的签名素材，但不同脚本之间互不影响。
@@ -114,6 +131,9 @@ class LegadoJsHost {
       for (var attempt = 0; attempt < 30; attempt++) {
         // 每次重放内部副作用序号从 0 重数；已提交的高水位跨重放保留。
         _sideEffectCursor = 0;
+        // 可见变量回到本次 evaluate 的基准快照；java.put 的真实写入仍留在
+        // 源级表里，重放时同值重放不会再改变任何值。
+        _replayVariables = Map<String, String>.from(baseVariables);
         _applyBindings(context);
         try {
           final value = _engine.evaluate(wrapper, name: '<legado-js>');
@@ -434,6 +454,47 @@ class LegadoJsHost {
     return true;
   }
 
+  /// 取本次 evaluate 开始时的变量快照（含源级表）。
+  Map<String, String> _visibleVariables(RuleJsContext context) {
+    final store = sourceVariables;
+    final base = <String, String>{
+      if (store != null && sourceKey.isNotEmpty) ...store.snapshot(sourceKey),
+      ...context.variables,
+    };
+    final callbacks = context.callbacks;
+    if (callbacks is NovelVariableView) {
+      // analyzer 自己的局部覆盖优先于源级表（gInt/index 等）。
+      base.addAll((callbacks as NovelVariableView).visibleVariables);
+    }
+    return base;
+  }
+
+  /// java.put：[commit] 为真时写进源级表（真实副作用由 `_commitOnce` 去重，
+  /// 重放时为 false）；无论如何都更新本次可见表，让脚本内 put 后的 get
+  /// 读到新值——与 legado 同一次脚本内 put 后 get 可见一致。
+  void _putVariable(String key, String value, {required bool commit}) {
+    if (commit) {
+      final store = sourceVariables;
+      if (store != null &&
+          sourceKey.isNotEmpty &&
+          key != 'gInt' &&
+          key != 'index') {
+        store.put(sourceKey, key, value);
+      }
+    }
+    _replayVariables[key] = value;
+  }
+
+  String _getVariable(String key) {
+    if (key == 'bookName' && (_currentContext?.bookName ?? '').isNotEmpty) {
+      return _currentContext!.bookName!;
+    }
+    if (key == 'title' && (_currentContext?.chapterTitle ?? '').isNotEmpty) {
+      return _currentContext!.chapterTitle!;
+    }
+    return _replayVariables[key] ?? '';
+  }
+
   Object? _dispatch(String name, dynamic rawArgs) {
     final args = rawArgs is List ? rawArgs : const <dynamic>[];
     final context = _currentContext;
@@ -501,15 +562,24 @@ class LegadoJsHost {
         context?.callbacks.setContent(_coerceContent(_arg(args, 0)));
         return null;
       case 'put':
-        if (_commitOnce()) {
-          context?.callbacks.putRuleVariable(
-            '${_arg(args, 0)}',
-            '${_arg(args, 1)}',
-          );
+        final key = '${_arg(args, 0)}';
+        final value = '${_arg(args, 1)}';
+        final commit = _commitOnce();
+        _putVariable(key, value, commit: commit);
+        if (context != null && (sourceVariables == null || sourceKey.isEmpty)) {
+          // 没有源级表时维持旧行为：落到 analyzer 的局部 callbacks。
+          if (commit) context.callbacks.putRuleVariable(key, value);
         }
         return _arg(args, 1);
       case 'get':
-        return context?.callbacks.getRuleVariable('${_arg(args, 0)}') ?? '';
+        final key = '${_arg(args, 0)}';
+        if (key == 'bookName' || key == 'title') {
+          return context?.callbacks.getRuleVariable(key) ?? '';
+        }
+        if (sourceVariables != null && sourceKey.isNotEmpty) {
+          return _getVariable(key);
+        }
+        return context?.callbacks.getRuleVariable(key) ?? '';
 
       case 'source.getVariable':
         return _sourceVariable;
@@ -519,14 +589,23 @@ class LegadoJsHost {
       case 'book.getVariable':
         final key = _arg(args, 0)?.toString();
         if (key == null || key.isEmpty) return jsonEncode(_bookVariables);
-        return _bookVariables[key] ?? '';
+        final local = _bookVariables[key];
+        if (local != null && local.isNotEmpty) return local;
+        if (sourceVariables != null && sourceKey.isNotEmpty) {
+          return _replayVariables[key] ?? '';
+        }
+        return '';
       case 'book.putVariable':
         if (_commitOnce()) {
           _bookVariables['${_arg(args, 0)}'] = '${_arg(args, 1)}';
-          context?.callbacks.putRuleVariable(
-            '${_arg(args, 0)}',
-            '${_arg(args, 1)}',
-          );
+          if (sourceVariables != null && sourceKey.isNotEmpty) {
+            _putVariable('${_arg(args, 0)}', '${_arg(args, 1)}', commit: true);
+          } else {
+            context?.callbacks.putRuleVariable(
+              '${_arg(args, 0)}',
+              '${_arg(args, 1)}',
+            );
+          }
         }
         return _arg(args, 1);
       case 'book.setReverseToc':
