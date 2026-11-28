@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter/services.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:mimao/core/theme.dart';
@@ -134,7 +135,7 @@ class _MusicHotKeySettingsCardState extends State<MusicHotKeySettingsCard> {
   void _showSnack(String message) {
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
+    )?.showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   @override

@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/music/api/get_verify_info.dart';
 import 'package:mimao/music/api/search_ext_api.dart';
 import 'package:mimao/music/api/sidedt.dart';
@@ -137,7 +138,7 @@ class _MusicSecurityVerifyPageState extends State<MusicSecurityVerifyPage> {
   void _showSnack(String message) {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   /// 错误文案：KugouApiException 用服务端中文 message，其它异常给网络兜底话术。

@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/playlist_read_api.dart';
@@ -251,7 +252,7 @@ class _MusicLibraryPageState extends State<MusicLibraryPage> {
     }
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(const SnackBar(content: Text('播放功能未接线')));
+    )?.showSnackBar(mimaoGlassSnackBar(content: Text('播放功能未接线')));
   }
 
   /// 双击：整列表替换播放队列并从 [startIndex] 起播（不跳播放页）。
@@ -264,7 +265,7 @@ class _MusicLibraryPageState extends State<MusicLibraryPage> {
     }
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(const SnackBar(content: Text('播放功能未接线')));
+    )?.showSnackBar(mimaoGlassSnackBar(content: Text('播放功能未接线')));
   }
 
   @override

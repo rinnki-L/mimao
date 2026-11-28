@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 
 /// 编辑结果（pop 带出；三个字段都已 trim，标签保留用户输入的逗号分隔形态）。
 class MusicPlaylistEditSheetResult {
@@ -26,7 +27,7 @@ Future<MusicPlaylistEditSheetResult?> showMusicPlaylistEditSheet(
   required String initialTitle,
   String initialDescription = '',
   String initialTags = '',
-}) => showModalBottomSheet<MusicPlaylistEditSheetResult>(
+}) => showMimaoModalSheet<MusicPlaylistEditSheetResult>(
   context: context,
   isScrollControlled: true,
   builder: (_) => MusicPlaylistEditSheet(

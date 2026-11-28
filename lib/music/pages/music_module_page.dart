@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/library_api.dart';
@@ -209,7 +210,9 @@ class _MusicModulePageState extends State<MusicModulePage> {
         }
       });
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(wasCollected ? '取消收藏失败：$error' : '收藏失败：$error')),
+        mimaoGlassSnackBar(
+          content: Text(wasCollected ? '取消收藏失败：$error' : '收藏失败：$error'),
+        ),
       );
     }
   }
@@ -221,7 +224,7 @@ class _MusicModulePageState extends State<MusicModulePage> {
     if (player == null) {
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('播放功能随播放器切片接入')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('播放功能随播放器切片接入')));
       return;
     }
     // ── M4-P 播放 ──
@@ -242,7 +245,7 @@ class _MusicModulePageState extends State<MusicModulePage> {
     if (player == null) {
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('播放功能随播放器切片接入')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('播放功能随播放器切片接入')));
       return;
     }
     player.playList(songs, startIndex: startIndex);
@@ -389,9 +392,8 @@ class _MusicModulePageState extends State<MusicModulePage> {
   Future<void> _openSettings() async {
     final settingsTab = widget.settingsTab;
     if (settingsTab == null) return;
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SingleChildScrollView(

@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/auth_login_api.dart';
 import 'package:mimao/music/api/music_account_api.dart';
@@ -165,7 +166,7 @@ class _MusicModuleSettingsState extends State<MusicModuleSettings> {
   Future<void> _openLoginDialog() async {
     final account = widget.account;
     if (account == null) return;
-    final identity = await showDialog<KugouIdentity>(
+    final identity = await showMimaoDialog<KugouIdentity>(
       context: context,
       builder: (context) =>
           _QrLoginDialog(account: account, pollInterval: widget.pollInterval),
@@ -229,7 +230,7 @@ class _MusicModuleSettingsState extends State<MusicModuleSettings> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   @override

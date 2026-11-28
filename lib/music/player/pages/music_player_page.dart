@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mimao/music/api/playback_ext_api.dart';
 import 'package:mimao/music/lyric/lyric_models.dart';
@@ -93,11 +94,11 @@ class _MusicPlayerPageState extends State<MusicPlayerPage> {
     try {
       await collection.addToFavorite(song);
       if (!mounted) return;
-      messenger?.showSnackBar(const SnackBar(content: Text('已添加到我喜欢')));
+      messenger?.showSnackBar(mimaoGlassSnackBar(content: Text('已添加到我喜欢')));
     } on Object catch (error) {
       if (!mounted) return;
       messenger?.showSnackBar(
-        SnackBar(content: Text(musicCollectionErrorText(error))),
+        mimaoGlassSnackBar(content: Text(musicCollectionErrorText(error))),
       );
     } finally {
       if (mounted) setState(() => _favoriteBusy = false);

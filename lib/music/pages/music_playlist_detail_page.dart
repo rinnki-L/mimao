@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/playlist_del.dart';
 import 'package:mimao/music/api/playlist_detail.dart';
@@ -260,7 +261,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       if (!mounted) return;
       setState(() => _loadingMore = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '加载更多失败：${_errorText(error)}',
           ),
@@ -291,9 +292,9 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       });
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('刷新失败：${_errorText(error)}')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text('刷新失败：${_errorText(error)}')),
+      );
     }
   }
 
@@ -353,7 +354,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
     final write = widget.write;
     final cloudListId = widget.cloudListId;
     if (write == null || cloudListId == null || _deleting) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('删除歌单'),
@@ -381,7 +382,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       if (!mounted) return;
       setState(() => _deleting = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '删除失败：${_errorText(error)}',
           ),
@@ -434,13 +435,13 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       });
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('歌单信息已更新')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('歌单信息已更新')));
       await _refreshTracks();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _writing = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '保存失败：${_errorText(error)}',
           ),
@@ -471,9 +472,9 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       png = await picker.pickPng();
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('选择图片失败：${_errorText(error)}')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text('选择图片失败：${_errorText(error)}')),
+      );
       return;
     }
     if (png == null || !mounted) return;
@@ -482,7 +483,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
     if (invalid != null) {
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(SnackBar(content: Text(invalid)));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text(invalid)));
       return;
     }
     setState(() => _writing = true);
@@ -517,13 +518,13 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       });
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('封面已更新')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('封面已更新')));
       await _refreshTracks();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _writing = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '封面上传失败：${_errorText(error)}',
           ),
@@ -570,7 +571,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
     if (inputs.isEmpty) {
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('所选歌曲缺少必要信息，未能添加')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('所选歌曲缺少必要信息，未能添加')));
       return;
     }
     setState(() => _writing = true);
@@ -580,15 +581,15 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       );
       if (!mounted) return;
       setState(() => _writing = false);
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('已添加 ${inputs.length} 首歌曲')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text('已添加 ${inputs.length} 首歌曲')),
+      );
       await _refreshTracks();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _writing = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '添加失败：${_errorText(error)}',
           ),
@@ -632,7 +633,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       return;
     }
     final count = _selectedFileIds.length;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('删除歌曲'),
@@ -665,13 +666,13 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
       });
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(SnackBar(content: Text('已删除 $count 首歌曲')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('已删除 $count 首歌曲')));
       await _refreshTracks();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _writing = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '删除失败：${_errorText(error)}',
           ),
@@ -722,7 +723,7 @@ class _MusicPlaylistDetailPageState extends State<MusicPlaylistDetailPage> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
+          mimaoGlassSnackBar(
             content: Text(
               _isAuthError(error) ? '请先登录酷狗账号' : '排序失败：${_errorText(error)}',
             ),

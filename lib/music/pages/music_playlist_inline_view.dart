@@ -17,6 +17,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/playlist_read_api.dart';
 import 'package:mimao/music/api/playlist_track_all.dart'
@@ -168,7 +169,7 @@ class _MusicPlaylistInlineViewState extends State<MusicPlaylistInlineView> {
       setState(() => _loadingMore = false);
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('加载更多失败，请重试')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('加载更多失败，请重试')));
     }
   }
 
@@ -192,7 +193,7 @@ class _MusicPlaylistInlineViewState extends State<MusicPlaylistInlineView> {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(const SnackBar(content: Text('排序加载失败，已排序当前已加载部分')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('排序加载失败，已排序当前已加载部分')));
       }
     } finally {
       if (mounted) setState(() => _loadingAll = false);

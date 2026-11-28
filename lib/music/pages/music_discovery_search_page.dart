@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mimao/music/api/search_ext_api.dart';
 import 'package:mimao/music/api/search_suggest.dart';
@@ -259,7 +260,9 @@ class _MusicDiscoverySearchPageState extends State<MusicDiscoverySearchPage> {
         }
       });
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(wasCollected ? '取消收藏失败：$error' : '收藏失败：$error')),
+        mimaoGlassSnackBar(
+          content: Text(wasCollected ? '取消收藏失败：$error' : '收藏失败：$error'),
+        ),
       );
     }
   }

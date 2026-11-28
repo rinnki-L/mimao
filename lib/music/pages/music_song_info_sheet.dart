@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/images_audio.dart';
 import 'package:mimao/music/api/krm_audio.dart';
@@ -50,10 +51,9 @@ Future<void> showMusicSongInfoSheet(
   MusicPlaybackExtApi? ext,
 }) async {
   if (ext == null) return;
-  await showModalBottomSheet<void>(
+  await showMimaoModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
     builder: (sheetContext) => MusicSongInfoSheet(song: song, ext: ext),
   );
 }
@@ -592,7 +592,7 @@ void showMusicPortraitPreview(BuildContext context, MusicPortrait portrait) {
   final caption = (portrait.filename?.isNotEmpty ?? false)
       ? portrait.filename!
       : '歌手图片';
-  showDialog<void>(
+  showMimaoDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(caption),

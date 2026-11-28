@@ -14,6 +14,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/user_library_api.dart';
 import 'package:mimao/music/api/user_profile_api.dart';
@@ -396,7 +397,7 @@ class _MusicAccountCenterPageState extends State<MusicAccountCenterPage> {
   void _showSnack(String message) {
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
+    )?.showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   // ── 资料写入口（L3） ─────────────────────────────────────────────────

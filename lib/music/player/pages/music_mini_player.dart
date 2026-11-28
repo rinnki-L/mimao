@@ -280,11 +280,11 @@ class _MiniFavoriteButtonState extends State<_MiniFavoriteButton> {
     try {
       await widget.collection.addToFavorite(song);
       if (!mounted) return;
-      messenger?.showSnackBar(const SnackBar(content: Text('已添加到我喜欢')));
+      messenger?.showSnackBar(mimaoGlassSnackBar(content: Text('已添加到我喜欢')));
     } on Object catch (error) {
       if (!mounted) return;
       messenger?.showSnackBar(
-        SnackBar(content: Text(musicCollectionErrorText(error))),
+        mimaoGlassSnackBar(content: Text(musicCollectionErrorText(error))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

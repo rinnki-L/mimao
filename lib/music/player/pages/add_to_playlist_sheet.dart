@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/client/kugou_error.dart';
 import 'package:mimao/music/models/music_models.dart';
@@ -28,10 +29,10 @@ Future<void> showAddToPlaylistSheet(
   BuildContext context,
   MusicSong song,
   MusicSongCollection collection,
-) => showModalBottomSheet<void>(
+) => showMimaoModalSheet<void>(
   context: context,
   isScrollControlled: true,
-  showDragHandle: true,
+  // 拖拽把手由 bottomSheetTheme 全局开。
   builder: (sheetContext) =>
       AddToPlaylistSheet(song: song, collection: collection),
 );
@@ -79,14 +80,14 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
       await widget.collection.addSongToPlaylist(widget.song, playlist);
       if (!mounted) return;
       messenger?.showSnackBar(
-        SnackBar(content: Text('已添加到「${playlist.title}」')),
+        mimaoGlassSnackBar(content: Text('已添加到「${playlist.title}」')),
       );
       Navigator.of(context).pop();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _addingIndex = null);
       messenger?.showSnackBar(
-        SnackBar(content: Text(musicCollectionErrorText(error))),
+        mimaoGlassSnackBar(content: Text(musicCollectionErrorText(error))),
       );
     }
   }

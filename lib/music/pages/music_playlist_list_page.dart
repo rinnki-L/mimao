@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/import_playlist.dart';
 import 'package:mimao/music/api/playlist_add.dart';
@@ -124,9 +125,9 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
         });
         return;
       }
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('刷新失败：${_errorText(error)}')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text('刷新失败：${_errorText(error)}')),
+      );
     }
   }
 
@@ -147,7 +148,7 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
       if (!mounted) return;
       setState(() => _loadingMore = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '加载更多失败：${_errorText(error)}',
           ),
@@ -182,7 +183,7 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
   Future<void> _createPlaylist() async {
     final write = widget.write;
     if (write == null) return;
-    final input = await showDialog<_NewPlaylistInput>(
+    final input = await showMimaoDialog<_NewPlaylistInput>(
       context: context,
       builder: (_) => const _CreatePlaylistDialog(),
     );
@@ -192,14 +193,14 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
         PlaylistAddQuery(title: input.title, isPrivate: input.isPrivate),
       );
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('歌单「${input.title}」已创建')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text('歌单「${input.title}」已创建')),
+      );
       await _refresh();
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '创建失败：${_errorText(error)}',
           ),
@@ -212,7 +213,7 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
     final write = widget.write;
     final cloudListId = playlist.cloudListId;
     if (write == null || cloudListId == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('删除歌单'),
@@ -235,12 +236,12 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('歌单已删除')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('歌单已删除')));
       await _refresh();
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '删除失败：${_errorText(error)}',
           ),
@@ -290,7 +291,7 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
   /// 语义，链接导入回执里只有数字任务 id，串不起来——本轮只做链接导入。
   Future<void> _importPlaylist() async {
     if (_importing) return;
-    final url = await showDialog<String>(
+    final url = await showMimaoDialog<String>(
       context: context,
       builder: (_) => const _ImportPlaylistDialog(),
     );
@@ -303,22 +304,22 @@ class _MusicPlaylistListPageState extends State<MusicPlaylistListPage> {
       if (!mounted) return;
       setState(() => _importing = false);
       if (outcome is MusicImportCreatedOutcome) {
-        ScaffoldMessenger.maybeOf(
-          context,
-        )?.showSnackBar(const SnackBar(content: Text('导入任务已创建，处理完成后刷新列表查看')));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          mimaoGlassSnackBar(content: Text('导入任务已创建，处理完成后刷新列表查看')),
+        );
         await _refresh();
         return;
       }
       // 链接导入只会回任务创建；其余分支来自其它动作（状态/明细/计数），
       // 按各自形状展示即可，不触发刷新。
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(_importOutcomeText(outcome))));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text(_importOutcomeText(outcome))),
+      );
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _importing = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+        mimaoGlassSnackBar(
           content: Text(
             _isAuthError(error) ? '请先登录酷狗账号' : '导入失败：${_errorText(error)}',
           ),

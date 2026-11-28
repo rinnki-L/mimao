@@ -24,6 +24,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/music/api/auth_login_api.dart';
 import 'package:mimao/music/api/captcha_sent.dart';
 import 'package:mimao/music/api/login_cellphone.dart';
@@ -249,7 +250,7 @@ class _PhoneLoginTabState extends State<_PhoneLoginTab> {
   void _showSnack(String message) {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   @override
@@ -724,7 +725,7 @@ class _DeviceTabState extends State<_DeviceTab> {
   }
 
   Future<void> _kick(MusicLoginDevice device) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('移除登录设备'),
@@ -768,7 +769,7 @@ class _DeviceTabState extends State<_DeviceTab> {
   void _showSnack(String message) {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   @override
