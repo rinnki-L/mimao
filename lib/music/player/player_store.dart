@@ -44,6 +44,7 @@ abstract class _MusicPlayerStore with Store {
        _randomOverride = random {
     // 构造期同步读设置（LazyMusicSettings 解析前返回默认值）；null → 默认。
     playMode = _settings?.playMode ?? PlayMode.listLoop;
+    playbackSpeed = normalizePlaybackSpeed(_settings?.playbackSpeed);
   }
 
   final MusicPlaybackApi playbackApi;
@@ -111,6 +112,13 @@ abstract class _MusicPlayerStore with Store {
   /// 播放模式（随机 / 单曲循环 / 列表循环），默认列表循环。
   @observable
   PlayMode playMode = PlayMode.listLoop;
+
+  /// 播放倍速（0.5x~2x），默认原速 1.0。
+  @observable
+  double playbackSpeed = musicPlaybackSpeedDefault;
+
+  /// 用户是否已主动选过倍速：惰性设置异步读盘回来后，不覆盖用户的新选择。
+  bool _speedManuallySet = false;
 
   /// 解析/播放失败的展示文案；null 表示无错误。
   @observable
@@ -181,6 +189,39 @@ abstract class _MusicPlayerStore with Store {
   Future<void> _persistPlayMode(MusicSettings settings, PlayMode mode) async {
     try {
       await settings.setPlayMode(mode);
+    } on Object {
+      // 持久化失败只影响下次启动的初值，不挡播放。
+    }
+  }
+
+  /// 切换播放倍速：立即生效并尽力落盘（失败不影响本次会话）。
+  ///
+  /// 音量/倍速这类引擎参数在引擎尚未构造时（如未起播就调速）只更新状态，
+  /// 由 [_ensureEngine] 在首次构造时把当前值灌进去。
+  @action
+  Future<void> setPlaybackSpeed(double speed) async {
+    final normalized = normalizePlaybackSpeed(speed);
+    _speedManuallySet = true;
+    playbackSpeed = normalized;
+    final engine = _engine;
+    if (engine != null) {
+      try {
+        await engine.setSpeed(normalized);
+      } on Object {
+        // 引擎调速失败不挡本次会话；状态与设置仍按用户选择更新。
+      }
+    }
+    final settings = _settings;
+    if (settings == null) return;
+    unawaited(_persistPlaybackSpeed(settings, normalized));
+  }
+
+  Future<void> _persistPlaybackSpeed(
+    MusicSettings settings,
+    double speed,
+  ) async {
+    try {
+      await settings.setPlaybackSpeed(speed);
     } on Object {
       // 持久化失败只影响下次启动的初值，不挡播放。
     }
@@ -388,7 +429,37 @@ abstract class _MusicPlayerStore with Store {
         this.error = '播放失败：$error';
       },
     );
+    // 引擎刚构造：先把当前倍速灌进去（覆盖「起播前就选过倍速」的场景）。
+    unawaited(_applySpeedToEngine(engine, playbackSpeed));
+    // 惰性设置首读可能晚于引擎构造：读盘完成后把持久化的倍速灌进引擎。
+    unawaited(_restorePlaybackSpeed(engine));
     return engine;
+  }
+
+  Future<void> _applySpeedToEngine(
+    MusicPlaybackEngine engine,
+    double speed,
+  ) async {
+    try {
+      await engine.setSpeed(speed);
+    } on Object {
+      // 调速失败不挡播放。
+    }
+  }
+
+  /// 设置读盘完成后恢复倍速；用户已主动选过则不覆盖。
+  Future<void> _restorePlaybackSpeed(MusicPlaybackEngine engine) async {
+    final settings = _settings;
+    if (settings == null) return;
+    try {
+      await settings.ensureLoaded();
+    } on Object {
+      return; // 读盘失败保持默认，不挡播放。
+    }
+    if (_disposed || _speedManuallySet || _engine != engine) return;
+    final restored = normalizePlaybackSpeed(settings.playbackSpeed);
+    playbackSpeed = restored;
+    await _applySpeedToEngine(engine, restored);
   }
 
   /// 解析地址 → open(startAt) → play；失败按 kind 映射文案。

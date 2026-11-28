@@ -17,10 +17,12 @@ import 'package:mimao/music/lyric/lyric_models.dart';
 import 'package:mimao/music/lyric/lyric_view.dart';
 import 'package:mimao/music/models/discovery_models.dart';
 import 'package:mimao/music/models/music_models.dart';
+import 'package:mimao/music/music_settings.dart';
 import 'package:mimao/music/pages/music_song_info_sheet.dart';
 import 'package:mimao/music/player/pages/add_to_playlist_sheet.dart';
 import 'package:mimao/music/player/pages/music_mode_card.dart';
 import 'package:mimao/music/player/pages/music_queue_sheet.dart';
+import 'package:mimao/music/player/pages/music_speed_menu.dart';
 import 'package:mimao/music/player/pages/music_wavy_progress.dart';
 import 'package:mimao/music/player/player_store.dart';
 import 'package:mimao/music/player/song_collection.dart';
@@ -257,6 +259,43 @@ class _MusicPlayerPageState extends State<MusicPlayerPage> {
                       mode,
                     );
                     if (selected != null) player.setPlayMode(selected);
+                  },
+                ),
+              );
+            },
+          ),
+          // 播放倍速：当前非原速时图标右上角显示倍速角标；点开除菜单，
+          // 选中后经 store 应用到引擎并持久化（设置页/下次进播放页恢复）。
+          Observer(
+            builder: (speedContext) {
+              final speed = player.playbackSpeed;
+              final isDefault = speed == musicPlaybackSpeedDefault;
+              return Builder(
+                builder: (buttonContext) => IconButton(
+                  key: const Key('player-playback-speed'),
+                  tooltip: '播放倍速 ${formatPlaybackSpeed(speed)}',
+                  icon: isDefault
+                      ? const Icon(Icons.speed)
+                      : Badge(
+                          label: Text(
+                            formatPlaybackSpeed(speed),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          child: const Icon(Icons.speed),
+                        ),
+                  onPressed: () async {
+                    final box = buttonContext.findRenderObject() as RenderBox?;
+                    final anchor = box == null
+                        ? Offset.zero
+                        : box.localToGlobal(Offset(box.size.width / 2, 0));
+                    final selected = await showMusicSpeedMenu(
+                      speedContext,
+                      anchor,
+                      speed,
+                    );
+                    if (selected != null) {
+                      await player.setPlaybackSpeed(selected);
+                    }
                   },
                 ),
               );

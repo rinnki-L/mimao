@@ -185,15 +185,18 @@ class FakeMusicSettings implements MusicSettings {
     bool lyricEnabled = true,
     LyricMode lyricMode = LyricMode.original,
     PlayMode playMode = PlayMode.listLoop,
+    double playbackSpeed = 1.0,
   }) : _listenReportEnabled = listenReportEnabled,
        _lyricEnabled = lyricEnabled,
        _lyricMode = lyricMode,
-       _playMode = playMode;
+       _playMode = playMode,
+       _playbackSpeed = playbackSpeed;
 
   bool _listenReportEnabled;
   bool _lyricEnabled;
   LyricMode _lyricMode;
   PlayMode _playMode;
+  double _playbackSpeed;
 
   @override
   bool get listenReportEnabled => _listenReportEnabled;
@@ -206,6 +209,9 @@ class FakeMusicSettings implements MusicSettings {
 
   @override
   PlayMode get playMode => _playMode;
+
+  @override
+  double get playbackSpeed => _playbackSpeed;
 
   /// 断言「上报前先 ensureLoaded」用。
   int ensureLoadedCalls = 0;
@@ -233,5 +239,14 @@ class FakeMusicSettings implements MusicSettings {
   @override
   Future<void> setPlayMode(PlayMode mode) async {
     _playMode = mode;
+  }
+
+  /// 断言「倍速选定后确实写过设置」用。
+  final List<double> savedSpeeds = <double>[];
+
+  @override
+  Future<void> setPlaybackSpeed(double speed) async {
+    _playbackSpeed = speed;
+    savedSpeeds.add(speed);
   }
 }

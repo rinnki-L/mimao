@@ -107,6 +107,24 @@ mixin _$MusicPlayerStore on _MusicPlayerStore, Store {
     });
   }
 
+  late final _$playbackSpeedAtom = Atom(
+    name: '_MusicPlayerStore.playbackSpeed',
+    context: context,
+  );
+
+  @override
+  double get playbackSpeed {
+    _$playbackSpeedAtom.reportRead();
+    return super.playbackSpeed;
+  }
+
+  @override
+  set playbackSpeed(double value) {
+    _$playbackSpeedAtom.reportWrite(value, super.playbackSpeed, () {
+      super.playbackSpeed = value;
+    });
+  }
+
   late final _$errorAtom = Atom(
     name: '_MusicPlayerStore.error',
     context: context,
@@ -202,6 +220,18 @@ mixin _$MusicPlayerStore on _MusicPlayerStore, Store {
   }) {
     return _$playListAsyncAction.run(
       () => super.playList(songs, startIndex: startIndex, startAt: startAt),
+    );
+  }
+
+  late final _$setPlaybackSpeedAsyncAction = AsyncAction(
+    '_MusicPlayerStore.setPlaybackSpeed',
+    context: context,
+  );
+
+  @override
+  Future<void> setPlaybackSpeed(double speed) {
+    return _$setPlaybackSpeedAsyncAction.run(
+      () => super.setPlaybackSpeed(speed),
     );
   }
 
@@ -324,6 +354,7 @@ index: ${index},
 snapshot: ${snapshot},
 isResolving: ${isResolving},
 playMode: ${playMode},
+playbackSpeed: ${playbackSpeed},
 error: ${error},
 settingsEpoch: ${settingsEpoch},
 volume: ${volume},

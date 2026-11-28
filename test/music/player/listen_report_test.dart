@@ -39,6 +39,9 @@ class _ThrowingSettings implements MusicSettings {
   PlayMode get playMode => PlayMode.listLoop;
 
   @override
+  double get playbackSpeed => 1.0;
+
+  @override
   Future<void> ensureLoaded() async => throw Exception('disk broken');
 
   @override
@@ -52,6 +55,9 @@ class _ThrowingSettings implements MusicSettings {
 
   @override
   Future<void> setPlayMode(PlayMode mode) async {}
+
+  @override
+  Future<void> setPlaybackSpeed(double speed) async {}
 }
 
 void main() {
@@ -89,7 +95,9 @@ void main() {
     expect(start.event, MusicListenReportEvent.start);
     expect(start.mixsongid, 7301);
     expect(start.durationMs, isNull);
-    expect(settings.ensureLoadedCalls, 1, reason: '上报前先读开关');
+    // 起播时倍速恢复读一次开关/偏好，上报前再读一次 → 两次 ensureLoaded。
+    // 二者各自独立，都属正常（倍速恢复见 player_store._restorePlaybackSpeed）。
+    expect(settings.ensureLoadedCalls, 2, reason: '倍速恢复 + 上报前各读一次设置');
   });
 
   test('切歌 → end 上一首（durationMs 累计、completed=快照）+ start 新一首', () async {
