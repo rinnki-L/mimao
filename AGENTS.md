@@ -238,7 +238,7 @@ body 写清验证了什么、没验证什么。
 - **播放链**：`user_verify → song_auth → tracker`（注入授权串则跳过第一步）；`user_verify` 走网关（`x-router=trackercdngz.kugou.com`、`module_id=51`），`status=0 && error_code=35005` → authentication；`song_auth` 五参数、`clientver=11561`、hash 小写；tracker **走网关**、24 参数、`key=kugouTrackerKey(hash,mid,userid)`、`timeLength` 秒→毫秒，`status!=1` 或 url 空 → business。
 - **取址**：8 档质量映射（`standard→128 / higher→320 / flac / hiRes→high / viperTape / viperClear / viperAtmos / automatic→128`），默认 `higher(320)`，仅 business 回退 `standard(128)` 一次；hash 须 32 位 hex，`song.id` 不可解析直接 input，**不回退 `audioId`**。
 - **播放器内核**：`player/media_kit_music_engine.dart` 用 media_kit `Player`（不建 `VideoController`），`open(play:false)` 由 store `play()` 驱动；**引擎工厂惰性求值**（启动不加载 libmpv）；换歌/暂停/拖动/播完强制写进度，播放中按注入 clock **10 秒节流**；next 到尾不回绕、previous 到头不回退；错误文案按 kind。
-- **长尾 UI 约定**：页面只依赖 `Music*Api`，不 import `Kugou*Api` / `dio`；新增能力一律**可选构造参数**，null 时入口隐藏。已接音效商城/耳机匹配/听歌识曲（16000Hz 单声道 PCM16、≤160000 字节）、歌单导入编辑、账号资料、听歌上报 + 高潮 chip、手机/QQ/微信/设备登录、歌曲资料/权益/歌手写真、发现页风格推荐。
+- **长尾 UI 约定**：页面只依赖 `Music*Api`，不 import `Kugou*Api` / `dio`；新增能力一律**可选构造参数**，null 时入口隐藏。已接歌单导入编辑、账号资料、听歌上报 + 高潮 chip、手机/QQ/微信/设备登录、歌曲资料/权益/歌手写真、发现页风格推荐；**音效商城 / 耳机匹配 / 听歌识曲已于 2026-11-21 主动下线**（提交 `effd235`，删 31 文件约 5895 行，发现页入口移除且有测试断言不存在）——不要再当"已接"去对照，要恢复先查下线原因。（2026-11-28 依 `effd235` 与 `test/music/pages/discovery/music_discovery_page_test.dart:127` 修正，原写"已接音效商城/耳机匹配/听歌识曲"）
 - **听歌上报**：`mixsongid` 非正整数跳过；`settings.listenReportEnabled`（默认 true）关则不上报；fire-and-forget 吞异常、不阻塞播放，不改 `progressSink` 语义。
 
 ## 漫画模块
@@ -247,8 +247,8 @@ body 写清验证了什么、没验证什么。
 - **章节 URL 自描述**：`mimao-ep://<key>/<comicId>/<epId>`（三段各 `encodeURIComponent`），不用 `detailUrl#ep=`；解码**只做一次**（二次解码遇字面 `%` 会错值或抛错）。
 - **唯一进度写入口**：`ReaderController`（每页/切章都写，**不节流**）→ `ProgressRecorder.persist` → `ComicLibraryProgressRecorder` → `ComicHistoryService.saveProgress`（先写 `comic_history` 权威行）→ 同函数内 `syncComicProjection`；payload 统一 `{chapterId, page, pageCount}`（chapterId = 源稳定 epId）。`progressText` 只有一个生成器 `comicProgressText`。
 - **双记账**：写入点 W1 收藏 / W2 取消收藏 / W3 写进度 / W4 导入本地漫画；校正点 C1 `ComicHistoryService.open(ref)`；`syncComicProjection` 每次从内部表重读权威行，幂等。列优先级：`title` 收藏→历史→本地→fallback；`coverUrl` 收藏→历史→fallback（**本地 `coverPath` 不进公共列**）；`lastOpenedAt` 历史→收藏→本地→now；`createdAt` 收藏→本地→历史→now。不投影的例外只有搜索历史、下载任务、图片缓存。
-- **内部库** `mimao_comic`（drift schema **v3**，8 表）；`LibraryRepository` **没有 delete API**，取消收藏保留 `starred=false` 索引行。下载只有模型 + 状态机 + 仓储，**不含真实下载器**。
-- **阅读器**（`lib/comic/reader/`）：每屏 1~5 图、连续滚动锚点、有界预载 + 尺寸缓存、自动阅读、键盘/右键菜单/全屏/存图、`comic.onImageLoad` 懒解析、自动版式、白边裁剪、宽图拆分、墨水屏整页刷新、音量键翻页。**未移植**：图片收藏、评论点赞、TV 焦点、自定义 JS 图片处理。
+- **内部库** `mimao_comic`（drift schema **v3**）；`LibraryRepository` **没有 delete API**，取消收藏保留 `starred=false` 索引行。**已有真实下载器** `lib/comic/local_download_service.dart`（`ComicLocalDownloadService` 实现 `ComicDownloadApi`：单章/全章下载 + 封面落盘，状态机沿用 `download.dart`），在 `app_registry.dart:302` 生产注入，详情页有下载入口。（2026-11-28 依 `local_download_service.dart` 与 `app_registry.dart:302` 修正，原写"不含真实下载器"；表数原写"8 表"亦已增到含图片收藏表，不再写死数）
+- **阅读器**（`lib/comic/reader/`）：每屏 1~5 图、连续滚动锚点、有界预载 + 尺寸缓存、自动阅读、键盘/右键菜单/全屏/存图、`comic.onImageLoad` 懒解析、自动版式、白边裁剪、宽图拆分、墨水屏整页刷新、音量键翻页。**图片收藏已完整实现**（提交 `f9b0ada`：表 `comic_image_favorite` + `image_favorite_service.dart` + 收藏页 + 阅读器按钮 + 生产注入）；**未移植**：评论点赞、TV 焦点、自定义 JS 图片处理。（2026-11-28 依 `f9b0ada`、`comic_db.dart:185` 修正，原"未移植图片收藏"过时）
 - **已知边界（产品预期）**：全章预载（几百章线性变慢、不可取消）；空关键词搜索返回 `[]`；搜索历史只落库无 UI；AES/RSA decrypt、GBK 解码维持原状。
 - **源导入**：key 派生＝URL basename 去扩展名 → 非法字符换 `-` → 空则 `source`，脚本自带 key 优先；导入 URL 始终覆盖脚本 `url`；失败以异常抛给页面；顺序 fetch → parse → `pool.register` → `store.save`（不留「列表可见但永远搜索失败」的半成品）；源管理回调只做幂等对账 `syncPool()`（零网络），**不重复调 `importSource`**。
 - **图片缓存与注入**：registry 生产注入 `defaultComicImageCache()`（`comic_images/` 的 `DiskByteStore`），null 回退内存缓存，保证 widget 测试不碰 path_provider；测试一律 `MemoryByteStore` + 假 loader。注入缝：`comicDb` / `comicSourceStore` / `comicHttpClient` / `comicHostFactory` / `comicImageCacheFactory` / 整模块。
