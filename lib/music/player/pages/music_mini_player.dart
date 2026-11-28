@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/music/api/playback_ext_api.dart';
 import 'package:mimao/music/lyric/lyric_models.dart';
@@ -60,16 +61,11 @@ class MusicMiniPlayer extends StatelessWidget {
         if (song == null) return const SizedBox.shrink();
         // 在 Observer 的 builder 里读取：Builder 子树的读取不在追踪范围内。
         final playMode = player.playMode;
-        // 圆角悬浮卡（r14 + 细描边），不再通栏贴底——MD3 的浮动播放条形态。
+        // 液态玻璃悬浮条（r14），不再通栏贴底——MD3 的浮动播放条形态。
         return Padding(
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-          child: Material(
-            color: theme.colorScheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(
-              borderRadius: MimaoShapes.md,
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
-            ),
-            clipBehavior: Clip.antiAlias,
+          child: MimaoGlassPanel(
+            radius: MimaoShapes.md,
             child: InkWell(
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
