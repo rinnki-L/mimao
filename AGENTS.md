@@ -227,7 +227,7 @@ body 写清验证了什么、没验证什么。
 
 - **搬运配方**：前缀 `package:<上游>/` → `package:mimao/<模块>/` 一把 sed；Venera 有相对导入，sed 后逐文件复核。每个 patch 后必须：`grep -rn "package:<上游>" lib/<模块>/` 为 0、`build_runner build` 后 `git diff --exit-code` 干净、per-file 测试数不降。
 - **来源阶梯**：官方稳定版 → 已验证完整 commit → 必要补丁本地源码；每个 fork 登记「固定 commit + 引入理由 + 退出条件」。
-- **漫画** ← `CyrilPeng/Venera-Next`（GPL-3.0，基线 main `86739d92`，2026-11-16）；`flutter_qjs` 钉 `f5a1f20d…`；`flutter_inappwebview` 钉 `0aaf7a0…`；`rhttp` 是 vendor 本地包（需 Rust 1.80+，Android 需 NDK + `cargo-ndk`）。
+- **漫画** ← `CyrilPeng/Venera-Next`（GPL-3.0，基线 main `86739d92`，2026-11-16）；`flutter_qjs` 钉 `f5a1f20d…`；`flutter_inappwebview` 钉 `0aaf7a0…`；网络层**不走上游的 rhttp**（用 dio + cookie_jar + WebView 挑战，无任何 Rust 依赖）。（2026-11-29 依 pubspec.yaml 与全仓检索修正，原写“`rhttp` 是 vendor 本地包（需 Rust 1.80+，Android 需 NDK + cargo-ndk）”——仓库历史里从未存在过 packages/。）
 - **音乐** ← `hoowhoami/EchoMusicNext` 的 `crates/echo-api/`（Rust）**自写 Dart 重写，不是镜像**，无 patch 重放；只读对照 `domain.rs` / `util/crypto.rs`，歧义查 `MakcRe/KuGouMusicApi`（Node）。
 - **小说** ← legado 规则语义；官方 `gedoor/legado` **已清空**（仅剩侵权公告），主对照 `HapeLee/legado-with-MD3` @ `db3d401d…`（2026-11-19，开工当天重取）；语义入口在 `app/src/main/java/io/legado/app/`：`AnalyzeRule.kt`(35KB)、`AnalyzeUrl.kt`(36KB)、`AnalyzeByJSoup.kt`(18KB)、`JsExtensions.kt`(39KB) 等。
 - **番剧** ← Kazumi 一节**作废**（模块已下线，`lib/anime` 不存在）。
