@@ -188,7 +188,7 @@ body 写清验证了什么、没验证什么。
 | --- | --- |
 | `lib/shell/` | 导航 + 承载 + 桌面窗口（`window/window.dart`）+ 统一书架页 + 设置；`app_registry.dart` 是全库唯一 import 模块处；`shell/dev/` 是 debug-only 调试设施 |
 | `lib/core/` | `contract.dart`（`AppModule` 契约＝模块唯一对外面）、`db.dart`（`AppDb`）、`library.dart`（书架唯一 facade）、`settings.dart`（kv）、`theme.dart`（样式唯一事实源）、`navigation.dart`、`volume_keys.dart` |
-| `lib/comic/` | `engine/`（Venera JS 源引擎）、`data/`、`request/`（dio + cookie + challenge）、`pages/`、`reader/`，根级服务 `collect_service` / `history_service` / `download_store` / `local_comic_service` / `comic_projection` / `comic_db` |
+| `lib/comic/` | `engine/`（Venera JS 源引擎）、`data/`、`request/`（dio + cookie + challenge）、`pages/`、`reader/`、`cbz/`（CBZ 合集导入/导回，2026-11-29），根级服务 `collect_service` / `history_service` / `download_store` / `local_comic_service` / `comic_projection` / `comic_db` |
 | `lib/music/` | `api/`（一端点一文件）、`models/`、`client/`（签名/加密/身份）、`player/`（media_kit + store + 播放页/迷你条）、`pages/`、`lyric/`、`hotkey/`、`widgets/` |
 | `lib/novel/` | `analyzer/`、`engine/`（含 `local_engine`）、`js/`、`cache/`、`local/`、`search/`、`source/`、`debug/`、`shelf/`、`home/`、`reader/`、`dict/`、`tags/`、`theme/`、`backup/` |
 | `doc/` `tmp/` | 本机资料库与临时区，均 gitignore（见上文） |
