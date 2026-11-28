@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../core/glass.dart';
 import '../../core/theme.dart';
 
 import 'reader_cache.dart';
@@ -751,22 +752,17 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
       left: 0,
       bottom: 0,
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.85,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: MimaoGlassPanel(
+              radius: MimaoShapes.sm,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                '${_reading.chapterTitle} · ${pos.displayPage}/${pos.displayPageCount}',
+                style: theme.textTheme.labelMedium,
               ),
-              borderRadius: MimaoShapes.sm,
-            ),
-            child: Text(
-              '${_reading.chapterTitle} · ${pos.displayPage}/${pos.displayPageCount}',
-              style: theme.textTheme.labelMedium,
             ),
           ),
-        ),
       ),
     );
   }
@@ -782,16 +778,10 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
         right: 0,
         child: IgnorePointer(
           ignoring: !visible,
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface.withValues(alpha: 0.96),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
+          child: MimaoGlassPanel(
+            // 通栏几何不动，只换材质；描边只画贴媒体的下边缘。
+            radius: BorderRadius.zero,
+            border: MimaoGlassBorder.mediaBottom,
             child: SafeArea(
               bottom: false,
               child: Row(
@@ -879,16 +869,9 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
         right: 0,
         child: IgnorePointer(
           ignoring: !visible,
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface.withValues(alpha: 0.96),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.colorScheme.shadow.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
+          child: MimaoGlassPanel(
+            radius: BorderRadius.zero,
+            border: MimaoGlassBorder.mediaTop,
             child: SafeArea(
               top: false,
               child: Padding(
