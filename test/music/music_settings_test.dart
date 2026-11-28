@@ -29,13 +29,14 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  test('无设置文件：四个字段都回默认值（上报开/歌词开/原文/列表循环）', () async {
+  test('无设置文件：五个字段都回默认值（上报开/歌词开/原文/列表循环/原速）', () async {
     await settings.ensureLoaded();
 
     expect(settings.listenReportEnabled, isTrue);
     expect(settings.lyricEnabled, isTrue);
     expect(settings.lyricMode, LyricMode.original);
     expect(settings.playMode, PlayMode.listLoop);
+    expect(settings.playbackSpeed, 1.0);
   });
 
   test('歌词开关/模式与播放模式写入 settings.json，并能被新实例读回', () async {
@@ -73,6 +74,49 @@ void main() {
     expect(decodedThird['listenReportEnabled'], isFalse);
     expect(decodedThird['lyricEnabled'], isFalse);
     expect(decodedThird['lyricMode'], 'originalWithTransliteration');
+  });
+
+  test('播放倍速写入 settings.json，新实例读回且不丢其它偏好', () async {
+    await settings.setLyricEnabled(false);
+    await settings.setPlaybackSpeed(1.5);
+
+    final decoded =
+        jsonDecode(await settingsFile().readAsString()) as Map<String, dynamic>;
+    expect(decoded['playbackSpeed'], 1.5);
+    expect(decoded['lyricEnabled'], isFalse);
+
+    final reloaded = MusicFileSettings(root);
+    await reloaded.ensureLoaded();
+    expect(reloaded.playbackSpeed, 1.5);
+    expect(reloaded.lyricEnabled, isFalse);
+
+    // 再切其它设置不会丢倍速（整文件重写）。
+    await reloaded.setPlayMode(PlayMode.shuffle);
+    final decodedAgain =
+        jsonDecode(await settingsFile().readAsString()) as Map<String, dynamic>;
+    expect(decodedAgain['playMode'], 'shuffle');
+    expect(decodedAgain['playbackSpeed'], 1.5);
+  });
+
+  test('播放倍速：非法值/未知档/损坏类型回默认原速；整数档可读回', () async {
+    await settingsFile().writeAsString(
+      jsonEncode(<String, Object?>{'playbackSpeed': 1.37}),
+    );
+    await settings.ensureLoaded();
+    expect(settings.playbackSpeed, 1.0, reason: '非档位值回默认');
+
+    final valid = MusicFileSettings(root);
+    await valid.setPlaybackSpeed(2.0);
+    expect(valid.playbackSpeed, 2.0);
+    // 落盘为 JSON number，重新读回应是合法档位值。
+    final reloaded = MusicFileSettings(root);
+    await reloaded.ensureLoaded();
+    expect(reloaded.playbackSpeed, 2.0);
+
+    // 归一化：档位表内的值原样保留，其余回默认。
+    expect(normalizePlaybackSpeed(0.75), 0.75);
+    expect(normalizePlaybackSpeed(0.5), 0.5);
+    expect(normalizePlaybackSpeed('fast'), 1.0);
   });
 
   test('未知 lyricMode/playMode 名、非法类型：回默认值，不影响其它字段', () async {

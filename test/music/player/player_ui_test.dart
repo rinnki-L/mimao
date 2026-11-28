@@ -714,4 +714,131 @@ void main() {
       expect(find.byKey(const Key('mini-add-favorite')), findsNothing);
     });
   });
+
+  // ---- 播放倍速（0.5x–2x）----
+
+  group('播放倍速', () {
+    late FakeMusicSettings settings;
+    late MusicPlayerStore speedStore;
+
+    /// 直接挂播放页（不经过模块页搜索），带注入设置与 fake 引擎。
+    Future<void> pumpPlayer(WidgetTester tester) async {
+      await speedStore.playSong(fakeSong());
+      await tester.pumpWidget(
+        MaterialApp(home: MusicPlayerPage(player: speedStore)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() {
+      settings = FakeMusicSettings();
+      speedStore = MusicPlayerStore(
+        playbackApi: playback,
+        engineFactory: () => engine,
+        settings: settings,
+      );
+      addTearDown(speedStore.dispose);
+    });
+
+    testWidgets('倍速按钮弹出六档菜单，当前原速打勾', (tester) async {
+      await pumpPlayer(tester);
+
+      final button = find.byKey(const Key('player-playback-speed'));
+      expect(button, findsOneWidget);
+      expect(find.byTooltip('播放倍速 1x'), findsOneWidget);
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('music-speed-menu')), findsOneWidget);
+      // 六档全部列出。
+      for (final label in <String>[
+        '0.5x',
+        '0.75x',
+        '1x',
+        '1.25x',
+        '1.5x',
+        '2x',
+      ]) {
+        expect(find.byKey(Key('music-speed-option-$label')), findsOneWidget);
+      }
+      expect(find.text('0.5x'), findsOneWidget);
+      expect(find.text('2x'), findsOneWidget);
+      // 当前原速档打勾（一个有对勾图标）。
+      expect(find.byIcon(Icons.check), findsOneWidget);
+    });
+
+    testWidgets('选中 1.5x 调用 setSpeed 且持久化到设置', (tester) async {
+      await pumpPlayer(tester);
+      await tester.tap(find.byKey(const Key('player-playback-speed')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('music-speed-option-1.5x')));
+      await tester.pumpAndSettle();
+
+      expect(speedStore.playbackSpeed, 1.5);
+      // 引擎收到了新倍速（构造期恢复也调了一次 setSpeed(1.0)，取最后一次）。
+      expect(engine.speeds, isNotEmpty);
+      expect(engine.speeds.last, 1.5);
+      // 设置被持久化。
+      expect(settings.savedSpeeds, contains(1.5));
+      expect(settings.playbackSpeed, 1.5);
+      // 菜单关闭且图标角标显示当前倍速。
+      expect(find.byKey(const Key('music-speed-menu')), findsNothing);
+      expect(find.byTooltip('播放倍速 1.5x'), findsOneWidget);
+    });
+
+    testWidgets('每档都能选：0.5x / 2x 的文案与调用', (tester) async {
+      await pumpPlayer(tester);
+
+      for (final label in <String>['0.5x', '2x']) {
+        await tester.tap(find.byKey(const Key('player-playback-speed')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('music-speed-option-$label')));
+        await tester.pumpAndSettle();
+      }
+
+      expect(engine.speeds.last, 2.0);
+      expect(settings.playbackSpeed, 2.0);
+    });
+
+    testWidgets('进播放页时按设置恢复倍速并应用到引擎', (tester) async {
+      // 预置持久化倍速 1.25x；引擎首次构造时 restore 应读到并应用。
+      settings = FakeMusicSettings(playbackSpeed: 1.25);
+      speedStore = MusicPlayerStore(
+        playbackApi: playback,
+        engineFactory: () => engine,
+        settings: settings,
+      );
+      addTearDown(speedStore.dispose);
+
+      await pumpPlayer(tester);
+
+      expect(speedStore.playbackSpeed, 1.25);
+      expect(engine.speeds, contains(1.25));
+      expect(find.byTooltip('播放倍速 1.25x'), findsOneWidget);
+    });
+
+    testWidgets('用户先选倍速后读盘完成：不被恢复值覆盖', (tester) async {
+      final slowSettings = FakeMusicSettings(playbackSpeed: 1.5);
+      // 构造期读盘前内存值就是 1.5，模拟读盘完成后仍应尊重用户已选倍速。
+      final store = MusicPlayerStore(
+        playbackApi: playback,
+        engineFactory: () => engine,
+        settings: slowSettings,
+      );
+      addTearDown(store.dispose);
+      await store.setPlaybackSpeed(0.5); // 用户主动选 0.5x
+      expect(store.playbackSpeed, 0.5);
+
+      await store.playSong(fakeSong());
+      await tester.pumpWidget(
+        MaterialApp(home: MusicPlayerPage(player: store)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(store.playbackSpeed, 0.5, reason: '用户选择优先于惰性恢复');
+      expect(slowSettings.playbackSpeed, 0.5);
+    });
+  });
 }

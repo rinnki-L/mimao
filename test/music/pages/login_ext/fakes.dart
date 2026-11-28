@@ -377,15 +377,18 @@ class FakeMusicSettings implements MusicSettings {
     bool lyricEnabled = true,
     LyricMode lyricMode = LyricMode.original,
     PlayMode playMode = PlayMode.listLoop,
+    double playbackSpeed = 1.0,
   }) : _enabled = initial,
        _lyricEnabled = lyricEnabled,
        _lyricMode = lyricMode,
-       _playMode = playMode;
+       _playMode = playMode,
+       _playbackSpeed = playbackSpeed;
 
   bool _enabled;
   bool _lyricEnabled;
   LyricMode _lyricMode;
   PlayMode _playMode;
+  double _playbackSpeed;
   bool loaded = false;
   int ensureLoadedCalls = 0;
   final List<bool> savedValues = <bool>[];
@@ -405,6 +408,9 @@ class FakeMusicSettings implements MusicSettings {
 
   @override
   PlayMode get playMode => _playMode;
+
+  @override
+  double get playbackSpeed => _playbackSpeed;
 
   @override
   Future<void> ensureLoaded() async {
@@ -442,6 +448,13 @@ class FakeMusicSettings implements MusicSettings {
     if (error != null) throw error;
     savedPlayModes.add(mode);
     _playMode = mode;
+  }
+
+  @override
+  Future<void> setPlaybackSpeed(double speed) async {
+    final Object? error = saveError;
+    if (error != null) throw error;
+    _playbackSpeed = speed;
   }
 }
 
