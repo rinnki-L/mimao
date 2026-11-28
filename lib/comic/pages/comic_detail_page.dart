@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use — 见 lib/comic/pages/comic_cover.dart 同款说明。
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/download.dart' show ComicDownloadStatus;
@@ -73,6 +74,10 @@ class ComicDetailPage extends StatefulWidget {
 
 class _ComicDetailPageState extends State<ComicDetailPage> {
   late Future<ComicDetail> _future;
+
+  /// 已加载完成的详情（复制动作用）。引擎源的 summary.detailUrl 为空，
+  /// 真正的详情地址只在 detail 里，所以不能只用 summary。
+  ComicDetail? _loadedDetail;
   late bool _isFavorite;
   late bool _isReadLater;
   List<ComicChapterDownload> _downloadTasks = const <ComicChapterDownload>[];
@@ -112,6 +117,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       // 重置，否则会显示上一部漫画的状态。
       _isFavorite = widget.initiallyFavorite;
       _isReadLater = widget.initiallyReadLater;
+      _loadedDetail = null;
       _future = widget.dataSource.detail(widget.summary);
       _loadDownloadTasks();
     }
@@ -198,7 +204,50 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
   }
 
   void _retry() {
-    setState(() => _future = widget.dataSource.detail(widget.summary));
+    setState(() {
+      _loadedDetail = null;
+      _future = widget.dataSource.detail(widget.summary);
+    });
+  }
+
+  /// 轻动作：复制文本到剪贴板并给一条短反馈。不引 url_launcher / share_plus。
+  Future<void> _copy(String value, String label) async {
+    if (value.isEmpty) {
+      _showMessage('没有可复制的$label');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!mounted) return;
+    _showMessage('已复制$label');
+  }
+
+  /// 菜单项的复制内容：优先用已加载详情的标题/链接，没加载好时用从搜索
+  /// 带进来的 summary（标题、详情地址都在那里）。ID 始终来自 summary。
+  Future<void> _onCopyAction(String value) async {
+    final detail = _loadedDetail;
+    switch (value) {
+      case 'title':
+        await _copy(detail?.title ?? widget.summary.title, '标题');
+      case 'id':
+        await _copy(widget.summary.id, 'ID');
+      case 'link':
+        final url = detail?.detailUrl ?? widget.summary.detailUrl;
+        await _copy(url, '详情链接');
+    }
+  }
+
+  void _showMessage(String text) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final scheme = Theme.of(context).colorScheme;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text, style: TextStyle(color: scheme.onInverseSurface)),
+          backgroundColor: scheme.inverseSurface,
+        ),
+      );
   }
 
   void _startReading(ComicDetail detail, [ComicChapter? chapter]) {
@@ -215,6 +264,18 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
+        actions: <Widget>[
+          PopupMenuButton<String>(
+            key: const Key('comic-detail-copy-menu'),
+            tooltip: '复制信息',
+            onSelected: (value) => _onCopyAction(value),
+            itemBuilder: (context) => const <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(value: 'title', child: Text('复制标题')),
+              PopupMenuItem<String>(value: 'id', child: Text('复制 ID')),
+              PopupMenuItem<String>(value: 'link', child: Text('复制详情链接')),
+            ],
+          ),
+        ],
       ),
       body: FutureBuilder<ComicDetail>(
         future: _future,
@@ -225,6 +286,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
           if (snapshot.hasError || snapshot.data == null) {
             return _DetailErrorState(onRetry: _retry);
           }
+          _loadedDetail = snapshot.data;
           return _DetailBody(
             detail: snapshot.data!,
             isFavorite: _isFavorite,
