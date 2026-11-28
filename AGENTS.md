@@ -84,6 +84,8 @@ body 写清验证了什么、没验证什么。
 
 **小说书源引擎**：`lib/novel/{analyzer,engine,js,cache}` 已实现（2026-11-23），Kotlin 语义对照见本文「上游对照」节（`doc/references/legado-with-MD3/` 只是本机只读副本，不入库）；改规则解析/选择器前先看 `LESSON.md` §八（xpath_selector 静默空、`##` 与 private name、GBK 容错、目录顺序、JS 同步网络重放）。
 
+**源级变量（2026-11-28 落地）**：`java.put`/`java.get` 跨 search→detail→toc 持久化，唯一事实源是 `lib/novel/engine/source_variables.dart` 的 `NovelSourceVariables`（按 sourceKey 隔离，生命周期随 `LegadoNovelEngine` 实例，不落库），对齐 legado `AnalyzeRule.put/get` 落到 `source` 级的语义（书旗等源的目录地址靠它传 `bid`）。引擎在 `_analyzer` / `_host` 两处注入同一张表；`gInt`/`index` 保持 analyzer 局部计数器、不进持久表；`evaluate` 用开始时快照隔离重放，`java.put` 同值幂等防双写。测试在 `test/novel/source_variables_{,engine_,pipeline_}test.dart`。
+
 **本地书（第二条通路，2026-11-25 落地）**：TXT / EPUB / Markdown 导入与阅读，独立于书源。
 - 纯逻辑在 `lib/novel/local/`：`local_models.dart`（格式/编码/目录项）、`local_source.dart`（字节来源抽象，测试用内存文件）、`local_encoding.dart`（编码嗅探与分段解码）、`local_txt.dart`（TXT 规则与流式分章 + Markdown）、`local_epub.dart`（container→opf→spine）、`local_book_service.dart`（探测/导入/重新分章/重新定位 + TXT 规则表）。
 - 引擎分流与虚拟源在 `lib/novel/engine/local_engine.dart`（与 `legado_engine.dart` 同目录：两者都是 `NovelOnlineEngine` 的实现，放一起才看得出「同一接口两条通路」）。
@@ -99,7 +101,7 @@ body 写清验证了什么、没验证什么。
   **验收方法**：`flutter build windows --release` 后，用 UTF-16LE 在 `build/windows/x64/runner/Release/data/app.so` 里搜调试页独有文案（「JS 控制台」「完整校验」「目录 0 章」）应为 ABSENT，同时搜「搜索历史」「分组管理」应 FOUND——2026-11-25 实测如此。
 - 长任务加超时**一律走 `lib/novel/engine/safe_timeout.dart` 的 `withSafeTimeout`**，别直接 `.timeout()`：后者超时后原 future 仍在跑，迟到错误没有 await 方会变成 unhandled async error 打崩 app（见 `LESSON.md` §八）。
 - dev HTTP 通道：`/eval` 的 `novel.verify` / `novel.debug` / `novel.pushRoute`（debug-only，桌面端用应用内页面 + 本地 HTTP，不移植 Android 的 WebSocket 服务形态；接口形态与 Android 复用同一 `NovelSourceDebugger`）。
-- **真源验收记录（2026-11-25）**：本机可访问部分公网书源。用「飞速小说网」跑完整校验链通过（搜索 50 本 → 详情 → 目录 94 章 → 正文 37 段，总 1.4s）；故意把它的 `ruleToc.chapterList` 写成漏括号的 `//div[@class=box_con`，编辑器和调试面板都能给出可读错误（「目录规则括号不配对」/「目录 0 章」）。**已知限制**：书旗小说等源的目录地址依赖 `java.put('bid')` 跨请求传变量，而本引擎的 `java.put/get` 是每 analyzer 实例内的变量表、不跨 search→detail 持久化，故这类源目录取不到；这不是工具链问题，是引擎对 legado「源级变量持久化」的保真缺口，单列待办、不在本目标范围。本机网络对不少源仍会 DNS 失败/超时，验收时以「能连通的真实源」为准，不可连通者如实记为网络限制。
+- **真源验收记录（2026-11-25）**：本机可访问部分公网书源。用「飞速小说网」跑完整校验链通过（搜索 50 本 → 详情 → 目录 94 章 → 正文 37 段，总 1.4s）；故意把它的 `ruleToc.chapterList` 写成漏括号的 `//div[@class=box_con`，编辑器和调试面板都能给出可读错误（「目录规则括号不配对」/「目录 0 章」）。~~**已知限制**：书旗小说等源的目录地址依赖 `java.put('bid')` 跨请求传变量，而本引擎的 `java.put/get` 是每 analyzer 实例内的变量表、不跨 search→detail 持久化，故这类源目录取不到~~（2026-11-29 已修复：`NovelSourceVariables` 按源隔离跨阶段持久化，见上文「小说书源引擎」节的**源级变量**；commit b7b676a）。本机网络对不少源仍会 DNS 失败/超时，验收时以「能连通的真实源」为准，不可连通者如实记为网络限制。
 
 **阅读器菜单与每书设置**（2026-11-25 落地）：顶栏/底栏/浮动行的按钮一律从 `lib/novel/reader/novel_menu_actions.dart` 的注册表取（`id` + 文案 + 图标 + 可用性谓词），三处各存一份「顺序 + 启用」；**别在页面里另写一套按钮清单**。顶栏截断到 `novelTitleBarMaxActions`（6），紧凑标题栏只留「更多」，一个都不剩时也保留「更多」。点击副作用集中在 `novel_reader_page.dart` 的 `_menuActionTap`：先按 id 特判（`settings` 打开设置面板、`more` 打开更多面板），其余才落 `dispatchClickAction`——注册表的 `settings` 条目与点击区的 `NovelClickAction.menu`（显隐浮层）语义不同，别混。每书覆盖走 `NovelReaderSettings` 里的纯函数（`diffNovelReaderSettings` / `mergeNovelBookOverride`），只存与全局不同的白名单字段（背景/字体/翻页/动画/点击区），优先级「每书 > 全局 > 默认」；**不可覆盖字段（菜单外观等）一律落全局，不许静默丢弃**（见 `LESSON.md` §七）。kv 键统一在 `lib/novel/library_api.dart`。
 
