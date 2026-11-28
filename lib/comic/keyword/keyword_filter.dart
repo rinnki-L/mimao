@@ -6,6 +6,11 @@
 // - wholeWord：文字中的独立词；标签仍按完整相等；
 // - exactTag：只检查标签，且只比较完整标签或第一个冒号后的第一段。
 // 不引入上游的偏好系统全局状态；规则从外部传入。
+//
+// 大规则集性能：过滤器构造时按规则预编译匹配材料（忽略大小写的正则只编译
+// 一次、小写关键词复用），逐条扫描走原生 indexOf / 懒惰 allMatches，不在
+// 匹配循环里新建 RegExp 或切 substring。控制器缓存过滤器实例（见
+// keyword_controller.dart），列表每次重建不再重新编译。
 
 import 'keyword_rule.dart';
 
@@ -36,23 +41,32 @@ class KeywordFilterSubject {
 
 class ComicKeywordFilter {
   ComicKeywordFilter(Iterable<KeywordRule> rules)
-    : rules = List.unmodifiable(rules);
+    : _rules = _unmodifiable(rules);
 
   /// 只启用启用、且作用域覆盖当前场景的规则。
   factory ComicKeywordFilter.forScope(
     Iterable<KeywordRule> rules, {
     required bool personalList,
   }) => ComicKeywordFilter(
-    rules.where(
-      (rule) =>
-          rule.enabled &&
-          (!personalList || rule.scope == KeywordRuleScope.allLists),
+    _unmodifiable(
+      rules.where(
+        (rule) =>
+            rule.enabled &&
+            (!personalList || rule.scope == KeywordRuleScope.allLists),
+      ),
     ),
   );
 
-  final List<KeywordRule> rules;
+  final List<KeywordRule> _rules;
 
-  bool get isEmpty => rules.isEmpty;
+  /// 编译产物按需构建：过滤器被构造但从未参与匹配时零开销。
+  late final List<_CompiledRule> _compiled = [
+    for (final rule in _rules) _CompiledRule(rule),
+  ];
+
+  List<KeywordRule> get rules => _rules;
+
+  bool get isEmpty => _rules.isEmpty;
 
   /// 是否命中（只关心布尔的场景用）。
   bool blocks(KeywordFilterSubject subject) => match(subject) != null;
@@ -63,19 +77,20 @@ class ComicKeywordFilter {
 
   /// 首个命中（含字段与偏移量），供试匹配与隐藏原因展示。
   ComicKeywordHit? match(KeywordFilterSubject subject) {
-    for (final rule in rules) {
+    for (final compiled in _compiled) {
+      final rule = compiled.rule;
       if (rule.mode != KeywordMatchMode.exactTag) {
         final textMatch =
-            _textMatch(rule, subject.title, KeywordMatchField.title) ??
+            _textMatch(compiled, subject.title, KeywordMatchField.title) ??
             (subject.subtitle == null
                 ? null
                 : _textMatch(
-                    rule,
+                    compiled,
                     subject.subtitle!,
                     KeywordMatchField.subtitle,
                   )) ??
             _textMatch(
-              rule,
+              compiled,
               subject.description,
               KeywordMatchField.description,
             );
@@ -84,7 +99,7 @@ class ComicKeywordFilter {
         }
       }
       for (final tag in subject.tags) {
-        final tagMatch = _tagMatch(rule, tag);
+        final tagMatch = _tagMatch(compiled, tag);
         if (tagMatch != null) {
           return ComicKeywordHit(rule: rule, match: tagMatch);
         }
@@ -96,7 +111,8 @@ class ComicKeywordFilter {
   /// 同一条规则对所有输入的全部命中（隐藏原因列表可展示所有命中字段）。
   List<ComicKeywordHit> allMatches(KeywordFilterSubject subject) {
     final hits = <ComicKeywordHit>[];
-    for (final rule in rules) {
+    for (final compiled in _compiled) {
+      final rule = compiled.rule;
       if (rule.mode != KeywordMatchMode.exactTag) {
         for (final (text, field) in <(String, KeywordMatchField)>[
           (subject.title, KeywordMatchField.title),
@@ -104,14 +120,14 @@ class ComicKeywordFilter {
             (subject.subtitle!, KeywordMatchField.subtitle),
           (subject.description, KeywordMatchField.description),
         ]) {
-          final found = _textMatch(rule, text, field);
+          final found = _textMatch(compiled, text, field);
           if (found != null) {
             hits.add(ComicKeywordHit(rule: rule, match: found));
           }
         }
       }
       for (final tag in subject.tags) {
-        final found = _tagMatch(rule, tag);
+        final found = _tagMatch(compiled, tag);
         if (found != null) {
           hits.add(ComicKeywordHit(rule: rule, match: found));
         }
@@ -121,58 +137,86 @@ class ComicKeywordFilter {
   }
 }
 
+List<KeywordRule> _unmodifiable(Iterable<KeywordRule> rules) =>
+    List<KeywordRule>.unmodifiable(rules);
+
+/// 一条规则的预编译匹配材料。正则与小写关键词都惰性初始化——过滤器实例
+/// 被缓存复用时（见 keyword_controller.dart）只编译一次。
+class _CompiledRule {
+  _CompiledRule(this.rule);
+
+  final KeywordRule rule;
+
+  /// 忽略大小写文字匹配用；空关键词 / 区分大小写为 null（走原生 indexOf）。
+  late final RegExp? _folded = rule.ignoreCase && rule.keyword.isNotEmpty
+      ? RegExp(RegExp.escape(rule.keyword), caseSensitive: false, unicode: true)
+      : null;
+
+  late final String _foldedTag = rule.keyword.toLowerCase();
+}
+
 /// 文字匹配：contains 直接用字面 indexOf；wholeWord 额外检查两侧边界。
-/// 忽略大小写用 RegExp 折叠，并把偏移映射回原文（避免大小写长度变化导致偏移漂移）。
+/// 忽略大小写用预编译正则折叠，在整段文字上懒惰迭代命中（不切 substring，
+/// 偏移量天然指原文，避免大小写长度变化导致偏移漂移）。
 KeywordMatch? _textMatch(
-  KeywordRule rule,
+  _CompiledRule compiled,
   String text,
   KeywordMatchField field,
 ) {
-  if (rule.keyword.isEmpty) {
+  final rule = compiled.rule;
+  final keyword = rule.keyword;
+  if (keyword.isEmpty) {
     // 空关键词：contains 可视为命中（上游 legacy 保留此语义），wholeWord 永不命中。
     return rule.mode == KeywordMatchMode.contains
         ? KeywordMatch(rule: rule, field: field, text: text, start: 0, end: 0)
         : null;
   }
-  var from = 0;
-  while (from <= text.length) {
-    final int start;
-    final int end;
-    if (rule.ignoreCase) {
-      final match = RegExp(
-        RegExp.escape(rule.keyword),
-        caseSensitive: false,
-        unicode: true,
-      ).firstMatch(text.substring(from));
-      if (match == null) return null;
-      start = from + match.start;
-      end = from + match.end;
-    } else {
-      final index = text.indexOf(rule.keyword, from);
-      if (index < 0) return null;
-      start = index;
-      end = index + rule.keyword.length;
+  if (rule.ignoreCase) {
+    final regex = compiled._folded;
+    if (regex == null) return null;
+    for (final match in regex.allMatches(text)) {
+      final start = match.start;
+      final end = match.end;
+      if (rule.mode != KeywordMatchMode.wholeWord ||
+          (!_hasWordCharacterBefore(text, start) &&
+              !_hasWordCharacterAfter(text, end))) {
+        return KeywordMatch(
+          rule: rule,
+          field: field,
+          text: text,
+          start: start,
+          end: end,
+        );
+      }
     }
+    return null;
+  }
+  // 区分大小写：原生 indexOf 扫描，无正则开销。
+  var from = 0;
+  while (true) {
+    final index = text.indexOf(keyword, from);
+    if (index < 0) return null;
+    final end = index + keyword.length;
     if (rule.mode != KeywordMatchMode.wholeWord ||
-        (!_hasWordCharacterBefore(text, start) &&
+        (!_hasWordCharacterBefore(text, index) &&
             !_hasWordCharacterAfter(text, end))) {
       return KeywordMatch(
         rule: rule,
         field: field,
         text: text,
-        start: start,
+        start: index,
         end: end,
       );
     }
     // 首个命中落在更长单词里：从下一个字符继续找重叠出现。
-    from = start + 1;
+    from = index + 1;
   }
-  return null;
 }
 
-KeywordMatch? _tagMatch(KeywordRule rule, String tag) {
+KeywordMatch? _tagMatch(_CompiledRule compiled, String tag) {
+  final rule = compiled.rule;
   bool equal(String value) => rule.ignoreCase
-      ? value.toLowerCase() == rule.keyword.toLowerCase()
+      ? value.toLowerCase() == compiled._foldedTag
       : value == rule.keyword;
 
   if (equal(tag)) {

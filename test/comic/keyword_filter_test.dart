@@ -152,6 +152,44 @@ void main() {
     });
   });
 
+  group('大规则集扫描性能', () {
+    // 烟囱测试：规则数 × 条目数放大后过滤器必须在宽裕时限内完成。
+    // 旧实现在匹配循环里逐次新建 RegExp（400 规则 × 400 条目 ≈ 数十万次
+    // 编译），会跑到分钟级；预编译 + 缓存后应远低于此界。
+    test('400 规则 × 400 条目在时限内完成首轮匹配', () {
+      final rules = <KeywordRule>[
+        for (var i = 0; i < 400; i++)
+          KeywordRule('屏蔽词${i.toString().padLeft(4, '0')}'),
+      ];
+      final filter = ComicKeywordFilter(rules);
+      final items = <KeywordFilterSubject>[
+        for (var i = 0; i < 400; i++)
+          KeywordFilterSubject(title: '普通漫画标题 第$i卷 银河漫游'),
+      ];
+      final watch = Stopwatch()..start();
+      var hidden = 0;
+      for (final item in items) {
+        if (filter.blocks(item)) hidden++;
+      }
+      watch.stop();
+      expect(hidden, 0);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
+    test('忽略大小写 + 独立词混合规则语义不因优化改变', () {
+      final filter = ComicKeywordFilter([
+        const KeywordRule('BL', mode: KeywordMatchMode.wholeWord),
+        const KeywordRule('校园', ignoreCase: true),
+        const KeywordRule('r18', ignoreCase: true),
+      ]);
+      expect(filter.blocks(subject(title: '[BL] 短篇')), isTrue);
+      expect(filter.blocks(subject(title: 'Campus 校园恋爱')), isTrue);
+      expect(filter.blocks(subject(title: 'R18G 血腥')), isTrue);
+      expect(filter.blocks(subject(title: 'black blessing')), isFalse);
+      expect(filter.match(subject(title: 'Campus 校园恋爱'))!.match.start, 7);
+    });
+  });
+
   group('JSON 往返与旧格式兼容', () {
     test('五种字段完整往返', () {
       const rule = KeywordRule(

@@ -11,6 +11,7 @@ import 'package:mimao/core/glass.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/comic/keyword/keyword_filter.dart';
+import 'package:mimao/comic/pages/comic_cover.dart';
 import 'package:mimao/comic/pages/comic_keyword_blocking_page.dart';
 
 /// 一次过滤的结果：可见条目 + 被隐藏条目及其首个命中。
@@ -51,16 +52,21 @@ ComicKeywordFilterResult filterComicsForDisplay(
   return ComicKeywordFilterResult(visible: visible, hidden: hidden);
 }
 
-/// 「关键词屏蔽隐藏了 N 部」提示行。点击弹出命中原因列表。
+/// 「关键词屏蔽隐藏了 N 部」提示行。点击弹出命中原因列表（含封面与详情入口）。
 class ComicKeywordHiddenNotice extends StatelessWidget {
   const ComicKeywordHiddenNotice({
     super.key,
     required this.hidden,
     required this.controller,
+    this.onOpenDetail,
   });
 
   final List<(ComicSummary, KeywordMatch)> hidden;
   final ComicKeywordController controller;
+
+  /// 打开被隐藏漫画的详情；null 时弹窗不显示详情入口。
+  /// 页面回调内部自行导航（详情返回后由页面自己刷新）。
+  final ValueChanged<ComicSummary>? onOpenDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -74,22 +80,36 @@ class ComicKeywordHiddenNotice extends StatelessWidget {
         '关键词屏蔽隐藏了 ${hidden.length} 部漫画',
         style: Theme.of(context).textTheme.bodyMedium,
       ),
-      subtitle: const Text('查看命中原因 · 可管理规则'),
+      subtitle: const Text('查看命中原因 · 可看封面详情 · 可管理规则'),
       trailing: const ExcludeSemantics(child: Icon(Icons.chevron_right)),
       onTap: () => showMimaoDialog<void>(
         context: context,
-        builder: (dialogContext) =>
-            _KeywordReasonsDialog(hidden: hidden, controller: controller),
+        builder: (dialogContext) => _KeywordReasonsDialog(
+          hidden: hidden,
+          controller: controller,
+          onOpenDetail: onOpenDetail,
+        ),
       ),
     );
   }
 }
 
 class _KeywordReasonsDialog extends StatelessWidget {
-  const _KeywordReasonsDialog({required this.hidden, required this.controller});
+  const _KeywordReasonsDialog({
+    required this.hidden,
+    required this.controller,
+    this.onOpenDetail,
+  });
 
   final List<(ComicSummary, KeywordMatch)> hidden;
   final ComicKeywordController controller;
+  final ValueChanged<ComicSummary>? onOpenDetail;
+
+  void _openDetail(BuildContext context, ComicSummary comic) {
+    // 先关弹窗再打开详情：详情路由压在页面（而非弹窗）之上，返回后列表仍在。
+    Navigator.of(context).pop();
+    onOpenDetail?.call(comic);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +124,9 @@ class _KeywordReasonsDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              '只检查当前列表已加载的漫画；封面不会重新显示。',
+              onOpenDetail == null
+                  ? '封面取自当前列表已加载的数据，不会重新请求网络。'
+                  : '封面取自当前列表已加载的数据；点「详情」可直接打开这部漫画。',
               style: theme.textTheme.bodySmall?.apply(
                 color: cs.onSurfaceVariant,
               ),
@@ -120,24 +142,49 @@ class _KeywordReasonsDialog extends StatelessWidget {
                   final (comic, match) = hidden[index];
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          comic.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '命中：${match.rule.keyword} · ${_fieldLabel(match.field)}',
-                          style: theme.textTheme.bodySmall?.apply(
-                            color: cs.onSurfaceVariant,
+                        SizedBox(
+                          width: 44,
+                          height: 60,
+                          child: ComicCover(
+                            url: comic.coverUrl,
+                            title: comic.title,
+                            radius: 8,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        KeywordMatchPreview(match: match),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Text(
+                                comic.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '命中：${match.rule.keyword} · ${_fieldLabel(match.field)}',
+                                style: theme.textTheme.bodySmall?.apply(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              KeywordMatchPreview(match: match),
+                            ],
+                          ),
+                        ),
+                        if (onOpenDetail != null) ...<Widget>[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            key: Key('comic-keyword-open-detail-$index'),
+                            onPressed: () => _openDetail(context, comic),
+                            child: const Text('详情'),
+                          ),
+                        ],
                       ],
                     ),
                   );

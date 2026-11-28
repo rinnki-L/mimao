@@ -122,6 +122,7 @@ class _ComicFavoritesPageState extends State<ComicFavoritesPage> {
                     ComicKeywordHiddenNotice(
                       hidden: filtered.hidden,
                       controller: controller,
+                      onOpenDetail: widget.onOpenDetail,
                     ),
                   Expanded(
                     child: RefreshIndicator(

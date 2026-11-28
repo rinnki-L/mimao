@@ -10,6 +10,7 @@ import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/comic/keyword/keyword_filter.dart';
 import 'package:mimao/comic/keyword/keyword_rule.dart';
 import 'package:mimao/comic/keyword/keyword_settings_store.dart';
+import 'package:mimao/comic/pages/comic_cover.dart';
 import 'package:mimao/comic/pages/comic_keyword_blocking_page.dart';
 import 'package:mimao/comic/pages/comic_keyword_hidden_notice.dart';
 
@@ -159,6 +160,56 @@ void main() {
       expect(controller.rules, isEmpty);
       expect(find.text('还没有关键词规则'), findsOneWidget);
     });
+
+    testWidgets('编辑器里删除规则：确认后删库并退回列表', (tester) async {
+      _usePhoneSize(tester);
+      final controller = _controller([
+        const KeywordRule('校园', mode: KeywordMatchMode.contains),
+      ]);
+      await controller.load();
+      await tester.pumpWidget(
+        _app(ComicKeywordBlockingPage(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      // 点规则行进编辑器，编辑器 AppBar 应有删除入口。
+      await tester.tap(find.byKey(const Key('comic-keyword-rule-校园')));
+      await tester.pumpAndSettle();
+      expect(find.text('编辑关键词规则'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('comic-keyword-editor-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('comic-keyword-delete-confirm')));
+      await tester.pumpAndSettle();
+
+      // 已退回列表页，规则被删。
+      expect(controller.rules, isEmpty);
+      expect(find.text('还没有关键词规则'), findsOneWidget);
+      expect(find.text('编辑关键词规则'), findsNothing);
+    });
+
+    testWidgets('编辑器里取消删除：留在编辑器继续编辑', (tester) async {
+      _usePhoneSize(tester);
+      final controller = _controller([
+        const KeywordRule('校园', mode: KeywordMatchMode.contains),
+      ]);
+      await controller.load();
+      await tester.pumpWidget(
+        _app(ComicKeywordBlockingPage(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('comic-keyword-rule-校园')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('comic-keyword-editor-delete')));
+      await tester.pumpAndSettle();
+      // 点「取消」——不删。
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+
+      expect(controller.rules, hasLength(1));
+      expect(find.text('编辑关键词规则'), findsOneWidget);
+    });
   });
 
   group('隐藏原因提示', () {
@@ -195,6 +246,80 @@ void main() {
       expect(find.text('关键词命中原因'), findsOneWidget);
       expect(find.textContaining('命中：银河'), findsOneWidget);
       expect(find.text('管理规则'), findsOneWidget);
+    });
+
+    testWidgets('命中弹窗展示封面与详情入口，点详情打开详情并关闭弹窗', (tester) async {
+      _usePhoneSize(tester);
+      final controller = _controller([
+        const KeywordRule('银河', mode: KeywordMatchMode.contains),
+      ]);
+      await controller.load();
+      final summary = FixtureComicDataSource.xingzhou.copyWithTitle('银河漫游');
+      final result = filterComicsForDisplay(
+        <ComicSummary>[summary],
+        controller: controller,
+        personalList: false,
+      );
+
+      final opened = <ComicSummary>[];
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ComicKeywordHiddenNotice(
+              hidden: result.hidden,
+              controller: controller,
+              onOpenDetail: opened.add,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('comic-keyword-hidden-notice')));
+      await tester.pumpAndSettle();
+
+      // 弹窗里有封面占位（fixture coverUrl 为空）与详情按钮。
+      expect(find.byType(ComicCover), findsOneWidget);
+      expect(
+        find.byKey(const Key('comic-keyword-open-detail-0')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('comic-keyword-open-detail-0')));
+      await tester.pumpAndSettle();
+
+      // 弹窗已关、详情回调拿到这部漫画。
+      expect(find.text('关键词命中原因'), findsNothing);
+      expect(opened.map((comic) => comic.title), <String>['银河漫游']);
+    });
+
+    testWidgets('无详情回调时弹窗不显示详情入口', (tester) async {
+      _usePhoneSize(tester);
+      final controller = _controller([
+        const KeywordRule('银河', mode: KeywordMatchMode.contains),
+      ]);
+      await controller.load();
+      final summary = FixtureComicDataSource.xingzhou.copyWithTitle('银河漫游');
+      final result = filterComicsForDisplay(
+        <ComicSummary>[summary],
+        controller: controller,
+        personalList: false,
+      );
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ComicKeywordHiddenNotice(
+              hidden: result.hidden,
+              controller: controller,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('comic-keyword-hidden-notice')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ComicCover), findsOneWidget);
+      expect(find.text('详情'), findsNothing);
     });
   });
 }

@@ -28,6 +28,17 @@ class ComicKeywordController extends ChangeNotifier {
   bool _filterPersonal = false;
   bool get filterPersonal => _filterPersonal;
 
+  // 过滤器缓存：load() 时随规则快照一起重建，列表每次滚动重建不再重新编译
+  // 规则正则（大规则集的关键开销）。
+  ComicKeywordFilter _browseFilter = ComicKeywordFilter(const <KeywordRule>[]);
+  ComicKeywordFilter _personalFilter = ComicKeywordFilter(
+    const <KeywordRule>[],
+  );
+
+  static final ComicKeywordFilter _emptyFilter = ComicKeywordFilter(
+    const <KeywordRule>[],
+  );
+
   Future<void> load() async {
     final results = await Future.wait(<Future<Object>>[
       store.loadRules(),
@@ -35,16 +46,21 @@ class ComicKeywordController extends ChangeNotifier {
     ]);
     _rules = results[0] as List<KeywordRule>;
     _filterPersonal = results[1] as bool;
+    _browseFilter = ComicKeywordFilter.forScope(_rules, personalList: false);
+    _personalFilter = ComicKeywordFilter.forScope(_rules, personalList: true);
     _loaded = true;
     notifyListeners();
   }
 
-  /// 当前列表用的过滤器。[personalList] 为 true 时只应用作用域为「全部列表」的规则。
-  ComicKeywordFilter filterFor({required bool personalList}) =>
-      ComicKeywordFilter.forScope(
-        _rules,
-        personalList: personalList && _filterPersonal,
-      );
+  /// 当前列表用的过滤器。
+  ///
+  /// 个人列表默认保留：总开关关闭时不应用任何规则——即使规则标了
+  /// 「全部列表」（双钥匙设计：规则作用域 + 总开关同时打开才进个人列表）。
+  /// 浏览页（搜索 / 发现 / 分类）恒应用全部启用规则。
+  ComicKeywordFilter filterFor({required bool personalList}) {
+    if (personalList && !_filterPersonal) return _emptyFilter;
+    return personalList ? _personalFilter : _browseFilter;
+  }
 
   Future<bool> upsert(KeywordRule rule, {KeywordRule? replacing}) async {
     final ok = await store.upsert(rule, replacing: replacing);

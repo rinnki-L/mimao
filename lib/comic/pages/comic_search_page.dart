@@ -363,6 +363,7 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
     return ComicKeywordHiddenNotice(
       hidden: result.hidden,
       controller: controller,
+      onOpenDetail: widget.onOpenDetail,
     );
   }
 

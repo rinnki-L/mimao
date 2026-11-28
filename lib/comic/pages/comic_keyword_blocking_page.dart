@@ -150,27 +150,36 @@ class _ComicKeywordBlockingPageState extends State<ComicKeywordBlockingPage> {
   }
 
   Future<void> _confirmDelete(KeywordRule rule) async {
-    final confirmed = await showMimaoDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('删除规则'),
-        content: Text('确定删除「${rule.keyword}」吗？此操作不可撤销。'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            key: const Key('comic-keyword-delete-confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      await widget.controller.remove(rule.keyword);
-    }
+    await confirmDeleteKeywordRule(context, widget.controller, rule);
+  }
+}
+
+/// 删除规则的二次确认（列表页与编辑器共用）。确认后写库并刷新控制器。
+Future<void> confirmDeleteKeywordRule(
+  BuildContext context,
+  ComicKeywordController controller,
+  KeywordRule rule,
+) async {
+  final confirmed = await showMimaoDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('删除规则'),
+      content: Text('确定删除「${rule.keyword}」吗？此操作不可撤销。'),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          key: const Key('comic-keyword-delete-confirm'),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('删除'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    await controller.remove(rule.keyword);
   }
 }
 
@@ -192,7 +201,7 @@ const Map<KeywordMatchMode, String> _modeLabels = <KeywordMatchMode, String>{
   KeywordMatchMode.exactTag: '标签完全匹配',
 };
 
-/// 规则编辑器：关键词 / 模式 / 忽略大小写 / 启用 / 作用域 / 试匹配。
+/// 规则编辑器：关键词 / 模式 / 忽略大小写 / 启用 / 作用域 / 试匹配 / 删除。
 /// 写成独立 StatefulWidget，controller 跟着自己的 State.dispose，避免
 /// showDialog 退场期间 controller 已被 dispose 的坑（LESSON §七）。
 class _KeywordRuleEditor extends StatefulWidget {
@@ -255,6 +264,21 @@ class _KeywordRuleEditorState extends State<_KeywordRuleEditor> {
     Navigator.of(context).pop(rule);
   }
 
+  /// 编辑既有规则时的删除入口：二次确认后删库并退出编辑器。
+  Future<void> _delete() async {
+    final initial = widget.initial;
+    if (initial == null) return;
+    await confirmDeleteKeywordRule(context, widget.controller, initial);
+    if (!mounted) return;
+    // 取消删除时规则仍在列表里，留在编辑器继续改。
+    if (widget.controller.rules.any(
+      (rule) => rule.keyword == initial.keyword,
+    )) {
+      return;
+    }
+    Navigator.of(context).pop(null);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -274,6 +298,7 @@ class _KeywordRuleEditorState extends State<_KeywordRuleEditor> {
     final cs = theme.colorScheme;
     final sample = _sample.text;
     final word = _word.text.trim();
+    final editing = widget.initial != null;
     final candidate = KeywordRule(
       word,
       mode: _mode,
@@ -296,7 +321,16 @@ class _KeywordRuleEditorState extends State<_KeywordRuleEditor> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.initial == null ? '添加关键词规则' : '编辑关键词规则'),
+        title: Text(editing ? '编辑关键词规则' : '添加关键词规则'),
+        actions: <Widget>[
+          if (editing)
+            IconButton(
+              key: const Key('comic-keyword-editor-delete'),
+              tooltip: '删除规则',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _saving ? null : _delete,
+            ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
