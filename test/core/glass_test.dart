@@ -24,11 +24,11 @@ void main() {
     );
     final context = tester.element(find.byType(MimaoGlassPanel));
     final scheme = Theme.of(context).colorScheme;
-    final tint = tester.widget<ColoredBox>(
+    final tint = tester.widget<Material>(
       find
           .descendant(
             of: find.byType(MimaoGlassPanel),
-            matching: find.byType(ColoredBox),
+            matching: find.byType(Material),
           )
           .first,
     );
@@ -48,11 +48,11 @@ void main() {
     );
     final context = tester.element(find.byType(MimaoGlassPanel));
     final scheme = Theme.of(context).colorScheme;
-    final tint = tester.widget<ColoredBox>(
+    final tint = tester.widget<Material>(
       find
           .descendant(
             of: find.byType(MimaoGlassPanel),
-            matching: find.byType(ColoredBox),
+            matching: find.byType(Material),
           )
           .first,
     );
@@ -73,11 +73,11 @@ void main() {
         Brightness.light,
       ),
     );
-    final tint = tester.widget<ColoredBox>(
+    final tint = tester.widget<Material>(
       find
           .descendant(
             of: find.byType(MimaoGlassPanel),
-            matching: find.byType(ColoredBox),
+            matching: find.byType(Material),
           )
           .first,
     );

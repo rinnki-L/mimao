@@ -84,8 +84,13 @@ class MimaoGlassPanel extends StatelessWidget {
                 sigmaX: MimaoGlass.blurSigma,
                 sigmaY: MimaoGlass.blurSigma,
               ),
-              child: ColoredBox(
+              // tint 必须由 Material 承担：ListTile/InkWell 的墨水效应画在
+              // 最近的 Material 祖先上，中间隔一层 ColoredBox 会让水波纹
+              // 与 ListTile 背景不可见（player_ui_test 抓到的框架断言）。
+              child: Material(
                 color: tint,
+                shape: RoundedRectangleBorder(borderRadius: effectiveRadius),
+                clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: padding ?? EdgeInsets.zero,
                   child: child,
