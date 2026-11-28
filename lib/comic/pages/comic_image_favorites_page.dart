@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../core/glass.dart';
 import '../../core/theme.dart';
 import '../image_favorite_service.dart';
 import '../reader/reader_cache.dart';
@@ -47,7 +48,7 @@ class _ComicImageFavoritesPageState extends State<ComicImageFavoritesPage> {
   }
 
   Future<void> _remove(ImageFavorite favorite) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('取消收藏这张图？'),

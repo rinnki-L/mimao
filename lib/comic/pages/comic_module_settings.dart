@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use — 见 lib/comic/pages/comic_cover.dart 同款说明。
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/engine/engine.dart' show ComicSourceCatalog;
@@ -50,12 +51,12 @@ class _ComicModuleSettingsState extends State<ComicModuleSettings> {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('搜索历史已清除')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('搜索历史已清除')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(SnackBar(content: Text('清除失败：$e')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('清除失败：$e')));
     } finally {
       if (mounted) setState(() => _clearing = false);
     }

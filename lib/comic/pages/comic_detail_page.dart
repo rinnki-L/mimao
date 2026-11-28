@@ -6,6 +6,7 @@ import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/download.dart' show ComicDownloadStatus;
 import 'package:mimao/comic/download_api.dart';
 import 'package:mimao/comic/pages/comic_cover.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 
 /// 漫画详情页（2026-11-22 排版拍板：对齐参考应用 VeneraNext 的详情页结构，
@@ -164,15 +165,15 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     try {
       await downloads.downloadChapter(widget.summary, detail, chapter);
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('「${chapter.title}」已加入下载')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        mimaoGlassSnackBar(content: Text('「${chapter.title}」已加入下载')),
+      );
       await _loadDownloadTasks();
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('下载失败：$error')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('下载失败：$error')));
       }
     }
   }
@@ -185,13 +186,13 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(const SnackBar(content: Text('已加入整本下载')));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text('已加入整本下载')));
       await _loadDownloadTasks();
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('下载失败：$error')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('下载失败：$error')));
       }
     }
   }
@@ -239,15 +240,9 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
   void _showMessage(String text) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
-    final scheme = Theme.of(context).colorScheme;
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text, style: TextStyle(color: scheme.onInverseSurface)),
-          backgroundColor: scheme.inverseSurface,
-        ),
-      );
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(text)));
   }
 
   void _startReading(ComicDetail detail, [ComicChapter? chapter]) {

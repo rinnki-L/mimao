@@ -251,7 +251,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
   Future<void> _openSettingsSheet() async {
     final wasVisible = _chromeVisible.value;
     if (!_menuLocked) _chromeVisible.value = false;
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => ReaderSettingsPanel(
@@ -328,7 +328,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
       return;
     }
     _chromeVisible.value = false;
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => SizedBox(
@@ -345,7 +345,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
 
   Future<void> _openDiagnostics() async {
     _diagnostics.stop(ReaderDiagnosticStop.review);
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => SizedBox(
@@ -483,7 +483,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
     final chapters = widget.chapterTitles;
     if (chapters.isEmpty) return;
     final current = _reading.currentChapter;
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showMimaoModalSheet<int>(
       context: context,
       isScrollControlled: true,
       builder: (context) => SafeArea(
@@ -538,7 +538,7 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(mimaoGlassSnackBar(content: Text(text)));
   }
 
   /// 采样当前章第 2~7 张，按宽高比推荐条漫/页漫。
@@ -752,17 +752,17 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
       left: 0,
       bottom: 0,
       child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: MimaoGlassPanel(
-              radius: MimaoShapes.sm,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Text(
-                '${_reading.chapterTitle} · ${pos.displayPage}/${pos.displayPageCount}',
-                style: theme.textTheme.labelMedium,
-              ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: MimaoGlassPanel(
+            radius: MimaoShapes.sm,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(
+              '${_reading.chapterTitle} · ${pos.displayPage}/${pos.displayPageCount}',
+              style: theme.textTheme.labelMedium,
             ),
           ),
+        ),
       ),
     );
   }

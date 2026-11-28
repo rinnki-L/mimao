@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/keyword/keyword_controller.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 import 'package:mimao/comic/library_api.dart';
 import 'package:mimao/comic/pages/comic_cover.dart';
@@ -176,7 +177,7 @@ class _ComicHomePageState extends State<ComicHomePage> {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('删除历史失败：$error')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('删除历史失败：$error')));
       }
       return;
     }
@@ -199,7 +200,7 @@ class _ComicHomePageState extends State<ComicHomePage> {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('清空历史失败：$error')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('清空历史失败：$error')));
       }
       return;
     }
@@ -211,7 +212,7 @@ class _ComicHomePageState extends State<ComicHomePage> {
     required String title,
     required String content,
     required String confirmLabel,
-  }) => showDialog<bool>(
+  }) => showMimaoDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),

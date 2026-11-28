@@ -29,6 +29,7 @@ import 'package:mimao/comic/pages/comic_home_page.dart';
 import 'package:mimao/comic/pages/comic_local_page.dart';
 import 'package:mimao/comic/pages/comic_read_later_page.dart';
 import 'package:mimao/comic/pages/comic_source_page.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 
 class ComicModulePage extends StatefulWidget {
@@ -257,7 +258,7 @@ class _ComicModulePageState extends State<ComicModulePage> {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
+    )?.showSnackBar(mimaoGlassSnackBar(content: Text(message)));
   }
 
   /// 打开稍后阅读整页；返回后重读主页卡片。
@@ -315,9 +316,9 @@ class _ComicModulePageState extends State<ComicModulePage> {
   Future<void> _openSettings() async {
     final settingsTab = widget.settingsTab;
     if (settingsTab == null) return;
-    await showModalBottomSheet<void>(
+    await showMimaoModalSheet<void>(
       context: context,
-      showDragHandle: true,
+      // 拖拽把手由 bottomSheetTheme 全局开。
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SingleChildScrollView(

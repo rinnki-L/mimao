@@ -21,6 +21,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
+import '../../core/glass.dart';
 import '../../core/theme.dart';
 import 'reader_cache.dart';
 import 'reader_continuous_scroll.dart';
@@ -996,7 +997,7 @@ class _ReaderViewportState extends State<ReaderViewport>
       final message = widget.reading.message;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message ?? '没有下一章了')));
+        ..showSnackBar(mimaoGlassSnackBar(content: Text(message ?? '没有下一章了')));
     }
   }
 

@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/library_api.dart';
 import 'package:mimao/comic/pages/comic_poster_card.dart';
@@ -38,7 +39,7 @@ class _ComicReadLaterPageState extends State<ComicReadLaterPage> {
   }
 
   Future<void> _remove(ComicSummary item) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('移出稍后阅读？'),
@@ -69,7 +70,7 @@ class _ComicReadLaterPageState extends State<ComicReadLaterPage> {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('移出失败：$error')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('移出失败：$error')));
       }
       return;
     }

@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/comic/keyword/keyword_filter.dart';
@@ -75,7 +76,7 @@ class ComicKeywordHiddenNotice extends StatelessWidget {
       ),
       subtitle: const Text('查看命中原因 · 可管理规则'),
       trailing: const ExcludeSemantics(child: Icon(Icons.chevron_right)),
-      onTap: () => showDialog<void>(
+      onTap: () => showMimaoDialog<void>(
         context: context,
         builder: (dialogContext) =>
             _KeywordReasonsDialog(hidden: hidden, controller: controller),

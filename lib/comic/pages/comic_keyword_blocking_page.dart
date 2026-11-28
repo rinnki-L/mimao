@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:mimao/comic/keyword/keyword_controller.dart';
 import 'package:mimao/comic/keyword/keyword_filter.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 
 /// 关键词屏蔽设置页。作为路由 push 或在模块设置面板里内嵌均可。
@@ -149,7 +150,7 @@ class _ComicKeywordBlockingPageState extends State<ComicKeywordBlockingPage> {
   }
 
   Future<void> _confirmDelete(KeywordRule rule) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('删除规则'),

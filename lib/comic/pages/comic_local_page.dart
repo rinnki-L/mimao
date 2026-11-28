@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mimao/comic/data/comic_models.dart';
 import 'package:mimao/comic/library_api.dart';
 import 'package:mimao/comic/pages/comic_cover.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/core/theme.dart';
 
 class ComicLocalPage extends StatefulWidget {
@@ -39,7 +40,7 @@ class _ComicLocalPageState extends State<ComicLocalPage> {
   }
 
   Future<void> _remove(ComicSummary item) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMimaoDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('删除本地漫画？'),
@@ -63,7 +64,7 @@ class _ComicLocalPageState extends State<ComicLocalPage> {
       if (mounted) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('删除失败：$error')));
+        )?.showSnackBar(mimaoGlassSnackBar(content: Text('删除失败：$error')));
       }
       return;
     }

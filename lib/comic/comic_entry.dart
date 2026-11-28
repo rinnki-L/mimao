@@ -18,6 +18,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:mimao/core/glass.dart';
 import 'package:mimao/comic/collect_service.dart';
 import 'package:mimao/comic/comic_models.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
@@ -342,7 +343,7 @@ class ComicModule implements AppModule {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(favorite ? '收藏失败：$e' : '取消收藏失败：$e')),
+          mimaoGlassSnackBar(content: Text(favorite ? '收藏失败：$e' : '取消收藏失败：$e')),
         );
       }
     }
@@ -774,7 +775,7 @@ class ComicModule implements AppModule {
     if (context.mounted) {
       ScaffoldMessenger.maybeOf(
         context,
-      )?.showSnackBar(SnackBar(content: Text(message)));
+      )?.showSnackBar(mimaoGlassSnackBar(content: Text(message)));
     }
   }
 }
