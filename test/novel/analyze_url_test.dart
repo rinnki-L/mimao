@@ -49,6 +49,8 @@ NovelBookSource _source({String header = ''}) => NovelBookSource(
 );
 
 void main() {
+  _pageSelectionTests();
+
   test('{{key}}/{{page}} 插值与 query 编码', () async {
     final transport = _FakeTransport('<html>ok</html>');
     final analyze = await AnalyzeUrl.resolve(
@@ -160,5 +162,36 @@ void main() {
     expect(analyze.resolvedUrl, 'https://example.com/search?q=1');
     expect(analyze.headers['User-Agent'], 'UA');
     expect(analyze.headers['Referer'], 'https://ref');
+  });
+}
+
+void _pageSelectionTests() {
+  group('supportsPageSelection 静态探测（保守，误判偏不展示）', () {
+    test('正例：{{page}} / 多选占位 / @js: 裸 page', () {
+      expect(supportsPageSelection('/list?q={{page}}'), isTrue);
+      expect(supportsPageSelection('/list?p={{page + 1}}'), isTrue);
+      expect(supportsPageSelection('/list/<1,2,3>'), isTrue);
+      expect(supportsPageSelection('/list/<1,2>'), isTrue);
+      expect(
+        supportsPageSelection('@js:"https://x/list?page=" + page'),
+        isTrue,
+      );
+      expect(supportsPageSelection('<js>"/list/" + page</js>'), isTrue);
+      expect(supportsPageSelection('@js:java.get("p") + page'), isTrue);
+    });
+
+    test('反例：空规则 / 单值占位 / page 仅出现在字符串或属性里', () {
+      expect(supportsPageSelection(null), isFalse);
+      expect(supportsPageSelection(''), isFalse);
+      expect(supportsPageSelection('  '), isFalse);
+      expect(supportsPageSelection('/list/1'), isFalse);
+      expect(supportsPageSelection('/list/<1>'), isFalse);
+      expect(supportsPageSelection('/list?q={{key}}'), isFalse);
+      expect(supportsPageSelection('@js:"page" + key'), isFalse);
+      expect(supportsPageSelection('@js:obj.page + key'), isFalse);
+      expect(supportsPageSelection('@js:key'), isFalse);
+      expect(supportsPageSelection('@js:var page = 1; key'), isFalse);
+      expect(supportsPageSelection('@js:({page: 1}).page'), isFalse);
+    });
   });
 }

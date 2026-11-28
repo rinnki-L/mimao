@@ -648,3 +648,68 @@ class AnalyzeUrl {
     return '';
   }
 }
+
+/// 静态判断一条 URL 规则是否支持"选页"（legado `AnalyzeUrl.supportsPageSelection`）。
+///
+/// 上游用 Rhino AST 精确判断 JS 里是否引用了全局 `page`；这里没有 AST，用保守
+/// 正则近似，**误判方向偏"不展示"**：拿不准时返回 false，好过给用户一个点了
+/// 没反应的页码选择器。识别三类写法：
+///  1. `{{page}}` / `{{...page...}}` 插值；
+///  2. `<1,2,3>` / `<1,2>` 这类多选占位（单个 `<1>` 不算多选）；
+///  3. `@js:` / `<js>` 脚本里裸用 `page` 标识符（排除 `a.page`、`'page'`
+///     字符串、对象键 `page:` 与 `var page` 声明）。
+bool supportsPageSelection(String? urlRule) {
+  if (urlRule == null || urlRule.trim().isEmpty) return false;
+
+  // 1. <1,2,3> 多选占位（逗号分隔，至少两项）。
+  final multiPage = RegExp(r'<[^<>]*,\s*[^<>]*>').hasMatch(urlRule);
+  if (multiPage) return true;
+
+  // 2. {{...}} 插值里出现 page。
+  var withoutExpressions = urlRule;
+  final expressionPattern = RegExp(r'\{\{([\w\W]*?)\}\}');
+  for (final match in expressionPattern.allMatches(urlRule)) {
+    if (RegExp(r'(?<![\w$])page(?![\w$])').hasMatch(match.group(1) ?? '')) {
+      return true;
+    }
+    withoutExpressions = withoutExpressions.replaceFirst(match.group(0)!, '');
+  }
+
+  // 3. JS 片段里裸用 page。先把 JS 抠出来，避免把 `<1,2>` 之类再当 JS。
+  final jsPattern = RegExp(
+    r'<js>([\w\W]*?)</js>|@js:([\w\W]*)',
+    caseSensitive: false,
+  );
+  for (final match in jsPattern.allMatches(withoutExpressions)) {
+    final script = (match.group(2) ?? '').isNotEmpty
+        ? match.group(2)!
+        : (match.group(1) ?? '');
+    if (_jsReferencesPage(script)) return true;
+  }
+  return false;
+}
+
+/// 保守判断一段 JS 脚本是否引用全局 `page`。
+///
+/// 先去掉字符串字面量与注释，再用负向断言排除属性访问 / 对象键 / 声明；
+/// 其余情况（裸 `page`）视为引用。宁可漏判也不误判。
+bool _jsReferencesPage(String script) {
+  // 先去字符串字面量再去注释：URL 字符串里常带 `//`，反过来会把引号截断、
+  // 留下半个字符串，导致 `page` 的判定错乱。
+  var text = script.replaceAll(RegExp(r"'(?:\\.|[^'\\])*'"), "''");
+  text = text.replaceAll(RegExp(r'"(?:\\.|[^"\\])*"'), '""');
+  text = text.replaceAll(RegExp(r'`(?:\\.|[^`\\])*`'), '``');
+  text = text.replaceAll(RegExp(r'/\*[\w\W]*?\*/'), ' ');
+  text = text.replaceAll(RegExp(r'//[^\n]*'), ' ');
+  final page = RegExp(r'(?<![\w$.])page(?![\w$])');
+  for (final match in page.allMatches(text)) {
+    // 排除对象键 `page:`、属性 `.page` 已在负向前缀里排除 `$`/`.`。
+    final after = text.substring(match.end);
+    if (RegExp(r'^\s*:').hasMatch(after)) continue;
+    // 排除声明 var/let/const page。
+    final before = text.substring(0, match.start);
+    if (RegExp(r'\b(var|let|const)\s+$').hasMatch(before)) continue;
+    return true;
+  }
+  return false;
+}
