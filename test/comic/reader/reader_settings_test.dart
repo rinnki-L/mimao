@@ -28,4 +28,27 @@ void main() {
     final restored = ReaderSettings.deserialize('{"sideMargin":99}');
     expect(restored.sideMargin, 30);
   });
+
+  test('quickCollectImage 三档往返保留', () {
+    for (final option in QuickCollectImage.values) {
+      final restored = ReaderSettings.deserialize(
+        ReaderSettings(quickCollectImage: option).serialize(),
+      );
+      expect(restored.quickCollectImage, option);
+    }
+  });
+
+  test('旧版设置缺 quickCollectImage 时按关闭处理', () {
+    final restored = ReaderSettings.deserialize(
+      '{"mode":"galleryLeftToRight","doubleTapToZoom":true}',
+    );
+    expect(restored.quickCollectImage, QuickCollectImage.off);
+  });
+
+  test('未知 quickCollectImage 名降级为关闭', () {
+    final restored = ReaderSettings.deserialize(
+      '{"quickCollectImage":"longPress"}',
+    );
+    expect(restored.quickCollectImage, QuickCollectImage.off);
+  });
 }

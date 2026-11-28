@@ -712,6 +712,9 @@ class _ImmersiveReaderPageState extends State<ImmersiveReaderPage>
                                 waterfall: _waterfall,
                                 cache: widget.imageCache,
                                 onTapCenter: _toggleChrome,
+                                onQuickCollect: widget.imageFavorites == null
+                                    ? null
+                                    : () => unawaited(_toggleImageFavorite()),
                                 chapterTitles: widget.chapterTitles,
                                 viewportController: _viewport,
                                 diagnostics: _diagnostics,

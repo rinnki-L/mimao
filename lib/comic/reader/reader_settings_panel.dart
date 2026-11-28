@@ -133,6 +133,7 @@ class _ReaderSettingsPanelState extends State<ReaderSettingsPanel> {
                     onChanged: (value) =>
                         _apply(_settings.copyWith(doubleTapToZoom: value)),
                   ),
+                  _buildQuickCollectSelect(theme),
                   _switchTile(
                     key: 'reader-settings-long-press-zoom',
                     title: '长按缩放',
@@ -265,6 +266,49 @@ class _ReaderSettingsPanelState extends State<ReaderSettingsPanel> {
             onSelected: (_) => _apply(_settings.copyWith(mode: mode)),
           ),
       ],
+    );
+  }
+
+  /// 快速收藏手势下拉：关闭 / 双击 / 划动。放在「手势」段，双击档会接管
+  /// 原双击缩放（不缩放改为收藏）；缺省关闭保持存量行为。
+  Widget _buildQuickCollectSelect(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return Padding(
+      key: const Key('reader-settings-quick-collect-row'),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text('快速收藏图片', style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 2),
+          Text(
+            '按阅读方向划动约 150px 或双击收藏当前图片；关闭时双击仍为缩放',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          DropdownButtonHideUnderline(
+            child: DropdownButton<QuickCollectImage>(
+              key: const Key('reader-settings-quick-collect'),
+              isExpanded: true,
+              value: _settings.quickCollectImage,
+              items: <DropdownMenuItem<QuickCollectImage>>[
+                for (final option in QuickCollectImage.values)
+                  DropdownMenuItem<QuickCollectImage>(
+                    value: option,
+                    child: Text(option.label),
+                  ),
+              ],
+              onChanged: (picked) {
+                if (picked != null) {
+                  _apply(_settings.copyWith(quickCollectImage: picked));
+                }
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
