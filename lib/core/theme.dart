@@ -27,6 +27,40 @@ abstract final class MimaoShapes {
   static final BorderRadius pill = BorderRadius.circular(MimaoRadii.pill);
 }
 
+/// mimao 的液态玻璃 token（2026-11-29 由 doc/demos/liquid-glass-demo 选型定稿）。
+///
+/// 玻璃只给「浮在内容上的 chrome」——设置抽屉、对话框/底板、阅读器浮动条、
+/// mini 播放条、snackbar；不给滚动内容里的卡片（Windows Skia 大范围 blur 开销明显，
+/// 且彩色封面透底会毁可读性）。白色镜面描边/高光沿「覆盖在媒体上的固定黑白」既有
+/// 例外——它是光照高光，没有语义色可依。面板与门面在 lib/core/glass.dart，
+/// 页面不许自建 BackdropFilter 链。
+abstract final class MimaoGlass {
+  /// 背景模糊半径（对应 CSS blur(px)）。demo 默认 24 被调到 6：克制的「轻霜」档，
+  /// 透底内容只轻微化开，可读性优先。
+  static const double blurSigma = 6.0;
+
+  /// 背景饱和度增益（feColorMatrix saturate）。**预留未消费**：本 SDK 的 dart:ui
+  /// 没有 ImageFilter.colorFilter 工厂，backdrop 饱和度暂无法生效；引擎补上后
+  /// 接入 glass.dart 的滤镜链（届时替掉纯 blur）。
+  static const double saturation = 1.75;
+
+  /// tint 透明度：浅色取 surfaceContainer、深色取 surfaceLow。
+  static const double tintAlpha = 0.66;
+
+  /// 1px 渐变描边高光强度；深色态按 demo 实测比例取浅色的 40%。
+  static const double edgeAlphaLight = 0.40;
+  static const double edgeAlphaDark = 0.16;
+
+  /// 顶部 1px 内高光（inset top line）。
+  static const double topAlphaLight = 0.30;
+  static const double topAlphaDark = 0.12;
+
+  /// 基础阴影：offset (0, 12)，blur 40。alpha 是 demo shadowAlpha 0.10 乘算后的
+  /// 终值，刻意极轻——玻璃的层次主要靠描边与 tint，不靠投影。
+  static const double shadowAlphaLight = 0.02;
+  static const double shadowAlphaDark = 0.05;
+}
+
 /// mimao 的全局字体与字重阶梯。
 ///
 /// 字体族显式锁定为 Microsoft YaHei（Windows 系统自带、DirectWrite 可按名加载，
@@ -123,6 +157,10 @@ ThemeData buildMimaoTheme({
       elevation: 0,
       backgroundColor: scheme.inverseSurface,
       shape: RoundedRectangleBorder(borderRadius: MimaoShapes.md),
+      // 玻璃 snackbar（mimaoGlassSnackBar）背景透明，文字必须从 inverse 换回
+      // onSurface，否则浅色态白字贴白玻璃不可读（demo 实测踩过的坑）。
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+      actionTextColor: scheme.primary,
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(

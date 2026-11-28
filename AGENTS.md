@@ -66,6 +66,7 @@ body 写清验证了什么、没验证什么。
   唯一例外：覆盖在封面 / 图片 / 视频上的遮罩与文字（播放页、歌词、渐变 scrim）用固定黑白——那里没有语义色可依。
 - **字体**锁死 `Microsoft YaHei`，只用 w400 / w700。**不要用 500 / 600**：雅黑没有这两档，系统会把它们就近乱配到不同文件，同一句里个别字莫名变粗变细。字号 / 行高沿用 M3 基线，不手写 `fontSize`。
 - **主题三态**：跟随系统 / 浅色 / 深色（`shellStore.themeMode`，默认 system）。种子色来自设置（基础色板 / 系统强调色 / 动态取色），深浅两套一律由 `ColorScheme.fromSeed` 派生，不为深色另写一套颜色。
+- **液态玻璃**（2026-11-29 由 doc/demos/liquid-glass-demo 选型定稿）：token 在 `lib/core/theme.dart` 的 `MimaoGlass`，面板与门面在 `lib/core/glass.dart`（`MimaoGlassPanel` / `showMimaoDialog` / `showMimaoModalSheet` / `mimaoGlassSnackBar`）。只给浮层 chrome——设置抽屉、对话框 / 底板、阅读器浮动条、mini 播放条、snackbar，不给滚动内容卡片（Windows Skia 大范围 blur 掉帧 + 封面透底毁可读性）；页面不许自建 BackdropFilter 链。白色镜面描边 / 高光走上面「颜色」例外里的固定黑白。
 
 **布局与导航现状**：壳是三态切换（入口拼贴页 / 模块层 / 统一时间线，`AnimatedSwitcher` 260ms）+ 设置 `endDrawer`；小说模块内部是五入口（首页/书架/发现/订阅/我的），宽 ≥900 用左侧自绘侧栏（240px 图标+文字；2026-11-22 三模块统一为同款自绘侧栏改的，原 `NavigationRail`（≥1180 展开文字、否则图标+文字）移除），窄窗口仍用底部 `NavigationBar`；漫画模块内部是**自绘左侧边栏**四分区（主页/收藏/发现/分类，底部设置项；2026-11-22 用户拍板改的，宽 ≥720 走 240px 图标+文字、窄窗口 84px 仅图标——不是 `NavigationRail` 组件，别拿它顶替）。三模块侧栏导航行统一（2026-11-22）：悬停/选中的高亮药丸区锚定原位（外距 12），内容在药丸内缩进 8、图标垫落到 x=20；音乐模块与漫画同款**自绘左侧边栏**（2026-11-22 依 `lib/music/pages/music_module_page.dart` 改，原为底部 NavigationBar 四 tab）：顶部账号小卡片（点按进账号分区）+ 发现/我喜欢/播放历史三个导航行（「我的」tab 拆成后两个入口，`MusicLibraryPage` 以 initialTab/showTabSwitch 锁定分段）+ 歌单区（云歌单列表，`MusicSidebarPlaylists`，窄窗不渲染；行是**可选中分区**——点行内容区内嵌切到 `MusicPlaylistInlineView`（IndexedStack 保活不 push 路由），导航行高亮让位给歌单行）+ 底部设置项弹面板；发现/账号分区页 embedded 时不再自带 AppBar。新页面先抄同类页骨架，不引入第二套布局习惯。
 
