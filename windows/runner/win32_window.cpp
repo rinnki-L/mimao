@@ -1,7 +1,10 @@
 #include "win32_window.h"
 
+#include <cstdio>
 #include <dwmapi.h>
 #include <flutter_windows.h>
+
+#include "startup_log.h"
 
 #include "resource.h"
 
@@ -123,17 +126,25 @@ Win32Window::~Win32Window() {
 bool Win32Window::Create(const std::wstring& title,
                          const Point& origin,
                          const Size& size) {
+  LogWindowsStartupStage("Preparing native window state");
   Destroy();
 
+  LogWindowsStartupStage("Registering window class");
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
 
   const POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
+  LogWindowsStartupStage("Locating display monitor");
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
+  LogWindowsStartupStage("Querying display DPI");
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+  char dpi_event[64]{};
+  _snprintf_s(dpi_event, sizeof(dpi_event), _TRUNCATE, "Display DPI=%u", dpi);
+  LogWindowsStartup(dpi_event);
   double scale_factor = dpi / 96.0;
 
+  LogWindowsStartupStage("Creating native window");
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
@@ -141,9 +152,12 @@ bool Win32Window::Create(const std::wstring& title,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
+    LogWindowsStartup("Native window creation failed", GetLastError());
     return false;
   }
 
+  LogWindowsStartupStage("Native window created");
+  LogWindowsStartupStage("Initializing native window theme");
   UpdateTheme(window);
 
   return OnCreate();
