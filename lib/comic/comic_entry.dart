@@ -37,6 +37,7 @@ import 'package:mimao/comic/local_comic_service.dart';
 import 'package:mimao/comic/pages/comic_module_page.dart';
 import 'package:mimao/comic/pages/comic_image_favorites_page.dart';
 import 'package:mimao/comic/pages/comic_module_settings.dart';
+import 'package:mimao/comic/cover_refresh_service.dart';
 import 'package:mimao/comic/read_later_service.dart';
 import 'package:mimao/comic/reader/reader_cache.dart' as reader;
 import 'package:mimao/comic/reader/reader_chapter_source.dart' as reader;
@@ -107,6 +108,7 @@ class ComicModule implements AppModule {
     this.readerSettingsStoreFactory,
     this.keywordStore,
     this.cbz,
+    this.coverRefresh,
   });
 
   final ComicDataSource dataSource;
@@ -137,6 +139,9 @@ class ComicModule implements AppModule {
   final ComicCollectService collect;
   final ComicHistoryService history;
   final ComicSearchHistoryService searchHistory;
+
+  /// 封面自动校验刷新；null 时详情页不做封面刷新（测试默认不注入）。
+  final ComicCoverRefreshService? coverRefresh;
 
   /// 取一章的图片地址列表（由适配层提供，空列表 = 该章不可加载，跳过）。
   final Future<List<String>> Function(ComicSummary item, ComicChapter chapter)
@@ -245,6 +250,10 @@ class ComicModule implements AppModule {
           : () => _openImageFavorites(context),
       keywordController: keywordController,
       cbz: cbz,
+      onCoverRefresh: coverRefresh == null
+          ? null
+          : (item, detail) =>
+                coverRefresh!.refresh(refOf(item), coverUrl: detail.coverUrl),
     );
   }
 

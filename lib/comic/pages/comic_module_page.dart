@@ -57,6 +57,7 @@ class ComicModulePage extends StatefulWidget {
     this.onOpenImageFavorites,
     this.keywordController,
     this.cbz,
+    this.onCoverRefresh,
   });
 
   final ComicDataSource dataSource;
@@ -126,6 +127,12 @@ class ComicModulePage extends StatefulWidget {
   /// 关键词屏蔽控制器；透传给搜索页（浏览页默认过滤）。
   final ComicKeywordController? keywordController;
 
+  /// 封面自动校验刷新（2026-11-29 对照 Venera-Next 5e7d0069）：详情页拿到
+  /// 最新 detail 后回调，模块层把新封面经校验回写收藏/历史/稍后阅读行；
+  /// 失败静默。null 时详情页不做封面刷新。
+  final Future<void> Function(ComicSummary item, ComicDetail detail)?
+  onCoverRefresh;
+
   @override
   State<ComicModulePage> createState() => _ComicModulePageState();
 }
@@ -172,6 +179,9 @@ class _ComicModulePageState extends State<ComicModulePage> {
           progressText: progressText,
           onStartReading: (detail, chapter) =>
               widget.onStartReading?.call(item, detail, chapter),
+          onCoverRefresh: widget.onCoverRefresh == null
+              ? null
+              : (detail) => widget.onCoverRefresh!(item, detail),
         ),
       ),
     );

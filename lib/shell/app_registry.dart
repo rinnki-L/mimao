@@ -11,6 +11,7 @@ import 'package:mimao/comic/cbz/cbz_export_service.dart';
 import 'package:mimao/comic/cbz/cbz_file_gate.dart';
 import 'package:mimao/comic/cbz/cbz_import_service.dart';
 import 'package:mimao/comic/comic_entry.dart';
+import 'package:mimao/comic/cover_refresh_service.dart';
 import 'package:mimao/comic/library_api_impl.dart';
 import 'package:mimao/comic/comic_models.dart';
 import 'package:mimao/comic/download_store.dart';
@@ -323,6 +324,12 @@ Future<void> initAppModules({
           gate: cbzGate,
         ),
       );
+      // 封面自动校验刷新：与下载共用同一抓取客户端（UA/Cookie 语义一致）。
+      final coverRefresh = ComicCoverRefreshService(
+        db: db,
+        library: library,
+        fetch: (url) => _fetchComicImageBytes(client, url),
+      );
       appModules[MediaType.comic] = ComicModule(
         dataSource: adapter,
         sourceRepository: adapter,
@@ -333,6 +340,7 @@ Future<void> initAppModules({
         localService: localService,
         localContent: localContent,
         cbz: cbz,
+        coverRefresh: coverRefresh,
         readLater: ComicReadLaterService(db),
         imageFavorites: ComicImageFavoriteService(db),
         downloads: downloads,

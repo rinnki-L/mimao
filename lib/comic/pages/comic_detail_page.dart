@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use — 见 lib/comic/pages/comic_cover.dart 同款说明。
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mimao/comic/data/comic_data_source.dart';
@@ -36,6 +38,7 @@ class ComicDetailPage extends StatefulWidget {
     this.downloads,
     this.isLocal = false,
     this.progressText,
+    this.onCoverRefresh,
   });
 
   final ComicDataSource dataSource;
@@ -69,6 +72,11 @@ class ComicDetailPage extends StatefulWidget {
   /// 不切换成「继续阅读」。
   final String? progressText;
 
+  /// 封面自动校验刷新（2026-11-29 对照 Venera-Next 5e7d0069）：详情加载完成
+  /// 后调用一次，上层把 detail.coverUrl 经校验回写收藏/历史/稍后阅读行。
+  /// null 时不做任何事；回调失败静默，不影响详情浏览。
+  final Future<void> Function(ComicDetail detail)? onCoverRefresh;
+
   @override
   State<ComicDetailPage> createState() => _ComicDetailPageState();
 }
@@ -93,6 +101,7 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
     _isFavorite = widget.initiallyFavorite;
     _isReadLater = widget.initiallyReadLater;
     _future = widget.dataSource.detail(widget.summary);
+    _refreshCoverAfterLoad();
     widget.downloads?.changes.addListener(_onDownloadsChanged);
     _loadDownloadTasks();
   }
@@ -120,8 +129,23 @@ class _ComicDetailPageState extends State<ComicDetailPage> {
       _isReadLater = widget.initiallyReadLater;
       _loadedDetail = null;
       _future = widget.dataSource.detail(widget.summary);
+      _refreshCoverAfterLoad();
       _loadDownloadTasks();
     }
+  }
+
+  /// 详情加载完成后触发一次封面刷新（fire-and-forget，失败静默）。
+  void _refreshCoverAfterLoad() {
+    final refresh = widget.onCoverRefresh;
+    if (refresh == null) return;
+    unawaited(() async {
+      try {
+        final detail = await _future;
+        await refresh(detail);
+      } on Object {
+        // 封面刷新是纯收益动作：失败不影响详情浏览，旧封面保持原样。
+      }
+    }());
   }
 
   void _onDownloadsChanged() {
