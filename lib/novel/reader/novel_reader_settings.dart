@@ -18,6 +18,7 @@ import 'package:mimao/novel/library_api.dart'
         novelPrefReaderBookSettings,
         novelPrefReaderFontSize,
         novelPrefReaderSettings;
+import 'package:mimao/novel/reader/novel_bookmark_badge.dart';
 import 'package:mimao/novel/reader/novel_click_actions.dart';
 import 'package:mimao/novel/reader/novel_menu_actions.dart';
 
@@ -248,6 +249,9 @@ class NovelReaderSettings {
     this.longPressAction = NovelLongPressAction.selectText,
     this.doubleTapAction = NovelDoubleTapAction.none,
     this.swipeDownBookmark = false,
+    this.bookmarkBadgePosition = NovelBookmarkBadgePosition.topEnd,
+    this.bookmarkBadgeOffsetX = 0,
+    this.bookmarkBadgeOffsetY = 0,
     this.autoPageSeconds = 15,
     this.ttsRate = 1.0,
     this.ttsFollowSystem = false,
@@ -341,6 +345,11 @@ class NovelReaderSettings {
   static const int minTtsParagraphPauseMs = 0;
   static const int maxTtsParagraphPauseMs = 3000;
 
+  /// 书签角标自定义偏移的范围（dp）。上限取一个覆盖所有常见屏幕的值即可：
+  /// 绘制时还会按页面实际尺寸夹取，这里只挡设置里填出的极端值。
+  static const int minBookmarkBadgeOffset = 0;
+  static const int maxBookmarkBadgeOffset = 2000;
+
   static const double minLetterSpacing = -1;
   static const double maxLetterSpacing = 3;
   static const int minIndentCount = 0;
@@ -419,6 +428,15 @@ class NovelReaderSettings {
 
   /// 在正文顶部继续下滑时加/删书签（默认关：避免与回弹/刷新抢手势）。
   final bool swipeDownBookmark;
+
+  /// 书签角标锚点（默认右上，与改造前一致；对照上游 topEnd）。
+  final NovelBookmarkBadgePosition bookmarkBadgePosition;
+
+  /// 自定义锚点的横向偏移（dp，从正文区左上角起）。
+  final int bookmarkBadgeOffsetX;
+
+  /// 自定义锚点的纵向偏移（dp，从正文区左上角起）。
+  final int bookmarkBadgeOffsetY;
 
   /// 自动翻页间隔（秒）。
   final int autoPageSeconds;
@@ -706,6 +724,9 @@ class NovelReaderSettings {
     NovelLongPressAction? longPressAction,
     NovelDoubleTapAction? doubleTapAction,
     bool? swipeDownBookmark,
+    NovelBookmarkBadgePosition? bookmarkBadgePosition,
+    int? bookmarkBadgeOffsetX,
+    int? bookmarkBadgeOffsetY,
     int? autoPageSeconds,
     double? ttsRate,
     bool? ttsFollowSystem,
@@ -818,6 +839,18 @@ class NovelReaderSettings {
       longPressAction: longPressAction ?? this.longPressAction,
       doubleTapAction: doubleTapAction ?? this.doubleTapAction,
       swipeDownBookmark: swipeDownBookmark ?? this.swipeDownBookmark,
+      bookmarkBadgePosition:
+          bookmarkBadgePosition ?? this.bookmarkBadgePosition,
+      bookmarkBadgeOffsetX:
+          (bookmarkBadgeOffsetX ?? this.bookmarkBadgeOffsetX).clamp(
+            minBookmarkBadgeOffset,
+            maxBookmarkBadgeOffset,
+          ),
+      bookmarkBadgeOffsetY:
+          (bookmarkBadgeOffsetY ?? this.bookmarkBadgeOffsetY).clamp(
+            minBookmarkBadgeOffset,
+            maxBookmarkBadgeOffset,
+          ),
       autoPageSeconds: (autoPageSeconds ?? this.autoPageSeconds).clamp(
         minAutoPageSeconds,
         maxAutoPageSeconds,
@@ -984,6 +1017,9 @@ class NovelReaderSettings {
     'doubleTapAction': doubleTapAction.name,
     'swipeDownBookmark': swipeDownBookmark,
     'autoPageSeconds': autoPageSeconds,
+    'bookmarkBadgePosition': bookmarkBadgePosition.key,
+    'bookmarkBadgeOffsetX': bookmarkBadgeOffsetX,
+    'bookmarkBadgeOffsetY': bookmarkBadgeOffsetY,
     'ttsRate': ttsRate,
     'ttsFollowSystem': ttsFollowSystem,
     'ttsVoice': ttsVoice,
@@ -1126,6 +1162,19 @@ class NovelReaderSettings {
       swipeDownBookmark: json['swipeDownBookmark'] is bool
           ? json['swipeDownBookmark']! as bool
           : false,
+      bookmarkBadgePosition: NovelBookmarkBadgePosition.fromKey(
+        json['bookmarkBadgePosition'] as String?,
+      ),
+      bookmarkBadgeOffsetX:
+          ((json['bookmarkBadgeOffsetX'] is num)
+                  ? (json['bookmarkBadgeOffsetX']! as num).round()
+                  : int.tryParse('${json['bookmarkBadgeOffsetX']}') ?? 0)
+              .clamp(minBookmarkBadgeOffset, maxBookmarkBadgeOffset),
+      bookmarkBadgeOffsetY:
+          ((json['bookmarkBadgeOffsetY'] is num)
+                  ? (json['bookmarkBadgeOffsetY']! as num).round()
+                  : int.tryParse('${json['bookmarkBadgeOffsetY']}') ?? 0)
+              .clamp(minBookmarkBadgeOffset, maxBookmarkBadgeOffset),
       autoPageSeconds:
           ((json['autoPageSeconds'] is num)
                   ? (json['autoPageSeconds']! as num).round()

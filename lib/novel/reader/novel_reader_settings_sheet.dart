@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:mimao/core/glass.dart';
 
 import '../../core/theme.dart';
+import 'novel_bookmark_badge.dart';
 import 'novel_click_actions.dart';
 import 'novel_menu_actions.dart';
 import 'novel_platform.dart';
@@ -2206,6 +2207,16 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
                 onChanged: (value) =>
                     _apply(_settings.copyWith(horizontalPadding: value)),
               ),
+              _enumDropdownRow<NovelBookmarkBadgePosition>(
+                key: 'novel-settings-badge-position',
+                title: '书签角标位置',
+                value: _settings.bookmarkBadgePosition,
+                values: NovelBookmarkBadgePosition.values,
+                labelOf: (value) => value.label,
+                onChanged: (value) =>
+                    _apply(_settings.copyWith(bookmarkBadgePosition: value)),
+              ),
+              ..._badgeOffsetSliders(context),
               _sliderRow(
                 context,
                 key: 'novel-settings-dim-brightness',
@@ -2235,6 +2246,48 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
         ),
       ],
     );
+  }
+
+  /// 书签角标的自定义偏移滑杆；只在「自定义」锚点时出现（对照上游
+  /// c6625f58：行程取屏幕宽高——角标最多移到页面另一侧，拖动只写设置，
+  /// 越界由绘制端按页面尺寸夹取）。
+  List<Widget> _badgeOffsetSliders(BuildContext context) {
+    if (_settings.bookmarkBadgePosition != NovelBookmarkBadgePosition.custom) {
+      return const <Widget>[];
+    }
+    final size = MediaQuery.sizeOf(context);
+    double maxOf(double screenExtent) => screenExtent.clamp(
+      NovelReaderSettings.minBookmarkBadgeOffset.toDouble(),
+      NovelReaderSettings.maxBookmarkBadgeOffset.toDouble(),
+    );
+    final maxX = maxOf(size.width);
+    final maxY = maxOf(size.height);
+    return <Widget>[
+      _sliderRow(
+        context,
+        key: 'novel-settings-badge-offset-x',
+        title: '角标横向偏移',
+        valueLabel: '${_settings.bookmarkBadgeOffsetX} dp',
+        value: _settings.bookmarkBadgeOffsetX.toDouble(),
+        min: NovelReaderSettings.minBookmarkBadgeOffset.toDouble(),
+        max: maxX,
+        divisions: maxX.round().clamp(1, 1 << 31),
+        onChanged: (value) =>
+            _apply(_settings.copyWith(bookmarkBadgeOffsetX: value.round())),
+      ),
+      _sliderRow(
+        context,
+        key: 'novel-settings-badge-offset-y',
+        title: '角标纵向偏移',
+        valueLabel: '${_settings.bookmarkBadgeOffsetY} dp',
+        value: _settings.bookmarkBadgeOffsetY.toDouble(),
+        min: NovelReaderSettings.minBookmarkBadgeOffset.toDouble(),
+        max: maxY,
+        divisions: maxY.round().clamp(1, 1 << 31),
+        onChanged: (value) =>
+            _apply(_settings.copyWith(bookmarkBadgeOffsetY: value.round())),
+      ),
+    ];
   }
 
   /// 屏幕与设备卡（Android 专属；桌面端整块不渲染）。

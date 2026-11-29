@@ -42,6 +42,7 @@ import 'package:mimao/novel/pages/novel_content_edit_page.dart';
 import 'package:mimao/novel/pages/novel_dict_page.dart' show showNovelDictSheet;
 import 'package:mimao/novel/pages/novel_highlight_rules_page.dart';
 import 'package:mimao/novel/pages/novel_replace_editor_page.dart';
+import 'package:mimao/novel/reader/novel_bookmark_badge.dart';
 import 'package:mimao/novel/reader/novel_bookmark_service.dart';
 import 'package:mimao/novel/reader/novel_click_actions.dart';
 import 'package:mimao/novel/reader/novel_content_override_service.dart';
@@ -1275,7 +1276,15 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       _showSnack('书签操作失败，请重试');
       return;
     }
-    _showSnack(result.removed ? '已删除这一处的书签' : '已加书签');
+    if (result.removed) {
+      _showSnack('已删除这一处的书签');
+      return;
+    }
+    // 翻页模式不再弹「已加书签」：角标出现本身就是即时反馈，提示条反而
+    // 遮正文（对照上游 c6625f58）；滚动模式没有角标，提示保留。
+    if (_controller.settings.pageMode != NovelPageMode.page) {
+      _showSnack('已加书签');
+    }
   }
 
   /// 本地书文件被移动/删除后的「重新定位」：进导入页的重新定位模式，
@@ -3169,13 +3178,64 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       }
       previousParagraph = slice.paragraph;
     }
-    return ClipRect(
+    final pageBody = ClipRect(
       key: Key('novel-reader-page-body${column == 0 ? '' : '-$column'}'),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
       ),
+    );
+    return _withBookmarkBadge(page, pageBody);
+  }
+
+  /// 这一页有书签时叠一枚角标（位置/偏移按设置，绘制范围夹取在页内）。
+  ///
+  /// 滚动模式不走到这里——[NovelPageMode.scroll] 用的是 ListView，没有「页」。
+  Widget _withBookmarkBadge(NovelTextPage page, Widget child) {
+    final hasBookmark = novelPageHasBookmark(
+      slices: <({int paragraph, int start, int end})>[
+        for (final slice in page.slices)
+          (paragraph: slice.paragraph, start: slice.start, end: slice.end),
+      ],
+      bookmarks: <({int paragraph, int? offset})>[
+        for (final bookmark in _controller.chapterBookmarks)
+          (paragraph: bookmark.paragraph, offset: bookmark.charOffset),
+      ],
+    );
+    if (!hasBookmark) return child;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const badgeSize = Size(22, 30);
+        final settings = _controller.settings;
+        final offset = novelBookmarkBadgeOffset(
+          position: settings.bookmarkBadgePosition,
+          // 约束就是正文区的实际可用空间（双栏时是本栏宽度），
+          // 自定义偏移按它夹取，不会跑出页面被裁掉。
+          pageSize: constraints.biggest,
+          badgeSize: badgeSize,
+          offsetXDp: settings.bookmarkBadgeOffsetX,
+          offsetYDp: settings.bookmarkBadgeOffsetY,
+        );
+        return Stack(
+          key: const Key('novel-reader-bookmark-badge-host'),
+          children: <Widget>[
+            child,
+            Positioned(
+              key: const Key('novel-reader-bookmark-badge'),
+              left: offset.dx,
+              top: offset.dy,
+              child: IgnorePointer(
+                child: Icon(
+                  Icons.bookmark,
+                  size: badgeSize.height,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
