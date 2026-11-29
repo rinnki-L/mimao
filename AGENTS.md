@@ -188,7 +188,7 @@ body 写清验证了什么、没验证什么。
 | --- | --- |
 | `lib/shell/` | 导航 + 承载 + 桌面窗口（`window/window.dart`）+ 统一书架页 + 设置；`app_registry.dart` 是全库唯一 import 模块处；`shell/dev/` 是 debug-only 调试设施 |
 | `lib/core/` | `contract.dart`（`AppModule` 契约＝模块唯一对外面）、`db.dart`（`AppDb`）、`library.dart`（书架唯一 facade）、`settings.dart`（kv）、`theme.dart`（样式唯一事实源）、`navigation.dart`、`volume_keys.dart` |
-| `lib/comic/` | `engine/`（Venera JS 源引擎）、`data/`、`request/`（dio + cookie + challenge）、`pages/`、`reader/`、`cbz/`（CBZ 合集导入/导回，2026-11-29），根级服务 `collect_service` / `history_service` / `download_store` / `local_comic_service` / `comic_projection` / `comic_db` |
+| `lib/comic/` | `engine/`（Venera JS 源引擎）、`data/`、`request/`（dio + cookie + challenge）、`pages/`、`reader/`、`cbz/`（CBZ 合集导入/导回，2026-11-29），根级服务 `collect_service` / `history_service` / `download_store` / `local_comic_service` / `cover_refresh_service` / `comic_projection` / `comic_db` |
 | `lib/music/` | `api/`（一端点一文件）、`models/`、`client/`（签名/加密/身份）、`player/`（media_kit + store + 播放页/迷你条）、`pages/`、`lyric/`、`hotkey/`、`widgets/` |
 | `lib/novel/` | `analyzer/`、`engine/`（含 `local_engine`）、`js/`、`cache/`、`local/`、`search/`、`source/`、`debug/`、`shelf/`、`home/`、`reader/`、`dict/`、`tags/`、`theme/`、`backup/` |
 | `doc/` `tmp/` | 本机资料库与临时区，均 gitignore（见上文） |
@@ -214,6 +214,7 @@ body 写清验证了什么、没验证什么。
 - 首次构建前把 media_kit 的两个预编译包放进 `build/windows/x64/`（CMake 的 `CMAKE_BINARY_DIR`），CMake 自校验 MD5：`mpv-dev-x86_64-20230924-git-652a1dd.7z` = `a832ef24b3a6ff97cd2560b5b9d04cd8`（8785710 字节）、`ANGLE.7z` = `e866f13e8d552348058afaafe869b1ed`（5035414 字节）；缺则 `Integrity check failed`。
 - `flutter run -d windows` 首次约 **6 分钟**出窗；**禁止 `| tail`**（吞输出、吞退出码，看起来像卡死）；`Policy CMP0175 is not set` 之类 dev warning 正常。
 - 产物核对：`build/windows/x64/runner/Debug/mimao.exe` + `libmpv-2.dll`（约 29.7MB）。
+- **启动诊断**（2026-11-29 对照上游 50fa6124 落地）：`windows/runner/startup_log.{h,cpp}` 把启动阶段/运行平台（架构/Windows 版本/CPU 指令集）/原生异常写进**应用支持目录**（与 Dart 的 `getApplicationSupportDirectory()` 同路径：`%APPDATA%\com.rinnki.mimao\mimao`）的 `windows-startup.log`（128KB 轮转）与 `windows-startup-crash.log`；异常过滤器 `EXCEPTION_CONTINUE_SEARCH`，不吞崩溃、不禁 WER。装机起不来时先看这两个文件。main.cpp 用 `__try/__except` 包裹（SEH 边界函数内不得建 C++ 对象）；CMake 链接 `version.lib`（版本资源读 CompanyName/ProductName 对齐 path_provider）。
 - 漫画引擎测试需 native QuickJS：把 `flutter_qjs_plugin.dll` 拷到仓库根（已 gitignore）。
 - 壳层：首页标题 + 副标题；宽窗 3×2 拼贴、<720px 单列；每个模块页与书架页都要有返回入口；顶栏齿轮开设置抽屉（模块分组 + 外观 + 存储）；主题种子色 8 色 + 「跟随系统」第 9 枚（主题色不持久化）。
 - 存储页要显示 `%APPDATA%` 下的应用支持路径 + 「统一书架 mimao.db（与模块内部存储分离，模块存储为权威）」。
@@ -254,6 +255,7 @@ body 写清验证了什么、没验证什么。
 - **阅读器**（`lib/comic/reader/`）：每屏 1~5 图、连续滚动锚点、有界预载 + 尺寸缓存、自动阅读、键盘/右键菜单/全屏/存图、`comic.onImageLoad` 懒解析、自动版式、白边裁剪、宽图拆分、墨水屏整页刷新、音量键翻页。**图片收藏已完整实现**（提交 `f9b0ada`：表 `comic_image_favorite` + `image_favorite_service.dart` + 收藏页 + 阅读器按钮 + 生产注入）；**未移植**：评论点赞、TV 焦点、自定义 JS 图片处理。（2026-11-28 依 `f9b0ada`、`comic_db.dart:185` 修正，原"未移植图片收藏"过时）
 - **已知边界（产品预期）**：全章预载（几百章线性变慢、不可取消）；空关键词搜索返回 `[]`；搜索历史只落库无 UI；AES/RSA decrypt、GBK 解码维持原状。
 - **源导入**：key 派生＝URL basename 去扩展名 → 非法字符换 `-` → 空则 `source`，脚本自带 key 优先；导入 URL 始终覆盖脚本 `url`；失败以异常抛给页面；顺序 fetch → parse → `pool.register` → `store.save`（不留「列表可见但永远搜索失败」的半成品）；源管理回调只做幂等对账 `syncPool()`（零网络），**不重复调 `importSource`**。
+- **封面自动校验刷新**（2026-11-29 对照上游 5e7d0069 落地）：`lib/comic/cover_refresh_service.dart` 的 `ComicCoverRefreshService`——详情页加载完 detail 后触发（`onCoverRefresh` 回调链），取字节（生产复用 `_fetchComicImageBytes`，同一 UA/Cookie）→ 真解码一帧校验 → 回写收藏/历史/稍后阅读三行 `coverUrl` → `syncComicProjection`。**只对内部库已有行的作品取网**（无行 skipped）；校验失败/取字节失败保留旧封面（rejected/failed），本地漫画不走网络刷新。测试注入 fetch/validate，不碰网络。
 - **图片缓存与注入**：registry 生产注入 `defaultComicImageCache()`（`comic_images/` 的 `DiskByteStore`），null 回退内存缓存，保证 widget 测试不碰 path_provider；测试一律 `MemoryByteStore` + 假 loader。注入缝：`comicDb` / `comicSourceStore` / `comicHttpClient` / `comicHostFactory` / `comicImageCacheFactory` / 整模块。
 - **打开点校正接线**：详情页 `onOpenDetail` → `history.open(ref)`（失败不挡导航）；阅读器 `_openReader` 先 `open(ref)` 再 `latest(ref)`，按 **epId 匹配**反查章节（空章跳过会致下标偏移），`initialPage = latest.page - 1` 钳制 `[0, pageCount-1]`，显式点章节从第 1 页起。
 
