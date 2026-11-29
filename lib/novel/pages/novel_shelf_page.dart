@@ -44,7 +44,7 @@ extension on NovelShelfFilter {
   };
 }
 
-enum _ShelfSort { recent, collected, title, manual }
+enum _ShelfSort { recent, collected, title, fileSize, manual }
 
 extension on _ShelfSort {
   String get key => name;
@@ -53,6 +53,7 @@ extension on _ShelfSort {
     _ShelfSort.recent => '最近阅读',
     _ShelfSort.collected => '收藏时间',
     _ShelfSort.title => '书名',
+    _ShelfSort.fileSize => '文件大小',
     _ShelfSort.manual => '手动排序',
   };
 }
@@ -217,6 +218,21 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       }
     }
 
+    // 文件大小排序的数据源：本地书的落库大小（导入/重定位时记录），
+    // 不现场 stat 文件——排序一次要 stat 几百个路径，而且文件可能已经不在。
+    var localSizes = const <String, int>{};
+    final localBooks = widget.localBooks;
+    if (localBooks != null) {
+      try {
+        localSizes = <String, int>{
+          for (final item in await localBooks.list())
+            if (item.byteSize > 0) item.id: item.byteSize,
+        };
+      } on Object catch (error) {
+        errors.add('本地书大小读取失败：$error');
+      }
+    }
+
     // 布局/排序偏好：读失败用默认值，不让偏好把整页拖进错误态。
     var view = const NovelShelfViewConfig();
     var sort = _ShelfSort.recent;
@@ -271,6 +287,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       recent: recent,
       seriesNames: seriesNames,
       tagColors: tagColors,
+      localSizes: localSizes,
     );
     final groups = <String>{};
     for (final item in collects) {
@@ -292,6 +309,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
     required List<NovelHistoryItem> recent,
     required Map<int, String> seriesNames,
     Map<String, int> tagColors = const <String, int>{},
+    Map<String, int> localSizes = const <String, int>{},
   }) {
     final historyById = <String, NovelHistoryItem>{
       for (final item in recent) item.book.id: item,
@@ -317,13 +335,16 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
           history: historyItem,
           seriesName: seriesId == null ? null : seriesNames[seriesId],
           groupColorArgb: tagColors[item.groupName],
+          byteSize: localSizes[item.ref.id],
         ),
       );
     }
     for (final item in recent) {
       if (seen.contains(item.book.id)) continue;
       seen.add(item.book.id);
-      books.add(ShelfBook(book: item.book, history: item));
+      books.add(
+        ShelfBook(book: item.book, history: item, byteSize: localSizes[item.book.id]),
+      );
     }
     return books;
   }
@@ -745,6 +766,8 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
         _setSort(_ShelfSort.collected);
       case 'sort-title':
         _setSort(_ShelfSort.title);
+      case 'sort-fileSize':
+        _setSort(_ShelfSort.fileSize);
       case 'sort-manual':
         _setSort(_ShelfSort.manual);
       case 'import':
@@ -833,6 +856,10 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       _ShelfSort.title => (a, b) => a.title.compareTo(b.title),
       _ShelfSort.collected => (a, b) => _timeOf(b).compareTo(_timeOf(a)),
       _ShelfSort.recent => (a, b) => _recentOf(b).compareTo(_recentOf(a)),
+      // 文件大小从大到小；没有本地文件（在线书/大小未知）排最后（对照
+      // legado 43c572d1：只有本地书有「本地文件大小」这个量）。
+      _ShelfSort.fileSize => (a, b) =>
+          (b.byteSize ?? -1).compareTo(a.byteSize ?? -1),
       // 手动顺序：先按落库顺序，未排过的按最近阅读补在后面。
       _ShelfSort.manual => (a, b) => 0,
     });

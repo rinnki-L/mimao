@@ -12,6 +12,10 @@ import 'package:mimao/core/library.dart';
 import 'package:mimao/novel/collect_service.dart';
 import 'package:mimao/novel/history_service.dart';
 import 'package:mimao/novel/library_api.dart';
+import 'package:mimao/novel/local/local_book_service.dart';
+import 'package:mimao/novel/local/local_models.dart';
+import 'package:mimao/novel/local/local_source.dart';
+import 'package:mimao/novel/local/local_txt.dart';
 import 'package:mimao/novel/models/novel_models.dart';
 import 'package:mimao/novel/novel_db.dart';
 import 'package:mimao/novel/pages/novel_shelf_page.dart';
@@ -74,6 +78,7 @@ void main() {
     required NovelPrefsApi prefs,
     NovelCoverPicker? coverPicker,
     ValueChanged<int>? onSelectTab,
+    NovelLocalBookStorage? localBooks,
   }) async {
     await tester.pumpWidget(
       wrap(
@@ -84,6 +89,7 @@ void main() {
           prefs: prefs,
           coverPicker: coverPicker,
           onSelectTab: onSelectTab ?? (_) {},
+          localBooks: localBooks,
         ),
       ),
     );
@@ -408,4 +414,94 @@ void main() {
     expect(prefs.values[novelPrefShelfView], isNotNull);
     expect(jsonDecode(prefs.values[novelPrefShelfView]!)['mode'], 'grid');
   });
+
+  testWidgets('文件大小排序：本地书从大到小，非本地书排最后（对照 legado 43c572d1）',
+      (tester) async {
+    await collect.collect(book('local-1', '甲书'));
+    await collect.collect(book('local-2', '乙书'));
+    await collect.collect(book('online-1', '丙书'));
+    final prefs = _FakePrefs();
+    final localBooks = _FakeLocalBooks(<NovelLocalBook>[
+      _localBook('local-1', 300),
+      _localBook('local-2', 1000),
+    ]);
+
+    await pumpShelf(tester, prefs: prefs, localBooks: localBooks);
+    await tester.tap(find.byTooltip('书架操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('文件大小'));
+    await tester.pumpAndSettle();
+
+    double dxOf(String title) => tester.getTopLeft(find.text(title)).dx;
+    // 1000 → 300 → 在线书（无本地文件）最后。
+    expect(dxOf('乙书'), lessThan(dxOf('甲书')));
+    expect(dxOf('甲书'), lessThan(dxOf('丙书')));
+  });
 }
+
+/// 文件大小排序的假本地书仓：只实现读取，写入路径测试不会走到。
+class _FakeLocalBooks implements NovelLocalBookStorage {
+  _FakeLocalBooks(this.books);
+
+  final List<NovelLocalBook> books;
+
+  @override
+  Future<List<NovelLocalBook>> list() async => books;
+
+  @override
+  Future<NovelLocalBook?> byId(String id) async {
+    for (final book in books) {
+      if (book.id == id) return book;
+    }
+    return null;
+  }
+
+  @override
+  Future<NovelLocalProbe> probe(
+    NovelLocalBytes source, {
+    String? titleHint,
+    List<NovelTxtRule>? rules,
+    void Function(double progress)? onProgress,
+  }) => throw UnsupportedError('测试不探测文件');
+
+  @override
+  Future<NovelLocalBook> importBook(
+    NovelLocalBytes source, {
+    String? titleHint,
+    List<NovelTxtRule>? rules,
+    void Function(double progress)? onProgress,
+  }) => throw UnsupportedError('测试不导入文件');
+
+  @override
+  Future<NovelLocalBook> resplit(
+    String id, {
+    List<NovelTxtRule>? rules,
+    void Function(double progress)? onProgress,
+  }) => throw UnsupportedError('测试不重新分章');
+
+  @override
+  Future<NovelLocalBook> relocate(String id, String newPath) =>
+      throw UnsupportedError('测试不重新定位');
+
+  @override
+  Future<void> delete(String id) => throw UnsupportedError('测试不删除');
+
+  @override
+  Future<List<String>> readChapter(NovelLocalBook book, int chapterIndex) =>
+      throw UnsupportedError('测试不读正文');
+
+  @override
+  Future<List<NovelTxtRule>> rulesOrDefault() async => const <NovelTxtRule>[];
+}
+
+NovelLocalBook _localBook(String id, int byteSize) => NovelLocalBook(
+      id: id,
+      path: 'C:/books/$id.txt',
+      title: id,
+      format: NovelLocalFormat.txt,
+      byteSize: byteSize,
+      chapterCount: 0,
+      chapters: const <NovelLocalChapter>[],
+      addedAt: DateTime(2026, 1, 1),
+    );
+

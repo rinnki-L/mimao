@@ -23,6 +23,7 @@ class ShelfBook {
     this.history,
     this.seriesName,
     this.groupColorArgb,
+    this.byteSize,
   });
 
   final NovelSummary book;
@@ -34,6 +35,9 @@ class ShelfBook {
 
   /// 分组/标签配色（来自标签规则表；null = 主题默认色）。
   final int? groupColorArgb;
+
+  /// 本地书文件大小（字节，导入时落库）；null = 不是本地书 / 大小未知。
+  final int? byteSize;
 
   String get id => book.id;
   String get title => book.title;
