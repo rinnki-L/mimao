@@ -343,7 +343,11 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       if (seen.contains(item.book.id)) continue;
       seen.add(item.book.id);
       books.add(
-        ShelfBook(book: item.book, history: item, byteSize: localSizes[item.book.id]),
+        ShelfBook(
+          book: item.book,
+          history: item,
+          byteSize: localSizes[item.book.id],
+        ),
       );
     }
     return books;
@@ -858,8 +862,9 @@ class _NovelShelfPageState extends State<NovelShelfPage> with RouteAware {
       _ShelfSort.recent => (a, b) => _recentOf(b).compareTo(_recentOf(a)),
       // 文件大小从大到小；没有本地文件（在线书/大小未知）排最后（对照
       // legado 43c572d1：只有本地书有「本地文件大小」这个量）。
-      _ShelfSort.fileSize => (a, b) =>
-          (b.byteSize ?? -1).compareTo(a.byteSize ?? -1),
+      _ShelfSort.fileSize => (a, b) => (b.byteSize ?? -1).compareTo(
+        a.byteSize ?? -1,
+      ),
       // 手动顺序：先按落库顺序，未排过的按最近阅读补在后面。
       _ShelfSort.manual => (a, b) => 0,
     });

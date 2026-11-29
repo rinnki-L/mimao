@@ -641,9 +641,7 @@ class FlutterTtsEngine implements NovelTtsEngine {
   /// 应用重建引擎恢复（flutter_tts 没有「恢复默认」的 API），已知限制。
   Future<void> _applyRate(double? rate) async {
     if (rate == null) return;
-    await _tts.setSpeechRate(
-      (rate * 0.5).clamp(0.0, maxRate * 0.5),
-    );
+    await _tts.setSpeechRate((rate * 0.5).clamp(0.0, maxRate * 0.5));
   }
 
   @override

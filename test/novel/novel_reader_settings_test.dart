@@ -416,9 +416,7 @@ void main() {
       expect(NovelReaderSettings.fromJson(json).ttsFollowSystem, isTrue);
       // 老 JSON 没这个键 → 默认关：不静默改变老用户的朗读观感。
       expect(
-        NovelReaderSettings.fromJson(
-          const <String, Object?>{},
-        ).ttsFollowSystem,
+        NovelReaderSettings.fromJson(const <String, Object?>{}).ttsFollowSystem,
         isFalse,
       );
     });
@@ -430,14 +428,8 @@ void main() {
       expect(saved.ttsRate, 8.5);
       expect(NovelReaderSettings.fromJson(saved.toJson()).ttsRate, 8.5);
       // 越界仍被夹住。
-      expect(
-        const NovelReaderSettings().copyWith(ttsRate: 9.9).ttsRate,
-        8.5,
-      );
-      expect(
-        const NovelReaderSettings().copyWith(ttsRate: 0.1).ttsRate,
-        0.5,
-      );
+      expect(const NovelReaderSettings().copyWith(ttsRate: 9.9).ttsRate, 8.5);
+      expect(const NovelReaderSettings().copyWith(ttsRate: 0.1).ttsRate, 0.5);
     });
 
     test('下滑加书签默认关，JSON 往返保持', () {

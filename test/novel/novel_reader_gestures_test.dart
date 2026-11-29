@@ -157,9 +157,7 @@ void main() {
     // 模式没注册横向识别器，斜滑天然能滚。这里把行为锁住，防止将来
     // 引入横向识别器后悄悄回归。
     testWidgets('横向分量更大的斜滑也认领纵向滚动', (tester) async {
-      await tester.pumpWidget(
-        _reader(settings: const NovelReaderSettings()),
-      );
+      await tester.pumpWidget(_reader(settings: const NovelReaderSettings()));
       await tester.pumpAndSettle();
 
       final before = tester.getTopLeft(find.textContaining('第0段')).dy;
@@ -175,9 +173,7 @@ void main() {
     });
 
     testWidgets('纯纵滑照常滚动', (tester) async {
-      await tester.pumpWidget(
-        _reader(settings: const NovelReaderSettings()),
-      );
+      await tester.pumpWidget(_reader(settings: const NovelReaderSettings()));
       await tester.pumpAndSettle();
 
       final before = tester.getTopLeft(find.textContaining('第0段')).dy;

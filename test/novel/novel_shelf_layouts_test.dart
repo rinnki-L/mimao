@@ -415,8 +415,7 @@ void main() {
     expect(jsonDecode(prefs.values[novelPrefShelfView]!)['mode'], 'grid');
   });
 
-  testWidgets('文件大小排序：本地书从大到小，非本地书排最后（对照 legado 43c572d1）',
-      (tester) async {
+  testWidgets('文件大小排序：本地书从大到小，非本地书排最后（对照 legado 43c572d1）', (tester) async {
     await collect.collect(book('local-1', '甲书'));
     await collect.collect(book('local-2', '乙书'));
     await collect.collect(book('online-1', '丙书'));
@@ -495,13 +494,12 @@ class _FakeLocalBooks implements NovelLocalBookStorage {
 }
 
 NovelLocalBook _localBook(String id, int byteSize) => NovelLocalBook(
-      id: id,
-      path: 'C:/books/$id.txt',
-      title: id,
-      format: NovelLocalFormat.txt,
-      byteSize: byteSize,
-      chapterCount: 0,
-      chapters: const <NovelLocalChapter>[],
-      addedAt: DateTime(2026, 1, 1),
-    );
-
+  id: id,
+  path: 'C:/books/$id.txt',
+  title: id,
+  format: NovelLocalFormat.txt,
+  byteSize: byteSize,
+  chapterCount: 0,
+  chapters: const <NovelLocalChapter>[],
+  addedAt: DateTime(2026, 1, 1),
+);

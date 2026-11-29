@@ -841,16 +841,10 @@ class NovelReaderSettings {
       swipeDownBookmark: swipeDownBookmark ?? this.swipeDownBookmark,
       bookmarkBadgePosition:
           bookmarkBadgePosition ?? this.bookmarkBadgePosition,
-      bookmarkBadgeOffsetX:
-          (bookmarkBadgeOffsetX ?? this.bookmarkBadgeOffsetX).clamp(
-            minBookmarkBadgeOffset,
-            maxBookmarkBadgeOffset,
-          ),
-      bookmarkBadgeOffsetY:
-          (bookmarkBadgeOffsetY ?? this.bookmarkBadgeOffsetY).clamp(
-            minBookmarkBadgeOffset,
-            maxBookmarkBadgeOffset,
-          ),
+      bookmarkBadgeOffsetX: (bookmarkBadgeOffsetX ?? this.bookmarkBadgeOffsetX)
+          .clamp(minBookmarkBadgeOffset, maxBookmarkBadgeOffset),
+      bookmarkBadgeOffsetY: (bookmarkBadgeOffsetY ?? this.bookmarkBadgeOffsetY)
+          .clamp(minBookmarkBadgeOffset, maxBookmarkBadgeOffset),
       autoPageSeconds: (autoPageSeconds ?? this.autoPageSeconds).clamp(
         minAutoPageSeconds,
         maxAutoPageSeconds,

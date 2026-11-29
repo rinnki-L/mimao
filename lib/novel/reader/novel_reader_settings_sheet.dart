@@ -2446,9 +2446,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
           key: const Key('novel-settings-tts-follow-system'),
           contentPadding: EdgeInsets.zero,
           title: const Text('跟随系统语速'),
-          subtitle: const Text(
-            '用系统/引擎自己的语速，下面的滑杆不生效；关掉后立即按已保存的语速朗读',
-          ),
+          subtitle: const Text('用系统/引擎自己的语速，下面的滑杆不生效；关掉后立即按已保存的语速朗读'),
           value: _settings.ttsFollowSystem,
           onChanged: (value) =>
               _apply(_settings.copyWith(ttsFollowSystem: value)),
@@ -2462,13 +2460,14 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
           value: _settings.ttsRate,
           min: NovelReaderSettings.minTtsRate,
           max: widget.ttsMaxRate,
-          divisions:
-              ((widget.ttsMaxRate - NovelReaderSettings.minTtsRate) * 10)
-                  .round(),
+          divisions: ((widget.ttsMaxRate - NovelReaderSettings.minTtsRate) * 10)
+              .round(),
           onChanged: _settings.ttsFollowSystem
               ? null
               : (value) => _apply(
-                  _settings.copyWith(ttsRate: (value * 10).roundToDouble() / 10),
+                  _settings.copyWith(
+                    ttsRate: (value * 10).roundToDouble() / 10,
+                  ),
                 ),
         ),
         _sliderRow(

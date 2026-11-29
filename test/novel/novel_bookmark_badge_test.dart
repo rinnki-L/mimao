@@ -218,7 +218,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('novel-reader-bookmark-badge')), findsNothing);
+      expect(
+        find.byKey(const Key('novel-reader-bookmark-badge')),
+        findsNothing,
+      );
     });
 
     testWidgets('左上锚点：角标贴近左侧留白处（对照上游 topStart）', (tester) async {
@@ -259,7 +262,9 @@ const List<NovelChapter> chapters = <NovelChapter>[
 ];
 
 /// 内存库里的书签服务 + 一条挂在第一章的书签。
-Future<(NovelDb, NovelBookmarkService)> _bookmarkedReader({int paragraph = 1}) async {
+Future<(NovelDb, NovelBookmarkService)> _bookmarkedReader({
+  int paragraph = 1,
+}) async {
   final db = NovelDb.forTesting(NativeDatabase.memory());
   final service = NovelBookmarkService(db);
   await service.addBookmark(

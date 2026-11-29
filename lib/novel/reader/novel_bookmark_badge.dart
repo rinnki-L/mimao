@@ -30,10 +30,10 @@ enum NovelBookmarkBadgePosition {
 
   /// 旧配置里没有这个键、或值被改坏时回落到历史位置（右上）。
   static NovelBookmarkBadgePosition fromKey(String? value) =>
-    NovelBookmarkBadgePosition.values.firstWhere(
-      (position) => position.key == value,
-      orElse: () => NovelBookmarkBadgePosition.topEnd,
-    );
+      NovelBookmarkBadgePosition.values.firstWhere(
+        (position) => position.key == value,
+        orElse: () => NovelBookmarkBadgePosition.topEnd,
+      );
 }
 
 /// 角标与正文区左右边界的留白（对照上游 `GAP_DP = 6`）。
