@@ -151,6 +151,47 @@ Widget _reader({required NovelReaderSettings settings}) => MaterialApp(
 );
 
 void main() {
+  group('滚动模式斜滑', () {
+    // 对照 legado d89ccba4：上游自定义手势管线要求 Y 主导，斜滑没人认领；
+    // mimao 滚动模式是 Flutter ListView——竖向识别器只累计 Y 分量、且滚动
+    // 模式没注册横向识别器，斜滑天然能滚。这里把行为锁住，防止将来
+    // 引入横向识别器后悄悄回归。
+    testWidgets('横向分量更大的斜滑也认领纵向滚动', (tester) async {
+      await tester.pumpWidget(
+        _reader(settings: const NovelReaderSettings()),
+      );
+      await tester.pumpAndSettle();
+
+      final before = tester.getTopLeft(find.textContaining('第0段')).dy;
+      // dx = 80（横向主导）、dy = -200（向上滑 = 向后滚）。
+      await tester.drag(
+        find.byKey(const Key('novel-reader-scroll')),
+        const Offset(80, -200),
+      );
+      await tester.pumpAndSettle();
+
+      final after = tester.getTopLeft(find.textContaining('第0段')).dy;
+      expect(after, lessThan(before));
+    });
+
+    testWidgets('纯纵滑照常滚动', (tester) async {
+      await tester.pumpWidget(
+        _reader(settings: const NovelReaderSettings()),
+      );
+      await tester.pumpAndSettle();
+
+      final before = tester.getTopLeft(find.textContaining('第0段')).dy;
+      await tester.drag(
+        find.byKey(const Key('novel-reader-scroll')),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+
+      final after = tester.getTopLeft(find.textContaining('第0段')).dy;
+      expect(after, lessThan(before));
+    });
+  });
+
   group('九宫格点击分发', () {
     testWidgets('默认：左侧上一页、右侧下一页、中间呼出菜单', (tester) async {
       await tester.pumpWidget(
