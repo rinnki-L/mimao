@@ -50,8 +50,9 @@ class NovelTtsRuntime {
     this.autoNextChapter = true,
   });
 
-  /// 0.5–2.0，1.0 为正常语速。
-  final double rate;
+  /// 0.5–8.5，1.0 为正常语速；**null = 跟随系统**：绝不向引擎下发语速，
+  /// 引擎用自己的默认速率（对照 legado `ttsFollowSys`）。
+  final double? rate;
   final String voice;
 
   /// 段与段之间的停顿。
@@ -69,16 +70,21 @@ abstract interface class NovelTtsEngine {
   /// 能否直接播放 wav 文件（缓存命中时免重合成）。
   bool get supportsFilePlayback;
 
+  /// 当前链路的真实语速上限（倍率）。UI 滑杆与最终下发都按它收敛，
+  /// 不虚标（上游 f87a8333：UI 允许 8.5× 而播放端夹在 2×，滑杆拉了等于白拉）。
+  double get maxRate;
+
   Future<void> configure();
 
   /// 系统可用音色；失败返回空列表（不阻塞朗读）。
   Future<List<NovelTtsVoice>> voices();
 
-  /// 朗读一段文本；[rate] 0.5–2.0，[voice] 为 [NovelTtsVoice.id]（空 = 自动）。
+  /// 朗读一段文本；[rate] 0.5–[maxRate]，null = 跟随系统（不下发语速）；
+  /// [voice] 为 [NovelTtsVoice.id]（空 = 自动）。
   /// [cacheKey] 非空且后端支持文件时，由缓存装饰器决定播缓存还是重合成。
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   });
@@ -87,7 +93,7 @@ abstract interface class NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   });
 
@@ -242,6 +248,12 @@ String _encodePowerShell(String script) {
 /// System.Speech 的 Rate 是 -10..10（0 正常）；0.5–2.0 线性映射并夹紧。
 int sapiRateFor(double rate) => ((rate - 1.0) * 10).round().clamp(-10, 10);
 
+/// 跟随系统（rate == null）时下发 Rate 0：Windows 没有系统级 TTS 语速，
+/// 引擎默认 Rate 0 就是「跟随系统」。显式发 0 而不是省略字段，是因为宿主
+/// 进程跨段落常驻，上一段下发过的 Rate 会留在 synthesizer 上（上游
+/// b5b1884d 修的「残留语速」在 SAPI 这条链路的等价问题）。
+int _sapiRateOrFollow(double? rate) => rate == null ? 0 : sapiRateFor(rate);
+
 /// Windows：常驻 PowerShell 宿主。
 class WindowsSapiTts implements NovelTtsEngine {
   Process? _process;
@@ -259,6 +271,11 @@ class WindowsSapiTts implements NovelTtsEngine {
 
   @override
   bool get supportsFilePlayback => true;
+
+  /// SAPI Rate -10..10 的线性映射在 2.0× 处就顶到 Rate 10，再往上没有档位，
+  /// 虚标只会让「滑杆拉了没反应」。
+  @override
+  double get maxRate => 2.0;
 
   @override
   Future<void> configure() async {
@@ -426,7 +443,7 @@ class WindowsSapiTts implements NovelTtsEngine {
   @override
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   }) async {
@@ -438,7 +455,7 @@ class WindowsSapiTts implements NovelTtsEngine {
       await _request(<String, Object?>{
         'op': 'speak',
         'text': base64Encode(utf8.encode(chunk)),
-        'rate': sapiRateFor(rate),
+        'rate': _sapiRateOrFollow(rate),
         'voice': voice,
       });
     }
@@ -448,7 +465,7 @@ class WindowsSapiTts implements NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
     final trimmed = text.trim();
@@ -458,7 +475,7 @@ class WindowsSapiTts implements NovelTtsEngine {
       'op': 'synth',
       'text': base64Encode(utf8.encode(trimmed.isEmpty ? ' ' : trimmed)),
       'path': base64Encode(utf8.encode(path)),
-      'rate': sapiRateFor(rate),
+      'rate': _sapiRateOrFollow(rate),
       'voice': voice,
     });
   }
@@ -524,6 +541,11 @@ class FlutterTtsEngine implements NovelTtsEngine {
   final FlutterTts _tts;
   final Map<String, String> _locales = <String, String>{};
 
+  /// 系统 TTS 直读由引擎自己实现语速，没有音频链路夹倍率；上限对齐
+  /// legado 的滑杆顶格 8.5×（PlaybackSpeedLimits.SYSTEM_TTS_MAX）。
+  @override
+  double get maxRate => 8.5;
+
   @override
   bool get supportsFileOutput => true;
 
@@ -534,7 +556,10 @@ class FlutterTtsEngine implements NovelTtsEngine {
   Future<void> configure() async {
     try {
       await _tts.setLanguage('zh-CN');
-      await _tts.setSpeechRate(0.5);
+      // 不在 configure 里 setSpeechRate：这里下发过的任何值（哪怕 1.0 =
+      // 正常语速）都会覆盖 Android 系统设置里的 TTS 语速，跟随系统就失效了
+      // （上游 b5b1884d 修的正是 setSpeechRate(1f) 显式覆盖）。显式语速由
+      // 每段 speak 时下发；跟随系统时整条链路都不碰 setSpeechRate。
       await _tts.setVolume(1.0);
       await _tts.awaitSpeakCompletion(true);
     } on Object {
@@ -571,13 +596,11 @@ class FlutterTtsEngine implements NovelTtsEngine {
   @override
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   }) async {
-    // flutter_tts 的 speechRate 是 0..1，0.5 为正常；0.5–2.0 映射到 0.25–1.0。
-    final speechRate = (rate * 0.5).clamp(0.0, 1.0);
-    await _tts.setSpeechRate(speechRate);
+    await _applyRate(rate);
     if (voice.isNotEmpty) {
       try {
         await _tts.setVoice(<String, String>{
@@ -595,10 +618,10 @@ class FlutterTtsEngine implements NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
-    await _tts.setSpeechRate((rate * 0.5).clamp(0.0, 1.0));
+    await _applyRate(rate);
     if (voice.isNotEmpty) {
       try {
         await _tts.setVoice(<String, String>{
@@ -610,6 +633,17 @@ class FlutterTtsEngine implements NovelTtsEngine {
       }
     }
     await _tts.synthesizeToFile(text, path);
+  }
+
+  /// flutter_tts 的 speechRate 是 0..1，0.5 为正常（Android 端插件 ×2 转发给
+  /// TextToSpeech，1.0 即正常倍率）；0.5–8.5 线性映射到 0.25–4.25。
+  /// rate == null（跟随系统）时**绝不下发**：已显式下发过的倍率只能靠重启
+  /// 应用重建引擎恢复（flutter_tts 没有「恢复默认」的 API），已知限制。
+  Future<void> _applyRate(double? rate) async {
+    if (rate == null) return;
+    await _tts.setSpeechRate(
+      (rate * 0.5).clamp(0.0, maxRate * 0.5),
+    );
   }
 
   @override
@@ -646,6 +680,9 @@ class CachedNovelTtsEngine implements NovelTtsEngine {
   bool get supportsFilePlayback => inner.supportsFilePlayback;
 
   @override
+  double get maxRate => inner.maxRate;
+
+  @override
   Future<void> configure() => inner.configure();
 
   @override
@@ -654,7 +691,7 @@ class CachedNovelTtsEngine implements NovelTtsEngine {
   @override
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   }) async {
@@ -686,7 +723,7 @@ class CachedNovelTtsEngine implements NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) => inner.synthesizeToFile(text, path, rate: rate, voice: voice);
 

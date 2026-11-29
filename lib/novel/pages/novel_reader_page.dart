@@ -1754,6 +1754,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
             onChanged: _applySettings,
             onClearBookOverride: _controller.clearBookOverride,
             loadTtsVoices: _controller.availableTtsVoices,
+            ttsMaxRate: _controller.ttsMaxRate,
             ttsSleepDeadline: _controller.ttsSleepDeadline,
             onTtsSleepTimerChanged: _controller.setTtsSleepTimer,
             loadTtsCacheStats: _controller.ttsCacheStats,

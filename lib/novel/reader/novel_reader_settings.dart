@@ -250,6 +250,7 @@ class NovelReaderSettings {
     this.swipeDownBookmark = false,
     this.autoPageSeconds = 15,
     this.ttsRate = 1.0,
+    this.ttsFollowSystem = false,
     this.ttsVoice = '',
     this.ttsParagraphPauseMs = 300,
     this.ttsAutoNextChapter = true,
@@ -329,7 +330,14 @@ class NovelReaderSettings {
   static const int minAutoPageSeconds = 5;
   static const int maxAutoPageSeconds = 120;
   static const double minTtsRate = 0.5;
-  static const double maxTtsRate = 2.0;
+
+  /// 语速档位上限（对照 legado 的系统 TTS 上限 8.5×）。
+  ///
+  /// 这是**存储上限**：设置里允许保存到 8.5，实际播放倍率由后端
+  /// [NovelTtsEngine.maxRate] 按链路收敛——Windows SAPI 只有 2.0×，
+  /// Android 系统 TTS 才到得了 8.5×。UI 滑杆上限永远取当前后端的值，
+  /// 不虚标（上游 f87a8333 / 37323e9b 的教训）。
+  static const double maxTtsRate = 8.5;
   static const int minTtsParagraphPauseMs = 0;
   static const int maxTtsParagraphPauseMs = 3000;
 
@@ -415,8 +423,14 @@ class NovelReaderSettings {
   /// 自动翻页间隔（秒）。
   final int autoPageSeconds;
 
-  /// 朗读语速 0.5–2.0（1.0 正常）。
+  /// 朗读语速 0.5–8.5（1.0 正常）；实际播放倍率按后端 [NovelTtsEngine.maxRate] 收敛。
   final double ttsRate;
+
+  /// 跟随系统语速：开启后**绝不**向引擎下发语速，用引擎/系统自己的默认速率
+  /// （Android 是系统设置里的 TTS 语速；Windows SAPI 无系统级语速，即 Rate 0）。
+  /// 对照 legado `ttsFollowSys`：默认值刻意为 false——mimao 的老用户已经把
+  /// [ttsRate] 调好了，改成 true 会静默改变他们的观感。
+  final bool ttsFollowSystem;
 
   /// 朗读音色 id；空串 = 自动（优先中文）。
   final String ttsVoice;
@@ -694,6 +708,7 @@ class NovelReaderSettings {
     bool? swipeDownBookmark,
     int? autoPageSeconds,
     double? ttsRate,
+    bool? ttsFollowSystem,
     String? ttsVoice,
     int? ttsParagraphPauseMs,
     bool? ttsAutoNextChapter,
@@ -808,6 +823,7 @@ class NovelReaderSettings {
         maxAutoPageSeconds,
       ),
       ttsRate: _clampDouble(ttsRate ?? this.ttsRate, minTtsRate, maxTtsRate),
+      ttsFollowSystem: ttsFollowSystem ?? this.ttsFollowSystem,
       ttsVoice: ttsVoice ?? this.ttsVoice,
       ttsParagraphPauseMs: (ttsParagraphPauseMs ?? this.ttsParagraphPauseMs)
           .clamp(minTtsParagraphPauseMs, maxTtsParagraphPauseMs),
@@ -969,6 +985,7 @@ class NovelReaderSettings {
     'swipeDownBookmark': swipeDownBookmark,
     'autoPageSeconds': autoPageSeconds,
     'ttsRate': ttsRate,
+    'ttsFollowSystem': ttsFollowSystem,
     'ttsVoice': ttsVoice,
     'ttsParagraphPauseMs': ttsParagraphPauseMs,
     'ttsAutoNextChapter': ttsAutoNextChapter,
@@ -1119,6 +1136,7 @@ class NovelReaderSettings {
         minTtsRate,
         maxTtsRate,
       ),
+      ttsFollowSystem: json['ttsFollowSystem'] == true,
       ttsVoice: '${json['ttsVoice'] ?? ''}',
       ttsParagraphPauseMs:
           ((json['ttsParagraphPauseMs'] is num)

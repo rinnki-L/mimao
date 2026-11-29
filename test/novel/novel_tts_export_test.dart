@@ -18,6 +18,9 @@ class _WavEngine implements NovelTtsEngine {
   bool get supportsFilePlayback => true;
 
   @override
+  double get maxRate => 2.0;
+
+  @override
   Future<void> configure() async {}
 
   @override
@@ -26,7 +29,7 @@ class _WavEngine implements NovelTtsEngine {
   @override
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   }) async {}
@@ -35,7 +38,7 @@ class _WavEngine implements NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
     synthesized.add(text);
@@ -181,7 +184,7 @@ class _FormatMismatchEngine extends _WavEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
     final bytes = _wavBytes(8);

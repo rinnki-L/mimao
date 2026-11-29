@@ -220,6 +220,7 @@ class NovelReaderSettingsSheet extends StatefulWidget {
     this.hasBookOverride = false,
     this.onClearBookOverride,
     this.loadTtsVoices,
+    this.ttsMaxRate = NovelReaderSettings.maxTtsRate,
     this.ttsSleepDeadline,
     this.onTtsSleepTimerChanged,
     this.loadTtsCacheStats,
@@ -244,6 +245,10 @@ class NovelReaderSettingsSheet extends StatefulWidget {
 
   /// 读取系统音色；null 表示当前环境没有朗读后端（只显示「自动」）。
   final Future<List<NovelTtsVoice>> Function()? loadTtsVoices;
+
+  /// 当前朗读链路的语速上限（滑杆顶格值）。后端不同上限不同
+  /// （Windows SAPI 2.0×、系统 TTS 8.5×），不按链路收敛就会虚标。
+  final double ttsMaxRate;
 
   /// 睡眠定时到点时间；null = 未设。
   final DateTime? ttsSleepDeadline;
@@ -2384,18 +2389,34 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
           ],
         ),
         const SizedBox(height: 4),
+        SwitchListTile(
+          key: const Key('novel-settings-tts-follow-system'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('跟随系统语速'),
+          subtitle: const Text(
+            '用系统/引擎自己的语速，下面的滑杆不生效；关掉后立即按已保存的语速朗读',
+          ),
+          value: _settings.ttsFollowSystem,
+          onChanged: (value) =>
+              _apply(_settings.copyWith(ttsFollowSystem: value)),
+        ),
         _sliderRow(
           context,
           key: 'novel-settings-tts-rate',
           title: '语速',
-          valueLabel: '×${_settings.ttsRate.toStringAsFixed(1)}',
+          valueLabel:
+              '×${_settings.ttsRate.clamp(NovelReaderSettings.minTtsRate, widget.ttsMaxRate).toStringAsFixed(1)}',
           value: _settings.ttsRate,
           min: NovelReaderSettings.minTtsRate,
-          max: NovelReaderSettings.maxTtsRate,
-          divisions: 15,
-          onChanged: (value) => _apply(
-            _settings.copyWith(ttsRate: (value * 10).roundToDouble() / 10),
-          ),
+          max: widget.ttsMaxRate,
+          divisions:
+              ((widget.ttsMaxRate - NovelReaderSettings.minTtsRate) * 10)
+                  .round(),
+          onChanged: _settings.ttsFollowSystem
+              ? null
+              : (value) => _apply(
+                  _settings.copyWith(ttsRate: (value * 10).roundToDouble() / 10),
+                ),
         ),
         _sliderRow(
           context,
@@ -2732,7 +2753,7 @@ class _NovelReaderSettingsSheetState extends State<NovelReaderSettingsSheet> {
     required double value,
     required double min,
     required double max,
-    required ValueChanged<double> onChanged,
+    required ValueChanged<double>? onChanged,
     int? divisions,
   }) {
     final theme = Theme.of(context);

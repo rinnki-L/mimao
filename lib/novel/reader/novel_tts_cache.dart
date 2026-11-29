@@ -19,17 +19,18 @@ import '../novel_db.dart'
         NovelTtsCacheEntriesCompanion,
         NovelTtsCacheRow;
 
-/// 缓存键：可读、稳定；语速固定两位小数，避免 1.0 与 1.00 落成两条。
+/// 缓存键：可读、稳定；语速固定两位小数，避免 1.0 与 1.00 落成两条；
+/// 跟随系统（null）记作 `sys`，与显式 1.0 不共键。
 String novelTtsCacheKey({
   required String bookId,
   required String chapterKey,
   required int paragraph,
   required String voice,
-  required double rate,
+  required double? rate,
 }) =>
     '${bookId.trim()}|${chapterKey.trim()}|$paragraph|'
     '${voice.trim().isEmpty ? 'auto' : voice.trim()}|'
-    '${rate.toStringAsFixed(2)}';
+    '${rate == null ? 'sys' : rate.toStringAsFixed(2)}';
 
 /// 缓存占用统计（设置面板展示 / 测试断言）。
 class NovelTtsCacheStats {

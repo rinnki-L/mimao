@@ -408,6 +408,38 @@ void main() {
       );
     });
 
+    test('跟随系统语速默认关，JSON 往返保持', () {
+      expect(const NovelReaderSettings().ttsFollowSystem, isFalse);
+      final json = const NovelReaderSettings()
+          .copyWith(ttsFollowSystem: true)
+          .toJson();
+      expect(NovelReaderSettings.fromJson(json).ttsFollowSystem, isTrue);
+      // 老 JSON 没这个键 → 默认关：不静默改变老用户的朗读观感。
+      expect(
+        NovelReaderSettings.fromJson(
+          const <String, Object?>{},
+        ).ttsFollowSystem,
+        isFalse,
+      );
+    });
+
+    test('语速存储上限放宽到 8.5×，clamp 不吃掉高位档位', () {
+      // 对照 legado 系统 TTS 上限 8.5×；实际播放倍率由各后端 maxRate 收敛。
+      expect(NovelReaderSettings.maxTtsRate, 8.5);
+      final saved = const NovelReaderSettings().copyWith(ttsRate: 8.5);
+      expect(saved.ttsRate, 8.5);
+      expect(NovelReaderSettings.fromJson(saved.toJson()).ttsRate, 8.5);
+      // 越界仍被夹住。
+      expect(
+        const NovelReaderSettings().copyWith(ttsRate: 9.9).ttsRate,
+        8.5,
+      );
+      expect(
+        const NovelReaderSettings().copyWith(ttsRate: 0.1).ttsRate,
+        0.5,
+      );
+    });
+
     test('下滑加书签默认关，JSON 往返保持', () {
       expect(const NovelReaderSettings().swipeDownBookmark, isFalse);
       final json = const NovelReaderSettings()

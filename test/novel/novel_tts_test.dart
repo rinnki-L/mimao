@@ -123,7 +123,7 @@ class _FakeTts implements NovelTtsEngine {
 
   final bool gateAll;
   final List<String> spoken = <String>[];
-  final List<double> rates = <double>[];
+  final List<double?> rates = <double?>[];
   final List<String> spokenVoices = <String>[];
   int stopCalls = 0;
   bool failNext = false;
@@ -154,6 +154,9 @@ class _FakeTts implements NovelTtsEngine {
   bool get supportsFilePlayback => false;
 
   @override
+  double get maxRate => 2.0;
+
+  @override
   Future<void> configure() async {}
 
   @override
@@ -165,7 +168,7 @@ class _FakeTts implements NovelTtsEngine {
   @override
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   }) async {
@@ -190,7 +193,7 @@ class _FakeTts implements NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
     throw UnsupportedError('测试不落盘');
@@ -231,7 +234,7 @@ class _FileTts extends _FakeTts {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
     synthesized.add(text);
@@ -268,6 +271,18 @@ Uint8List _u32(int value) => Uint8List(4)
   ..[2] = (value >> 16) & 0xFF
   ..[3] = (value >> 24) & 0xFF;
 
+NovelTtsPlayer _followSystemPlayer(
+  _FakeTts engine, {
+  Future<List<String>?> Function()? loadNext,
+}) {
+  // 跟随系统：rate 为 null，整条链路不下发显式语速（对照 legado ttsFollowSys）。
+  return NovelTtsPlayer(
+    engine: engine,
+    runtime: () => const NovelTtsRuntime(rate: null),
+    loadNextChapter: loadNext ?? () async => null,
+  );
+}
+
 NovelTtsPlayer _player(
   _FakeTts engine, {
   Future<List<String>?> Function()? loadNext,
@@ -302,11 +317,23 @@ void main() {
       await player.finished;
 
       expect(engine.spoken, <String>['第一段', '第二段']);
-      expect(engine.rates, <double>[1.2, 1.2]);
+      expect(engine.rates, <double?>[1.2, 1.2]);
       expect(engine.spokenVoices, <String>['Huihui', 'Huihui']);
       expect(player.state, NovelTtsPlaybackState.idle);
       expect(states.first, NovelTtsPlaybackState.speaking);
       expect(states.last, NovelTtsPlaybackState.idle);
+    });
+
+    test('跟随系统语速：引擎收到 null，不下发显式倍率', () async {
+      // 上游 b5b1884d：显式下发语速（哪怕 1.0）会覆盖系统 TTS 语速，
+      // 跟随系统时整条链路都不碰 setSpeechRate。
+      final engine = _FakeTts();
+      final player = _followSystemPlayer(engine);
+      await player.start(<String>['第一段', '第二段']);
+      await player.finished;
+
+      expect(engine.spoken, <String>['第一段', '第二段']);
+      expect(engine.rates, <double?>[null, null]);
     });
 
     test('暂停后立刻停声，继续时从当前段重读', () async {

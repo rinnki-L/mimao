@@ -60,6 +60,27 @@ void main() {
     expect(a, b);
     expect(a, contains('|3|Huihui|1.00'));
 
+    // 跟随系统（null）记作 sys，与显式 1.00 不共键。
+    expect(
+      novelTtsCacheKey(
+        bookId: 'b1',
+        chapterKey: 'c1',
+        paragraph: 3,
+        voice: 'Huihui',
+        rate: null,
+      ),
+      isNot(a),
+    );
+    expect(
+      novelTtsCacheKey(
+        bookId: 'b1',
+        chapterKey: 'c1',
+        paragraph: 3,
+        voice: 'Huihui',
+        rate: null,
+      ),
+      contains('|3|Huihui|sys'),
+    );
     expect(
       novelTtsCacheKey(
         bookId: 'b1',
@@ -190,6 +211,9 @@ class _CachingEngine implements NovelTtsEngine {
   bool get supportsFilePlayback => true;
 
   @override
+  double get maxRate => 2.0;
+
+  @override
   Future<void> configure() async {}
 
   @override
@@ -198,7 +222,7 @@ class _CachingEngine implements NovelTtsEngine {
   @override
   Future<void> speak(
     String text, {
-    required double rate,
+    double? rate,
     String voice = '',
     String? cacheKey,
   }) async {
@@ -209,7 +233,7 @@ class _CachingEngine implements NovelTtsEngine {
   Future<void> synthesizeToFile(
     String text,
     String path, {
-    required double rate,
+    double? rate,
     String voice = '',
   }) async {
     synths++;

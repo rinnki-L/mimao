@@ -819,6 +819,15 @@ class NovelReaderController extends ChangeNotifier {
     return engine.voices();
   }
 
+  /// 当前朗读链路的语速上限（设置面板滑杆顶格值）。
+  ///
+  /// 只读后端声明，不触 configure（Windows 的宿主进程没必要为读一个常量
+  /// 起一遍）；没有后端（测试/不支持的平台）回落到设置层的存储上限。
+  double get ttsMaxRate {
+    final engine = ttsEngine ?? _ownedTtsEngine ?? createNovelTtsEngine();
+    return engine?.maxRate ?? NovelReaderSettings.maxTtsRate;
+  }
+
   /// 缓存统计（设置面板展示）；没有缓存服务返回 null。
   Future<NovelTtsCacheStats?> ttsCacheStats() async => await ttsCache?.stats();
 
@@ -849,7 +858,8 @@ class NovelReaderController extends ChangeNotifier {
     final player = NovelTtsPlayer(
       engine: engine,
       runtime: () => NovelTtsRuntime(
-        rate: settings.ttsRate,
+        // 跟随系统 = null：整条链路不下发语速，引擎用系统/默认速率。
+        rate: settings.ttsFollowSystem ? null : settings.ttsRate,
         voice: settings.ttsVoice,
         paragraphPauseMs: settings.ttsParagraphPauseMs,
         autoNextChapter: settings.ttsAutoNextChapter,
@@ -864,7 +874,7 @@ class NovelReaderController extends ChangeNotifier {
                   : (chapter?.url ?? ''),
               paragraph: paragraph,
               voice: settings.ttsVoice,
-              rate: settings.ttsRate,
+              rate: settings.ttsFollowSystem ? null : settings.ttsRate,
             ),
       onParagraphChanged: (_) {
         if (!_disposed) notifyListeners();
@@ -1012,6 +1022,7 @@ class NovelReaderController extends ChangeNotifier {
         chapters: wholeBook
             ? _exportWholeBookStream()
             : _exportCurrentChapterStream(),
+        // 文件合成必须有具体倍率：跟随系统时也按已保存的语速导出。
         rate: settings.ttsRate,
         voice: settings.ttsVoice,
         totalChapters: total,
