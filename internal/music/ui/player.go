@@ -1,0 +1,248 @@
+package musicui
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/rinnki-L/mimao/internal/core"
+	"github.com/rinnki-L/mimao/internal/music/models"
+	"github.com/rinnki-L/mimao/internal/music/player"
+)
+
+const noEngineNotice = "音频解码引擎待接入：播放状态机已接线，但没有真实解码器，不会出声。"
+
+func (p *Page) runPlayer(svc ui.Services, fn func(*player.Store) error) {
+	st := p.access.player()
+	if st == nil {
+		p.note("播放状态机尚未初始化")
+		svc.Invalidate()
+		return
+	}
+	go func() {
+		err := fn(st)
+		msg := ""
+		if err != nil {
+			msg = "播放操作失败：" + err.Error() + "。请检查登录状态与网络后重试。"
+		} else if !st.State().CanPlay {
+			msg = noEngineNotice
+		}
+		p.publish(svc, nil, func(cur *Page) {
+			if msg != "" {
+				cur.note(msg)
+			}
+		})
+	}()
+}
+
+func (p *Page) playSong(svc ui.Services, song models.Song) {
+	key := ""
+	if ref, err := models.MusicRefOf(song); err == nil {
+		key = ref.ID
+	}
+	p.lyricSongKey = key
+	p.lyricTitle = song.Title
+	p.lyricLines = nil
+	p.lyricErr = ""
+	p.runPlayer(svc, func(st *player.Store) error {
+		return st.PlaySong(context.Background(), song, 0)
+	})
+}
+
+func (p *Page) miniBar(c *ui.Context) {
+	st := p.access.player()
+	if st == nil {
+		return
+	}
+	state := st.State()
+	song, hasSong := st.CurrentSong()
+	t := c.Theme()
+	ui.Row(c).FillWidth().Padding(10, 18).Gap(12).AlignItems(ui.Center).
+		Background(t.Surface).Children(func() {
+		if hasSong {
+			ui.Column(c).Gap(2).Children(func() {
+				ui.Text(c, song.Title).Bold()
+				ui.Text(c, song.ArtistText()).FontSize(12).TextColor(t.TextMuted)
+			})
+		} else {
+			ui.Text(c, "尚未选择曲目").TextColor(t.TextMuted)
+		}
+		if !state.CanPlay {
+			ui.Badge(c, "音频解码引擎待接入")
+		}
+		ui.Spacer(c).FillEqually()
+		if ui.Button(c, "上一首").Clicked() {
+			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Previous(context.Background()) })
+		}
+		playLabel := "播放"
+		if state.Snapshot.Playing {
+			playLabel = "暂停"
+		}
+		if ui.Button(c, playLabel).Clicked() {
+			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Toggle(context.Background()) })
+		}
+		if ui.Button(c, "下一首").Clicked() {
+			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Next(context.Background()) })
+		}
+		ui.Text(c, modeName(state.PlayMode)).FontSize(12).TextColor(t.TextMuted)
+		if ui.Button(c, "模式").Clicked() {
+			st.CyclePlayMode()
+			svcOf(c).Invalidate()
+		}
+		if ui.Button(c, "打开播放页").Clicked() {
+			p.section = secPlayer
+		}
+	})
+}
+
+func modeName(m player.PlayMode) string {
+	switch m {
+	case player.PlayModeRepeatOne:
+		return "单曲循环"
+	case player.PlayModeShuffle:
+		return "随机播放"
+	default:
+		return "列表循环"
+	}
+}
+
+func (p *Page) playerView(c *ui.Context) {
+	st := p.access.player()
+	if st == nil {
+		p.emptyState(c, "播放状态机尚未初始化", "请检查音乐模块初始化日志后重试。")
+		return
+	}
+	state := st.State()
+	song, hasSong := st.CurrentSong()
+	t := c.Theme()
+	ui.Column(c).FillWidth().Gap(14).Children(func() {
+		if !state.CanPlay {
+			ui.Column(c).FillWidth().Gap(4).Padding(12, 14).Radius(core.RadiusMD).
+				Background(t.Surface).Children(func() {
+				ui.Text(c, noEngineNotice).Bold()
+				ui.Text(c, "进度、音量、播放模式与切歌按钮已连接 player.Store；接入原生解码引擎后即可出声。").
+					TextColor(t.TextMuted)
+			})
+		}
+		if state.Error != "" {
+			ui.Text(c, state.Error+"。请确认已登录酷狗账号、网络可用，再点「重试播放」。")
+		}
+		if hasSong {
+			ui.Text(c, song.Title).FontSize(22).Bold()
+			ui.Text(c, song.ArtistText()+" · "+song.AlbumTitle).TextColor(t.TextMuted)
+		} else {
+			p.emptyState(c, "播放页还没有曲目",
+				"在搜索结果、发现或歌单里点「播放」加入队列；播放控制已就绪，但解码引擎待接入。")
+		}
+		ui.Row(c).FillWidth().Gap(10).Children(func() {
+			if ui.Button(c, "上一首").Clicked() {
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Previous(context.Background()) })
+			}
+			playLabel := "播放"
+			if state.Snapshot.Playing {
+				playLabel = "暂停"
+			}
+			if ui.Button(c, playLabel).Clicked() {
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Toggle(context.Background()) })
+			}
+			if ui.Button(c, "下一首").Clicked() {
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Next(context.Background()) })
+			}
+			if ui.Button(c, "重试播放").Clicked() {
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Retry(context.Background()) })
+			}
+			if ui.Button(c, "模式："+modeName(state.PlayMode)).Clicked() {
+				st.CyclePlayMode()
+				svcOf(c).Invalidate()
+			}
+			if ui.Button(c, "打开歌词").Clicked() {
+				p.openLyrics()
+			}
+		})
+		pos := state.Snapshot.Position
+		dur := state.Snapshot.Duration
+		ui.Text(c, fmt.Sprintf("进度 %s / %s", formatDuration(pos), formatDuration(dur))).
+			TextColor(t.TextMuted)
+		ui.Progress(c, fraction(pos, dur))
+		c.Key("player-seek")
+		if ui.Slider(c, &p.seekPercent, 0, 100).Changed() {
+			if dur > 0 {
+				target := time.Duration(p.seekPercent / 100 * float64(dur))
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.SeekTo(context.Background(), target) })
+			}
+		}
+		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, fmt.Sprintf("音量 %d%%", int(state.Volume*100))).TextColor(t.TextMuted)
+			c.Key("player-volume")
+			if ui.Slider(c, &p.volumePercent, 0, 100).Changed() {
+				vol := p.volumePercent / 100
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.SetVolume(context.Background(), vol) })
+			}
+			if ui.Button(c, "静音").Clicked() {
+				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.ToggleMute(context.Background()) })
+			}
+		})
+		if len(state.Queue) == 0 {
+			p.emptyState(c, "播放队列为空", "点「播放」添加曲目；队列切到末尾不会自动回绕。")
+			return
+		}
+		ui.Text(c, "播放队列").Bold()
+		for i, q := range state.Queue {
+			idx := i
+			row := q
+			c.Key(fmt.Sprintf("queue-%d", i))
+			ui.Row(c).FillWidth().Gap(10).Padding(8, 12).MarginBottom(6).
+				Radius(core.RadiusSM).Background(t.Surface).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText()))
+				ui.Spacer(c).FillEqually()
+				if ui.Button(c, "切到这首").Clicked() {
+					p.runPlayer(svcOf(c), func(s *player.Store) error { return s.PlayAt(context.Background(), idx) })
+				}
+			})
+		}
+	})
+}
+
+func fraction(pos, dur time.Duration) float64 {
+	if dur <= 0 {
+		return 0
+	}
+	f := float64(pos) / float64(dur)
+	if f < 0 {
+		return 0
+	}
+	if f > 1 {
+		return 1
+	}
+	return f
+}
+
+func (p *Page) openLyrics() {
+	st := p.access.player()
+	if st == nil {
+		p.section = secLyrics
+		p.lyricErr = "播放状态机尚未初始化"
+		return
+	}
+	song, ok := st.CurrentSong()
+	if !ok {
+		p.section = secLyrics
+		p.lyricErr = ""
+		return
+	}
+	p.openLyricsFor(p.services, song)
+}
+
+func (p *Page) openLyricsFor(svc ui.Services, song models.Song) {
+	key := ""
+	if ref, err := models.MusicRefOf(song); err == nil {
+		key = ref.ID
+	}
+	p.section = secLyrics
+	p.lyricSongKey = key
+	p.lyricTitle = song.Title
+	p.lyricLines = nil
+	p.lyricErr = ""
+	p.loadLyrics(svc, key, song.Title)
+}

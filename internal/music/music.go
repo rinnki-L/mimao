@@ -14,6 +14,7 @@ import (
 	"github.com/rinnki-L/mimao/internal/music/client"
 	"github.com/rinnki-L/mimao/internal/music/models"
 	"github.com/rinnki-L/mimao/internal/music/player"
+	musicui "github.com/rinnki-L/mimao/internal/music/ui"
 )
 
 // Module implements core.Module. It never retains *ui.Context in a field.
@@ -83,17 +84,7 @@ func (m *Module) Init(deps core.Deps) error {
 	return nil
 }
 
-// View renders a placeholder status in this batch; batch 2 replaces it with
-// the full MyGo native UI.
+// View renders the MyGo native UI of the music module.
 func (m *Module) View(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Center().Gap(12).Padding(24).Children(func() {
-		ui.Text(c, "音乐").FontSize(26).Bold()
-		status := "音乐模块尚未初始化"
-		if m.status != "" {
-			status = m.status
-		}
-		ui.Text(c, status).TextColor(t.TextMuted)
-		ui.Text(c, "搜索、发现、榜单、播放链与书架投影已就绪；界面将在批次 2 接入").TextColor(t.TextMuted)
-	})
+	musicui.NewPage(m).View(c)
 }
