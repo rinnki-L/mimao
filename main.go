@@ -1,56 +1,38 @@
 package main
 
 import (
-	"fmt"
 	"log"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/rinnki-L/mimao/internal/core"
+	"github.com/rinnki-L/mimao/internal/shell"
 )
 
-// app is the state the window shows. Its view builds the interface from
-// it, on the main thread, whenever the window needs a frame: after input,
-// after Window.Update, and while something animates.
-type app struct {
-	name  string
-	count int
-}
-
-func (a *app) view(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Center().Gap(16).Padding(24).Children(func() {
-		ui.Text(c, "mimao").FontSize(26).Bold()
-		ui.TextInput(c, &a.name).Placeholder("Your name").Label("Name").Width(240)
-		greeting := "Hello!"
-		if a.name != "" {
-			greeting = fmt.Sprintf("Hello, %s!", a.name)
-		}
-		ui.Text(c, greeting).TextColor(t.TextMuted)
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, "−").Width(44).Clicked() {
-				a.count--
-			}
-			ui.Textf(c, "%d", a.count).FontSize(20).Width(48).TextAlign(ui.Center)
-			if ui.PrimaryButton(c, "+").Width(44).Clicked() {
-				a.count++
-			}
-		})
-	})
-}
-
 func main() {
-	a := &app{}
+	dataDir, err := core.AppDataDir()
+	if err != nil {
+		log.Fatalf("mimao: app data dir: %v", err)
+	}
+	store, err := core.OpenStore(filepath.Join(dataDir, "mimao.db"))
+	if err != nil {
+		log.Fatalf("mimao: storage error: %v", err)
+	}
+	defer store.Close()
+
+	sh := shell.New(store, core.NewHTTPClient(), dataDir)
+	// Module registration is wired here as each MyGo module reaches parity.
+
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:     "mimao",
-			Width:     480,
-			Height:    360,
-			MinWidth:  320,
-			MinHeight: 280,
-			// Opens where the user left it last time.
-			StateKey: "main",
-			// The window shows the interface MyGo draws, not a web page.
-			Content: ui.View(a.view),
+			Width:     1120,
+			Height:    760,
+			MinWidth:  720,
+			MinHeight: 520,
+			StateKey:  "main",
+			Content:   ui.View(sh.View),
 		})
 	})
 	if err := mygo.App.Run(); err != nil {
