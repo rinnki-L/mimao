@@ -9,11 +9,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	mygoUI "github.com/egoist/mygo/ui"
 
 	"github.com/rinnki-L/mimao/internal/comic/data"
 	"github.com/rinnki-L/mimao/internal/comic/engine"
 	"github.com/rinnki-L/mimao/internal/comic/request"
+	ui "github.com/rinnki-L/mimao/internal/comic/ui"
 	"github.com/rinnki-L/mimao/internal/core"
 )
 
@@ -97,12 +98,7 @@ func (m *Module) OpenCorrectsProjection(ctx context.Context, ref data.Ref) error
 	return m.History.Open(ctx, ref)
 }
 
-// View is a placeholder for batch 1; batch 2 builds the full sidebar,
-// source management, detail, reader, favorites and CBZ screens.
-func (m *Module) View(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Center().Gap(12).Padding(24).Children(func() {
-		ui.Text(c, "漫画").FontSize(26).Bold()
-		ui.Text(c, "Venera JS 源引擎与本地书架已就绪，界面由批次 2 接入。").TextColor(t.TextMuted)
-	})
+// View renders the comic module's native MyGo UI.
+func (m *Module) View(c *mygoUI.Context) {
+	ui.NewPage(m).View(c)
 }

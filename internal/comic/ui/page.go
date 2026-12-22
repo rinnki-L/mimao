@@ -1,0 +1,860 @@
+// Package comicui is the MyGo native UI for the comic module. It renders a
+// self-drawn four-section sidebar, home/search/favorites/history, source
+// management, detail, reader, explore/category and CBZ import screens.
+//
+// Lifetime rules (see .agents/skills/mygo-maintenance/SKILL.md): Page never
+// stores *ui.Context or ui.Element, and no goroutine captures either. Slow
+// work runs in explicit goroutines launched through runJob, which carries a
+// generation number so results from a previous page/source are discarded.
+package comicui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/rinnki-L/mimao/internal/comic/cbz"
+	"github.com/rinnki-L/mimao/internal/comic/data"
+	"github.com/rinnki-L/mimao/internal/comic/engine"
+)
+
+type sectionID int
+
+const (
+	secHome sectionID = iota
+	secFavorites
+	secDiscover
+	secCategories
+)
+
+type screenID int
+
+const (
+	screenSection screenID = iota
+	screenDetail
+	screenReader
+	screenSources
+	screenSettings
+	screenImageFavorites
+)
+
+type jobKind int
+
+const (
+	jobNone jobKind = iota
+	jobLibrary
+	jobSearch
+	jobExplore
+	jobCategories
+	jobCategoryComics
+	jobSources
+	jobSourceImport
+	jobDetail
+	jobReaderPage
+	jobCBZImport
+	jobDetailFavorite
+	jobImageFavorite
+)
+
+type searchHit struct {
+	engine.Summary
+	SourceKey string
+}
+
+type readerState struct {
+	ref          data.Ref
+	sourceKey    string
+	comicID      string
+	title        string
+	cover        string
+	chapters     []engine.Chapter
+	chapterIndex int
+	pages        []engine.ImageRef
+	pageIndex    int // 0-based
+	recorder     data.ProgressRecorder
+	isLocal      bool
+}
+
+func (r *readerState) currentChapter() (engine.Chapter, bool) {
+	if r == nil || r.chapterIndex < 0 || r.chapterIndex >= len(r.chapters) {
+		return engine.Chapter{}, false
+	}
+	return r.chapters[r.chapterIndex], true
+}
+
+func (r *readerState) currentPage() (engine.ImageRef, bool) {
+	if r == nil || r.pageIndex < 0 || r.pageIndex >= len(r.pages) {
+		return engine.ImageRef{}, false
+	}
+	return r.pages[r.pageIndex], true
+}
+
+type confirmState struct {
+	title  string
+	detail string
+	action func()
+}
+
+// jobResult is the single payload published by a background job. Only the
+// fields matching res.kind are applied under Page.mu.
+type jobResult struct {
+	kind        jobKind
+	hasSnapshot bool
+	err         string
+	status      string
+	diag        []string
+
+	hits       []searchHit
+	searched   bool
+	sources    []engine.SourceScript
+	sourceDiag map[string][]string
+	favs       []data.Favorite
+	history    []data.History
+	locals     []data.LocalComic
+	imageFavs  []data.ImageFavorite
+
+	groups    []engine.ExploreGroup
+	category  *engine.Category
+	catComics []engine.Summary
+	detail    *engine.Detail
+	detailFav bool
+	progress  *data.History
+	coverSrc  ui.ImageSource
+	manifest  *cbz.Manifest
+
+	readerPages  []engine.ImageRef
+	imageSrc     ui.ImageSource
+	imageErr     string
+	imageFavored bool
+	progressErr  string
+	imported     *data.LocalComic
+}
+
+// Page is persistent UI state for one comic module view. It may be shared by
+// several windows; each View call renders one frame with that window's Context.
+type Page struct {
+	m moduleAccess // wraps *comic.Module without an import cycle
+
+	mu       sync.Mutex // guards every field below except readerMu
+	readerMu sync.Mutex // serializes authoritative progress writes
+	pending  []func()   // deferred actions, executed after View releases mu
+	job      uint64
+	active   bool
+	idle     chan struct{} // closed when no job is active
+	started  bool
+	flushing bool
+
+	section sectionID
+	screen  screenID
+	status  string
+	busy    string
+	confirm *confirmState
+
+	// Search
+	query      string
+	searchAll  bool
+	searchHits []searchHit
+	searchErr  string
+	searchDiag []string
+	searched   bool
+
+	// Internal library snapshot
+	sources      []engine.SourceScript
+	sourceDiag   map[string][]string
+	loadFailures []string
+	favs         []data.Favorite
+	history      []data.History
+	locals       []data.LocalComic
+	imageFavs    []data.ImageFavorite
+	recentTerms  []string
+
+	// Explore / categories
+	exploreGroups   []engine.ExploreGroup
+	exploreErr      string
+	category        *engine.Category
+	catComics       []engine.Summary
+	catErr          string
+	catSelected     *engine.CategoryItem
+	browseSourceKey string
+
+	// Source management
+	sourceURL string
+	sourceErr string
+
+	// Detail
+	detailRef       data.Ref
+	detailSourceKey string
+	detailComicID   string
+	detailTitle     string
+	detailCover     string
+	detail          *engine.Detail
+	detailErr       string
+	detailFav       bool
+	detailProgress  *data.History
+	detailCoverSrc  ui.ImageSource
+	detailLocal     bool
+	detailManifest  *cbz.Manifest
+
+	// Reader
+	reader       *readerState
+	imageSrc     ui.ImageSource
+	imageErr     string
+	imageFavored bool
+	progressErr  string
+
+	// CBZ
+	cbzPath string
+	cbzErr  string
+}
+
+// pages keeps one persistent Page per comic.Module so repeated View calls
+// (every frame) share the same navigation, search and reader state.
+var pages sync.Map // map[*comic.Module]*Page
+
+// NewPage returns the persistent UI page bound to an initialized *comic.Module.
+func NewPage(m any) *Page {
+	if v, ok := pages.Load(m); ok {
+		return v.(*Page)
+	}
+	ch := make(chan struct{})
+	close(ch)
+	access := moduleAccess{raw: m}
+	p := &Page{
+		m:            access,
+		idle:         ch,
+		section:      secHome,
+		screen:       screenSection,
+		searchAll:    true,
+		sourceDiag:   make(map[string][]string),
+		status:       "选择分区或搜索漫画",
+		loadFailures: access.loadFailures(),
+	}
+	actual, _ := pages.LoadOrStore(m, p)
+	return actual.(*Page)
+}
+
+// WaitIdle blocks until the current background job, if any, has published its
+// result. It is mainly useful for deterministic UI tests.
+func (p *Page) WaitIdle() {
+	p.mu.Lock()
+	ch := p.idle
+	p.mu.Unlock()
+	if ch != nil {
+		<-ch
+	}
+}
+
+func (p *Page) deferAction(fn func()) {
+	p.pending = append(p.pending, fn)
+}
+
+func (p *Page) idleChanLocked() <-chan struct{} {
+	if p.idle == nil {
+		ch := make(chan struct{})
+		close(ch)
+		p.idle = ch
+	}
+	return p.idle
+}
+
+// bumpJobLocked invalidates every in-flight result, e.g. after a page or
+// source change.
+func (p *Page) bumpJobLocked() {
+	p.job++
+	if p.active {
+		close(p.idle)
+		p.active = false
+	}
+	p.idleChanLocked()
+}
+
+// runJob starts one generation-tagged background job. fn receives a plain
+// context and must not touch UI elements or the *ui.Context.
+func (p *Page) runJob(svc ui.Services, fn func(context.Context) jobResult) {
+	p.startJob(svc, func(ctx context.Context, _ uint64) jobResult { return fn(ctx) })
+}
+
+// startJob is runJob with the job generation number, for jobs that must avoid
+// writing stale state (the reader checks it before persisting progress).
+func (p *Page) startJob(svc ui.Services, fn func(context.Context, uint64) jobResult) {
+	p.mu.Lock()
+	p.job++
+	seq := p.job
+	if p.active {
+		close(p.idle)
+	}
+	p.idle = make(chan struct{})
+	p.active = true
+	p.busy = "加载中…"
+	p.mu.Unlock()
+	go func() {
+		res := fn(context.Background(), seq)
+		p.mu.Lock()
+		if seq == p.job {
+			p.applyResultLocked(res)
+			p.active = false
+			p.busy = ""
+			close(p.idle)
+		}
+		p.mu.Unlock()
+		svc.Invalidate()
+	}()
+}
+
+// flushPending runs deferred actions outside p.mu. Actions scheduled while a
+// frame is being built (or while a state method holds p.mu) land in p.pending
+// and are drained here; nested scheduling is picked up by the outer loop.
+func (p *Page) flushPending() {
+	p.mu.Lock()
+	if p.flushing {
+		p.mu.Unlock()
+		return
+	}
+	p.flushing = true
+	for len(p.pending) > 0 {
+		actions := p.pending
+		p.pending = nil
+		p.mu.Unlock()
+		for _, fn := range actions {
+			fn()
+		}
+		p.mu.Lock()
+	}
+	p.flushing = false
+	p.mu.Unlock()
+}
+
+func (p *Page) applyLibraryLocked(res jobResult) {
+	p.sources = res.sources
+	p.sourceDiag = res.sourceDiag
+	p.favs = res.favs
+	p.history = res.history
+	p.locals = res.locals
+	p.imageFavs = res.imageFavs
+	p.recentTerms = res.diag
+	p.loadFailures = p.m.loadFailures()
+}
+
+func (p *Page) applyResultLocked(res jobResult) {
+	if res.status != "" {
+		p.status = res.status
+	}
+	switch res.kind {
+	case jobLibrary:
+		p.applyLibraryLocked(res)
+	case jobSearch:
+		p.searchHits = res.hits
+		p.searchErr = res.err
+		p.searchDiag = res.diag
+		p.searched = res.searched
+	case jobExplore:
+		p.exploreGroups = res.groups
+		p.exploreErr = res.err
+		p.searchDiag = res.diag
+	case jobCategories:
+		p.category = res.category
+		p.catComics = nil
+		p.catErr = res.err
+	case jobCategoryComics:
+		p.catComics = res.catComics
+		p.catErr = res.err
+	case jobSources:
+		p.sources = res.sources
+		p.sourceDiag = res.sourceDiag
+		p.sourceErr = res.err
+		p.loadFailures = p.m.loadFailures()
+	case jobSourceImport:
+		p.sourceErr = res.err
+		p.sources = res.sources
+		p.sourceDiag = res.sourceDiag
+		if res.status != "" {
+			p.status = res.status
+		}
+	case jobDetail:
+		p.detail = res.detail
+		p.detailErr = res.err
+		p.detailFav = res.detailFav
+		p.detailProgress = res.progress
+		p.detailCoverSrc = res.coverSrc
+		p.detailManifest = res.manifest
+	case jobReaderPage:
+		if p.reader != nil {
+			p.reader.pages = res.readerPages
+		}
+		p.imageSrc = res.imageSrc
+		p.imageErr = res.imageErr
+		p.imageFavored = res.imageFavored
+		p.progressErr = res.progressErr
+	case jobDetailFavorite:
+		p.detailFav = res.detailFav
+		if res.progress != nil {
+			p.detailProgress = res.progress
+		}
+	case jobImageFavorite:
+		p.imageFavored = res.imageFavored
+	case jobCBZImport:
+		p.cbzErr = res.err
+		if res.hasSnapshot {
+			p.applyLibraryLocked(res)
+		}
+	}
+}
+
+// View builds one frame of the comic module.
+func (p *Page) View(c *ui.Context) {
+	p.mu.Lock()
+	svc := c.Services()
+	if !p.started {
+		p.started = true
+		p.deferAction(func() { p.loadLibrary(svc) })
+	}
+	p.view(c, svc)
+	p.mu.Unlock()
+	p.flushPending()
+}
+
+func (p *Page) view(c *ui.Context, svc ui.Services) {
+	w, _ := c.Size()
+	wide := w >= 720
+	t := c.Theme()
+	ui.Row(c).Fill().Children(func() {
+		p.sidebar(c, t, wide, svc)
+		ui.Column(c).Fill().Children(func() {
+			if p.confirm != nil {
+				p.confirmBar(c, t)
+			}
+			switch p.screen {
+			case screenDetail:
+				p.detailView(c, t, svc)
+			case screenReader:
+				p.readerView(c, t, svc)
+			case screenSources:
+				p.sourcesView(c, t, svc)
+			case screenSettings:
+				p.settingsView(c, t, svc)
+			case screenImageFavorites:
+				p.imageFavoritesView(c, t, svc)
+			default:
+				p.sectionView(c, t, svc)
+			}
+		})
+	})
+}
+
+type sidebarItem struct {
+	key   string
+	label string
+	glyph string
+	id    sectionID
+}
+
+var sidebarItems = []sidebarItem{
+	{key: "home", label: "主页", glyph: "⌂", id: secHome},
+	{key: "favorites", label: "收藏", glyph: "★", id: secFavorites},
+	{key: "discover", label: "发现", glyph: "◎", id: secDiscover},
+	{key: "categories", label: "分类", glyph: "▦", id: secCategories},
+}
+
+// sidebar renders the self-drawn 240px / 84px rail, mirroring the Flutter
+// comic module: four destinations plus a bottom settings entry.
+func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
+	width := float32(84)
+	if wide {
+		width = 240
+	}
+	c.Key("comic-sidebar")
+	ui.Column(c).Width(width).FillHeight().Padding(12, 8).Gap(6).
+		Background(t.Surface).BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
+		ui.Spacer(c).Height(12)
+		for _, item := range sidebarItems {
+			it := item
+			selected := p.screen == screenSection && p.section == it.id
+			c.Key("comic-nav-" + it.key)
+			ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
+				PaddingX(8).OnClick(func() { p.selectSection(it.id, svc) }).
+				Children(func() {
+					if wide {
+						ui.Spacer(c).Width(8)
+					}
+					pill := ui.Column(c).Width(56).Height(32).Center().Radius(16)
+					if selected {
+						pill = pill.Background(t.Accent)
+					}
+					pill.Children(func() {
+						ui.Text(c, it.glyph).FontSize(15).Bold().TextColor(
+							map[bool]ui.Color{true: t.AccentText, false: t.TextMuted}[selected])
+					})
+					if wide {
+						ui.Spacer(c).Width(12)
+						ui.Text(c, it.label).Bold().TextColor(
+							map[bool]ui.Color{true: t.Text, false: t.TextMuted}[selected])
+					}
+				})
+		}
+		ui.Spacer(c).FillEqually()
+		ui.Divider(c).BorderColor(t.Border)
+		c.Key("comic-nav-settings")
+		ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
+			PaddingX(8).Tooltip("设置").OnClick(func() { p.openScreen(screenSettings, svc) }).
+			Children(func() {
+				if wide {
+					ui.Spacer(c).Width(8)
+				}
+				ui.Column(c).Width(56).Height(32).Center().Radius(16).Children(func() {
+					ui.Text(c, "⚙").FontSize(16).TextColor(t.TextMuted)
+				})
+				if wide {
+					ui.Spacer(c).Width(12)
+					ui.Text(c, "设置").TextColor(t.TextMuted)
+				}
+			})
+	})
+}
+
+func (p *Page) confirmBar(c *ui.Context, t *ui.Theme) {
+	cf := p.confirm
+	ui.Column(c).FillWidth().Padding(12, 16).Gap(8).Background(t.Surface).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		ui.Text(c, cf.title).Bold()
+		ui.Text(c, cf.detail).TextColor(t.TextMuted)
+		ui.Row(c).Gap(8).Children(func() {
+			c.Key("comic-confirm-yes")
+			if ui.Button(c, "确认").Clicked() {
+				action := cf.action
+				p.confirm = nil
+				p.deferAction(action)
+			}
+			c.Key("comic-confirm-no")
+			if ui.Button(c, "取消").Clicked() {
+				p.confirm = nil
+				p.status = "已取消操作"
+			}
+		})
+	})
+}
+
+func (p *Page) selectSection(id sectionID, svc ui.Services) {
+	p.mu.Lock()
+	p.section = id
+	p.screen = screenSection
+	p.confirm = nil
+	p.status = "已切换到" + sectionLabel(id)
+	p.bumpJobLocked()
+	p.deferAction(func() { p.loadSection(svc) })
+	p.mu.Unlock()
+	p.flushPending()
+}
+
+func (p *Page) openScreen(s screenID, svc ui.Services) {
+	p.mu.Lock()
+	p.screen = s
+	p.confirm = nil
+	p.bumpJobLocked()
+	switch s {
+	case screenSources:
+		p.deferAction(func() { p.loadSources(svc) })
+	case screenImageFavorites:
+		p.deferAction(func() { p.loadLibrary(svc) })
+	default:
+		p.deferAction(func() { p.loadLibrary(svc) })
+	}
+	p.mu.Unlock()
+	p.flushPending()
+}
+
+func (p *Page) back(svc ui.Services) {
+	p.mu.Lock()
+	p.screen = screenSection
+	p.reader = nil
+	p.imageSrc = nil
+	p.confirm = nil
+	p.status = "已返回"
+	p.bumpJobLocked()
+	p.deferAction(func() { p.loadSection(svc) })
+	p.mu.Unlock()
+	p.flushPending()
+}
+
+func sectionLabel(id sectionID) string {
+	switch id {
+	case secFavorites:
+		return "收藏"
+	case secDiscover:
+		return "发现"
+	case secCategories:
+		return "分类"
+	default:
+		return "主页"
+	}
+}
+
+func (p *Page) loadSection(svc ui.Services) {
+	p.mu.Lock()
+	sec := p.section
+	p.mu.Unlock()
+	switch sec {
+	case secDiscover:
+		p.loadExplore(svc)
+	case secCategories:
+		p.loadCategories(svc)
+	default:
+		p.loadLibrary(svc)
+	}
+}
+
+func (p *Page) currentBrowseKeyLocked() string {
+	if p.browseSourceKey != "" {
+		return p.browseSourceKey
+	}
+	for _, s := range p.sources {
+		if s.Enabled {
+			return s.Key
+		}
+	}
+	return ""
+}
+
+func (p *Page) cycleBrowseSource(svc ui.Services) {
+	p.mu.Lock()
+	var enabled []string
+	for _, s := range p.sources {
+		if s.Enabled {
+			enabled = append(enabled, s.Key)
+		}
+	}
+	cur := p.currentBrowseKeyLocked()
+	next := ""
+	for i, k := range enabled {
+		if k == cur {
+			next = enabled[(i+1)%len(enabled)]
+			break
+		}
+	}
+	if next == "" && len(enabled) > 0 {
+		next = enabled[0]
+	}
+	p.browseSourceKey = next
+	p.status = "当前源：" + displaySource(next, p.sources)
+	p.bumpJobLocked()
+	p.deferAction(func() { p.loadSection(svc) })
+	p.mu.Unlock()
+	p.flushPending()
+}
+
+func displaySource(key string, sources []engine.SourceScript) string {
+	if key == "" {
+		return "无"
+	}
+	for _, s := range sources {
+		if s.Key == key {
+			if s.Name != "" {
+				return s.Name + " (" + s.Key + ")"
+			}
+			return s.Key
+		}
+	}
+	return key
+}
+
+func (p *Page) loadLibrary(svc ui.Services) {
+	p.runJob(svc, func(ctx context.Context) jobResult {
+		return p.librarySnapshot(ctx)
+	})
+}
+
+// librarySnapshot reads the authoritative internal tables in one job so a
+// mutation can publish the refreshed view together with its status.
+func (p *Page) librarySnapshot(ctx context.Context) jobResult {
+	m := p.m
+	sources, serr := m.sources().List()
+	favs, ferr := m.collect().All(ctx)
+	hist, herr := m.history().Recent(ctx, 30)
+	locals, lerr := m.local().All(ctx)
+	imageFavs, iferr := m.imageFavs().All(ctx)
+	terms, _ := m.searchHistory().Recent(8)
+	diag := make(map[string][]string)
+	if serr == nil {
+		for _, s := range sources {
+			var lines []string
+			if initErr := m.pool().TakeInitError(s.Key); initErr != "" {
+				lines = append(lines, "初始化错误："+initErr)
+			}
+			lines = append(lines, m.pool().Diagnostics(s.Key)...)
+			if len(lines) > 0 {
+				diag[s.Key] = lines
+			}
+		}
+	}
+	res := jobResult{
+		kind:        jobLibrary,
+		hasSnapshot: true,
+		sources:     sources,
+		sourceDiag:  diag,
+		favs:        favs,
+		history:     hist,
+		locals:      locals,
+		imageFavs:   imageFavs,
+		diag:        terms,
+	}
+	for _, err := range []error{serr, ferr, herr, lerr, iferr} {
+		if err != nil {
+			res.err = err.Error()
+			break
+		}
+	}
+	return res
+}
+
+func (p *Page) loadSources(svc ui.Services) {
+	m := p.m
+	p.runJob(svc, func(ctx context.Context) jobResult {
+		sources, err := m.sources().List()
+		diag := make(map[string][]string)
+		if err == nil {
+			for _, s := range sources {
+				var lines []string
+				if initErr := m.pool().TakeInitError(s.Key); initErr != "" {
+					lines = append(lines, "初始化错误："+initErr)
+				}
+				lines = append(lines, m.pool().Diagnostics(s.Key)...)
+				if len(lines) > 0 {
+					diag[s.Key] = lines
+				}
+			}
+		}
+		if err != nil {
+			return jobResult{kind: jobSources, err: "读取源列表失败：" + err.Error()}
+		}
+		return jobResult{kind: jobSources, sources: sources, sourceDiag: diag}
+	})
+}
+
+func (p *Page) loadExplore(svc ui.Services) {
+	p.mu.Lock()
+	key := p.currentBrowseKeyLocked()
+	if key == "" {
+		p.exploreGroups = nil
+		p.exploreErr = ""
+		p.searchDiag = nil
+		p.mu.Unlock()
+		return
+	}
+	p.mu.Unlock()
+	m := p.m
+	p.runJob(svc, func(ctx context.Context) jobResult {
+		res := m.engine().ExploreGroups(ctx, key, 1)
+		return jobResult{
+			kind:   jobExplore,
+			groups: res.Items,
+			diag:   res.Diagnostics,
+		}
+	})
+}
+
+func (p *Page) loadCategories(svc ui.Services) {
+	p.mu.Lock()
+	key := p.currentBrowseKeyLocked()
+	if key == "" {
+		p.category = nil
+		p.catComics = nil
+		p.catErr = ""
+		p.catSelected = nil
+		p.mu.Unlock()
+		return
+	}
+	p.mu.Unlock()
+	m := p.m
+	p.runJob(svc, func(ctx context.Context) jobResult {
+		cat := m.engine().Category(ctx, key)
+		return jobResult{kind: jobCategories, category: cat}
+	})
+}
+
+func (p *Page) runSearch(svc ui.Services) {
+	p.mu.Lock()
+	term := strings.TrimSpace(p.query)
+	if term == "" {
+		p.status = "请输入关键词后再搜索"
+		p.mu.Unlock()
+		return
+	}
+	m := p.m
+	all := p.searchAll
+	key := p.currentBrowseKeyLocked()
+	keys := []string{key}
+	if all {
+		keys = nil
+		for _, s := range p.sources {
+			if s.Enabled {
+				keys = append(keys, s.Key)
+			}
+		}
+	}
+	if len(keys) == 0 {
+		p.searchErr = "还没有可用的漫画源；请先在设置 → 源管理中导入并启用源"
+		p.searchHits = nil
+		p.searched = true
+		p.status = "无可用源"
+		p.mu.Unlock()
+		return
+	}
+	p.status = "正在搜索「" + term + "」…"
+	p.mu.Unlock()
+	_ = p.m.searchHistory().Record(term)
+	p.runJob(svc, func(ctx context.Context) jobResult {
+		var hits []searchHit
+		var diag []string
+		for _, k := range keys {
+			res := m.engine().Search(ctx, k, term, 1, nil)
+			for _, it := range res.Items {
+				hits = append(hits, searchHit{Summary: it, SourceKey: k})
+			}
+			for _, d := range res.Diagnostics {
+				diag = append(diag, k+"："+d)
+			}
+		}
+		status := fmt.Sprintf("「%s」找到 %d 本漫画", term, len(hits))
+		return jobResult{kind: jobSearch, hits: hits, searched: true, diag: diag, status: status}
+	})
+}
+
+// errorBanner renders an actionable error state with a retry/next step.
+func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func()) {
+	ui.Column(c).FillWidth().Gap(8).Padding(16).Radius(14).
+		Background(t.Surface).BorderWidth(1, 1, 1, 1).BorderColor(t.Danger).Children(func() {
+		ui.Text(c, title).Bold().TextColor(t.Danger)
+		if retry != nil {
+			c.Key("comic-error-" + title)
+			if ui.Button(c, "重试").Clicked() {
+				fn := retry
+				p.deferAction(fn)
+			}
+		}
+	})
+}
+
+// emptyState renders "why it is empty + what to do next".
+func (p *Page) emptyState(c *ui.Context, t *ui.Theme, title, next string, actionLabel string, action func()) {
+	ui.Column(c).FillWidth().Gap(10).Padding(24).Radius(14).Background(t.Surface).Children(func() {
+		ui.Text(c, title).FontSize(17).Bold()
+		ui.Text(c, next).TextColor(t.TextMuted)
+		if actionLabel != "" && action != nil {
+			c.Key("comic-empty-" + title)
+			if ui.Button(c, actionLabel).Clicked() {
+				fn := action
+				p.deferAction(fn)
+			}
+		}
+	})
+}
+
+func (p *Page) statusLine(c *ui.Context, t *ui.Theme) {
+	if p.busy != "" {
+		ui.Text(c, p.busy).TextColor(t.TextMuted)
+	} else if p.status != "" {
+		ui.Text(c, p.status).TextColor(t.TextMuted)
+	}
+}
