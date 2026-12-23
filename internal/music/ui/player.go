@@ -131,6 +131,9 @@ func (p *Page) playerView(c *ui.Context) {
 		if hasSong {
 			ui.Text(c, song.Title).FontSize(22).Bold()
 			ui.Text(c, song.ArtistText()+" · "+song.AlbumTitle).TextColor(t.TextMuted)
+		} else if state.CanPlay {
+			p.emptyState(c, "播放页还没有曲目",
+				"在搜索结果、发现或歌单里点「播放」加入队列；解码引擎已就绪，播放即可出声。")
 		} else {
 			p.emptyState(c, "播放页还没有曲目",
 				"在搜索结果、发现或歌单里点「播放」加入队列；播放控制已就绪，但解码引擎待接入。")

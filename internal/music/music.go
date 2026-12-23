@@ -62,9 +62,14 @@ func (m *Module) Init(deps core.Deps) error {
 	}
 	apiFacade := api.NewKugouAPI(bootstrap.Session())
 	playerStore := player.NewStore(player.Options{
-		Resolver: apiFacade,
+		Resolver:      apiFacade,
+		EngineFactory: player.NewMyGoEngineFactory(httpClient),
 		ProgressSink: func(song models.Song, position, duration time.Duration) {
-			_ = store.RecordPlay(context.Background(), song,
+			ref, err := models.MusicRefOf(song)
+			if err != nil {
+				return
+			}
+			_ = store.SaveProgress(context.Background(), ref,
 				int(position.Milliseconds()), int(duration.Milliseconds()))
 		},
 	})

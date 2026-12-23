@@ -165,7 +165,7 @@ func TestSidebarSectionSwitching(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if !tester.HasText("听歌上报") || !tester.HasText("音频解码引擎待接入") {
+	if !tester.HasText("听歌上报") || !tester.HasText("播放引擎") {
 		t.Fatalf("settings section missing copy: %v", tester.Texts())
 	}
 	if err := tester.Click("账号与登录"); err != nil {
@@ -192,7 +192,7 @@ func TestEmptyStatesExplainWhyAndNextStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if !tester.HasText("播放页还没有曲目") || !tester.HasText("音频解码引擎待接入") {
+	if !tester.HasText("播放页还没有曲目") || !tester.HasText("解码引擎已就绪") {
 		t.Fatalf("player empty/no-engine state missing: %v", tester.Texts())
 	}
 	if err := tester.Click("歌词"); err != nil {
@@ -307,7 +307,7 @@ func TestLyricParsingAndPlayerNoEngineState(t *testing.T) {
 	if !tester.HasText("模式：单曲循环") {
 		t.Fatalf("play mode did not cycle: %v", tester.Texts())
 	}
-	if st := m.Player.State(); st.PlayMode != "repeatOne" || st.CanPlay {
+	if st := m.Player.State(); st.PlayMode != "repeatOne" || !st.CanPlay {
 		t.Fatalf("unexpected player state: %+v", st)
 	}
 }

@@ -177,14 +177,21 @@ func decodeDataURL(raw string) ui.ImageSource {
 
 func (p *Page) settingsView(c *ui.Context) {
 	t := c.Theme()
+	canPlay := false
+	if st := p.access.player(); st != nil {
+		canPlay = st.State().CanPlay
+	}
 	ui.Column(c).FillWidth().Gap(12).Children(func() {
 		ui.Text(c, "设置").FontSize(18).Bold()
 		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
 			Background(t.Surface).Children(func() {
 			ui.Text(c, "播放与上报").Bold()
-			ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；解码引擎接入后生效）")
-			ui.Text(c, "音频解码引擎待接入：当前不会出声，播放状态机与进度写入已接线。").
-				TextColor(t.TextMuted)
+			ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）")
+			engineText := "播放引擎未接入：当前不会出声。"
+			if canPlay {
+				engineText = "播放引擎：MyGo audio（mp3/flac/aac/vorbis/mp4），首次播放时加载解码器。"
+			}
+			ui.Text(c, engineText).TextColor(t.TextMuted)
 		})
 		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
 			Background(t.Surface).Children(func() {
@@ -197,7 +204,7 @@ func (p *Page) settingsView(c *ui.Context) {
 		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
 			Background(t.Surface).Children(func() {
 			ui.Text(c, "尚未实现的能力").Bold()
-			ui.Text(c, "真实音频解码引擎、扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
+			ui.Text(c, "扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
 				TextColor(t.TextMuted)
 		})
 	})
