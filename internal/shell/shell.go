@@ -23,18 +23,18 @@ const (
 )
 
 type Shell struct {
-	store       *core.Store
-	HTTP        *http.Client
-	dataDir     string
-	modules     []core.Module
-	byID        map[string]core.Module
-	state       ViewState
-	activeID    string
-	settings    bool
-	themeMode   int // 0 system, 1 light, 2 dark
-	seed        string
-	entries     []core.MediaRef
-	entriesErr  error
+	store      *core.Store
+	HTTP       *http.Client
+	dataDir    string
+	modules    []core.Module
+	byID       map[string]core.Module
+	state      ViewState
+	activeID   string
+	settings   bool
+	themeMode  int // 0 system, 1 light, 2 dark
+	seed       string
+	entries    []core.MediaRef
+	entriesErr error
 }
 
 // New creates the shell and loads persisted preferences.

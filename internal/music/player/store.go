@@ -19,9 +19,9 @@ const ProgressWriteInterval = 10 * time.Second
 type PlayMode string
 
 const (
-	PlayModeListLoop PlayMode = "listLoop"
+	PlayModeListLoop  PlayMode = "listLoop"
 	PlayModeRepeatOne PlayMode = "repeatOne"
-	PlayModeShuffle  PlayMode = "shuffle"
+	PlayModeShuffle   PlayMode = "shuffle"
 )
 
 // Resolver resolves a playable URL set for a song.
@@ -57,10 +57,10 @@ type Store struct {
 	completionWritten bool
 	disposed          bool
 
-	playMode      PlayMode
-	playbackSpeed float64
-	volume        float64
-	muted         bool
+	playMode         PlayMode
+	playbackSpeed    float64
+	volume           float64
+	muted            bool
 	volumeBeforeMute float64
 }
 
@@ -93,16 +93,16 @@ func NewStore(opts Options) *Store {
 		opts.Speed = 1.0
 	}
 	return &Store{
-		resolver:      opts.Resolver,
-		engineFactory: opts.EngineFactory,
-		progressSink:  opts.ProgressSink,
-		clock:         opts.Clock,
-		random:        opts.Random,
-		quality:       opts.Quality,
-		index:         -1,
-		playMode:      opts.PlayMode,
-		playbackSpeed: opts.Speed,
-		volume:        1.0,
+		resolver:         opts.Resolver,
+		engineFactory:    opts.EngineFactory,
+		progressSink:     opts.ProgressSink,
+		clock:            opts.Clock,
+		random:           opts.Random,
+		quality:          opts.Quality,
+		index:            -1,
+		playMode:         opts.PlayMode,
+		playbackSpeed:    opts.Speed,
+		volume:           1.0,
 		volumeBeforeMute: 1.0,
 	}
 }

@@ -127,19 +127,19 @@ func TrackerQuality(q Quality) string {
 
 // PlaybackSource is the resolved playable URL set.
 type PlaybackSource struct {
-	Hash              string   `json:"hash"`
-	URLs              []string `json:"urls"`
-	BackupURLs        []string `json:"backupUrls"`
-	FileSizeBytes     *int     `json:"fileSizeBytes"`
-	BitRateBps        *int     `json:"bitRateBps"`
-	DurationMs        *int     `json:"durationMs"`
-	StandardDurationMs *int    `json:"standardDurationMs"`
-	Extension         string   `json:"extension"`
-	FileName          string   `json:"fileName"`
-	FileHead          *int     `json:"fileHead"`
-	Loudness          *float64 `json:"loudness"`
-	Peak              *float64 `json:"peak"`
-	Gain              *float64 `json:"gain"`
+	Hash               string   `json:"hash"`
+	URLs               []string `json:"urls"`
+	BackupURLs         []string `json:"backupUrls"`
+	FileSizeBytes      *int     `json:"fileSizeBytes"`
+	BitRateBps         *int     `json:"bitRateBps"`
+	DurationMs         *int     `json:"durationMs"`
+	StandardDurationMs *int     `json:"standardDurationMs"`
+	Extension          string   `json:"extension"`
+	FileName           string   `json:"fileName"`
+	FileHead           *int     `json:"fileHead"`
+	Loudness           *float64 `json:"loudness"`
+	Peak               *float64 `json:"peak"`
+	Gain               *float64 `json:"gain"`
 }
 
 // PrimaryURL returns the first playable URL, or "" when none.
@@ -186,8 +186,8 @@ type PlaylistTag struct {
 }
 
 type LyricHit struct {
-	Song    Song `json:"song"`
-	LyricID *int `json:"lyricId"`
+	Song    Song   `json:"song"`
+	LyricID *int   `json:"lyricId"`
 	Excerpt string `json:"excerpt"`
 }
 
@@ -210,9 +210,9 @@ type AlbumDetail struct {
 
 // AlbumTrack is one track from album_songs.
 type AlbumTrack struct {
-	Song       Song   `json:"song"`
-	DiscNumber *int   `json:"discNumber"`
-	TrackOrder *int   `json:"trackOrder"`
+	Song       Song `json:"song"`
+	DiscNumber *int `json:"discNumber"`
+	TrackOrder *int `json:"trackOrder"`
 }
 
 type AlbumTracks struct {
@@ -251,14 +251,14 @@ type Rank struct {
 }
 
 type RankSong struct {
-	Song       Song            `json:"song"`
-	Position   *int            `json:"position"`
-	Resources  []AudioResource `json:"resources"`
+	Song      Song            `json:"song"`
+	Position  *int            `json:"position"`
+	Resources []AudioResource `json:"resources"`
 }
 
 type RankSongs struct {
-	Total *int        `json:"total"`
-	Songs []RankSong  `json:"songs"`
+	Total *int       `json:"total"`
+	Songs []RankSong `json:"songs"`
 }
 
 type RankNewSongs struct {
@@ -275,14 +275,14 @@ type RankPlaylistCard struct {
 
 // Discovery models.
 type DiscoveredItem struct {
-	Song       *Song `json:"song,omitempty"`
-	ItemType   string `json:"itemType"`
-	Raw        any   `json:"raw,omitempty"`
+	Song     *Song  `json:"song,omitempty"`
+	ItemType string `json:"itemType"`
+	Raw      any    `json:"raw,omitempty"`
 }
 
 type DiscoverRecommendations struct {
-	Items        []DiscoveredItem `json:"items"`
-	Unmapped     []any            `json:"unmappedItems"`
+	Items    []DiscoveredItem `json:"items"`
+	Unmapped []any            `json:"unmappedItems"`
 }
 
 type DailyRecommendations struct {
@@ -298,24 +298,24 @@ type SongClimaxSegment struct {
 
 // Playlist read models.
 type PlaylistDetail struct {
-	GlobalID         string `json:"globalId"`
-	PublicID         *int   `json:"publicId"`
-	Title            string `json:"title"`
-	Description      string `json:"description"`
-	CoverURL         string `json:"coverUrl"`
-	CreatorID        *int   `json:"creatorId"`
-	CreatorListID    *int   `json:"creatorListId"`
-	CreatorName      string `json:"creatorName"`
-	CreatorAvatarURL string `json:"creatorAvatarUrl"`
-	SongCount        *int   `json:"songCount"`
-	Revision         *int   `json:"revision"`
-	PublishedAt      string `json:"publishedAt"`
-	CollectionCount  *int   `json:"collectionCount"`
-	Private          *bool  `json:"private"`
-	Published        *bool  `json:"published"`
+	GlobalID         string  `json:"globalId"`
+	PublicID         *int    `json:"publicId"`
+	Title            string  `json:"title"`
+	Description      string  `json:"description"`
+	CoverURL         string  `json:"coverUrl"`
+	CreatorID        *int    `json:"creatorId"`
+	CreatorListID    *int    `json:"creatorListId"`
+	CreatorName      string  `json:"creatorName"`
+	CreatorAvatarURL string  `json:"creatorAvatarUrl"`
+	SongCount        *int    `json:"songCount"`
+	Revision         *int    `json:"revision"`
+	PublishedAt      string  `json:"publishedAt"`
+	CollectionCount  *int    `json:"collectionCount"`
+	Private          *bool   `json:"private"`
+	Published        *bool   `json:"published"`
 	Tags             *string `json:"tags"`
-	CreatedAtSeconds *int   `json:"createdAtSeconds"`
-	UpdatedAtSeconds *int   `json:"updatedAtSeconds"`
+	CreatedAtSeconds *int    `json:"createdAtSeconds"`
+	UpdatedAtSeconds *int    `json:"updatedAtSeconds"`
 }
 
 type PlaylistTrack struct {
@@ -325,18 +325,18 @@ type PlaylistTrack struct {
 }
 
 type UserPlaylist struct {
-	CloudListID     *int   `json:"cloudListId"`
-	GlobalID        string `json:"globalId"`
-	Title           string `json:"title"`
-	Description     *string `json:"description"`
-	Tags            *string `json:"tags"`
-	CoverURL        string `json:"coverUrl"`
-	SongCount       *int   `json:"songCount"`
-	PlayCount       *int   `json:"playCount"`
-	Kind            *int   `json:"kind"`
-	IsPrivate       *bool  `json:"isPrivate"`
-	TotalRevision   *int   `json:"totalRevision"`
-	SortIndex       *int   `json:"sortIndex"`
+	CloudListID   *int    `json:"cloudListId"`
+	GlobalID      string  `json:"globalId"`
+	Title         string  `json:"title"`
+	Description   *string `json:"description"`
+	Tags          *string `json:"tags"`
+	CoverURL      string  `json:"coverUrl"`
+	SongCount     *int    `json:"songCount"`
+	PlayCount     *int    `json:"playCount"`
+	Kind          *int    `json:"kind"`
+	IsPrivate     *bool   `json:"isPrivate"`
+	TotalRevision *int    `json:"totalRevision"`
+	SortIndex     *int    `json:"sortIndex"`
 }
 
 type UserPlaylists struct {
@@ -371,14 +371,14 @@ type PlaylistAddQuery struct {
 }
 
 type PlaylistUpdateQuery struct {
-	CloudListID     int
-	Kind            PlaylistKind
-	TotalRevision   int
-	SortIndex       int
-	Title           *string
-	Description     string
-	Tags            string
-	CoverReference  *string
+	CloudListID    int
+	Kind           PlaylistKind
+	TotalRevision  int
+	SortIndex      int
+	Title          *string
+	Description    string
+	Tags           string
+	CoverReference *string
 }
 
 type PlaylistDelQuery struct {
@@ -386,10 +386,10 @@ type PlaylistDelQuery struct {
 }
 
 type PlaylistTrackInput struct {
-	Title    string
-	Hash     string
-	AlbumID  int
-	SongID   int
+	Title   string
+	Hash    string
+	AlbumID int
+	SongID  int
 }
 
 type PlaylistTracksAddQuery struct {
@@ -424,27 +424,27 @@ type CloudTrackChange struct {
 
 // User profile and verification models.
 type UserProfile struct {
-	ID                int    `json:"id"`
-	Nickname          string `json:"nickname"`
-	AvatarURL         string `json:"avatarUrl"`
-	Gender            *int   `json:"gender"`
-	VipType           *int   `json:"vipType"`
-	Follows           *int   `json:"follows"`
-	Fans              *int   `json:"fans"`
-	Biography         string `json:"biography"`
-	Friends           *int   `json:"friends"`
-	Grade             *int   `json:"grade"`
-	ListeningMinutes  *int   `json:"listeningMinutes"`
-	Visitors          *int   `json:"visitors"`
-	RegisteredAtSecs  *int   `json:"registeredAtSeconds"`
-	Province          string `json:"province"`
-	City              string `json:"city"`
-	IPLocation        string `json:"ipLocation"`
-	Birthday          string `json:"birthday"`
+	ID               int    `json:"id"`
+	Nickname         string `json:"nickname"`
+	AvatarURL        string `json:"avatarUrl"`
+	Gender           *int   `json:"gender"`
+	VipType          *int   `json:"vipType"`
+	Follows          *int   `json:"follows"`
+	Fans             *int   `json:"fans"`
+	Biography        string `json:"biography"`
+	Friends          *int   `json:"friends"`
+	Grade            *int   `json:"grade"`
+	ListeningMinutes *int   `json:"listeningMinutes"`
+	Visitors         *int   `json:"visitors"`
+	RegisteredAtSecs *int   `json:"registeredAtSeconds"`
+	Province         string `json:"province"`
+	City             string `json:"city"`
+	IPLocation       string `json:"ipLocation"`
+	Birthday         string `json:"birthday"`
 }
 
 type QrLoginSession struct {
-	Key         string `json:"key"`
+	Key          string `json:"key"`
 	ImageDataURL string `json:"imageDataUrl"`
 }
 
@@ -458,9 +458,9 @@ const (
 )
 
 type QrAuthorization struct {
-	UserID   int    `json:"userId"`
-	Token    string `json:"token"`
-	Nickname string `json:"nickname"`
+	UserID    int    `json:"userId"`
+	Token     string `json:"token"`
+	Nickname  string `json:"nickname"`
 	AvatarURL string `json:"avatarUrl"`
 }
 
@@ -503,10 +503,10 @@ const (
 )
 
 type ListenReportQuery struct {
-	MixSongID int
-	Event     ListenReportEvent
+	MixSongID  int
+	Event      ListenReportEvent
 	DurationMs *int
-	Completed bool
+	Completed  bool
 }
 
 type ListenReportAcceptance struct {

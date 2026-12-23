@@ -15,11 +15,11 @@ func FetchTopSongs(ctx context.Context, s *Session) (models.RankNewSongs, error)
 		return models.RankNewSongs{}, err
 	}
 	body, err := EncodeJSONBody(map[string]any{
-		"rank_id": 21608,
-		"userid":  id.UserID,
-		"page":    1,
+		"rank_id":  21608,
+		"userid":   id.UserID,
+		"page":     1,
 		"pagesize": 30,
-		"tags":    []any{},
+		"tags":     []any{},
 	})
 	if err != nil {
 		return models.RankNewSongs{}, err

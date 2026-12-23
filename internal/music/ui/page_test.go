@@ -64,8 +64,8 @@ func newTestModule(t *testing.T, tr *fakeTransport) *music.Module {
 	}
 	m := &music.Module{}
 	if err := m.Init(core.Deps{
-		Store: st,
-		HTTP:  &http.Client{Transport: tr},
+		Store:   st,
+		HTTP:    &http.Client{Transport: tr},
 		DataDir: dir,
 	}); err != nil {
 		t.Fatal(err)

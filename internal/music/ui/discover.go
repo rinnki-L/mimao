@@ -444,4 +444,3 @@ func artistNames(refs []models.ArtistRef) string {
 	}
 	return out
 }
-

@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	lyricStatusOK          = 200
-	lyricContentByteLimit  = 4 * 1024 * 1024
+	lyricStatusOK         = 200
+	lyricContentByteLimit = 4 * 1024 * 1024
 )
 
 // LyricDownloadQuery requires both id and accesskey (lyric.rs Query).

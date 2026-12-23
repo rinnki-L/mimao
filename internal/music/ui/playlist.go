@@ -126,15 +126,15 @@ func fetchCloudPlaylistTracks(ctx context.Context, s *api.Session, cloudListID i
 		return nil, err
 	}
 	body, err := api.EncodeJSONBody(map[string]any{
-		"listid":     cloudListID,
-		"userid":     id.UserID,
-		"type":       0,
-		"page":       1,
-		"pagesize":   100,
-		"area_code":  1,
+		"listid":      cloudListID,
+		"userid":      id.UserID,
+		"type":        0,
+		"page":        1,
+		"pagesize":    100,
+		"area_code":   1,
 		"allplatform": 1,
-		"show_cover": 1,
-		"token":      id.Token,
+		"show_cover":  1,
+		"token":       id.Token,
 	})
 	if err != nil {
 		return nil, err

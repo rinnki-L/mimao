@@ -32,26 +32,26 @@ func FetchPlaylistTracksAdd(ctx context.Context, s *Session, q models.PlaylistTr
 			return models.CloudTrackChange{}, err
 		}
 		data = append(data, map[string]any{
-			"number":     1,
-			"name":       track.Title,
-			"hash":       track.Hash,
-			"size":       0,
-			"sort":       0,
-			"timelen":    0,
-			"bitrate":    0,
-			"album_id":   track.AlbumID,
-			"mixsongid":  track.SongID,
+			"number":    1,
+			"name":      track.Title,
+			"hash":      track.Hash,
+			"size":      0,
+			"sort":      0,
+			"timelen":   0,
+			"bitrate":   0,
+			"album_id":  track.AlbumID,
+			"mixsongid": track.SongID,
 		})
 	}
 	body, err := EncodeJSONBody(map[string]any{
-		"userid":       id.UserID,
-		"token":        id.Token,
-		"listid":       q.CloudListID,
-		"list_ver":     0,
-		"type":         0,
-		"slow_upload":  1,
-		"scene":        "false;null",
-		"data":         data,
+		"userid":      id.UserID,
+		"token":       id.Token,
+		"listid":      q.CloudListID,
+		"list_ver":    0,
+		"type":        0,
+		"slow_upload": 1,
+		"scene":       "false;null",
+		"data":        data,
 	})
 	if err != nil {
 		return models.CloudTrackChange{}, err

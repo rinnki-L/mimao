@@ -24,18 +24,18 @@ type lyricLine struct {
 }
 
 type lyricCandidate struct {
-	ID          string
-	Accesskey   string
-	Song        string
-	Singer      string
-	DurationMs  int
+	ID         string
+	Accesskey  string
+	Song       string
+	Singer     string
+	DurationMs int
 }
 
 var (
-	krcXorKey      = []byte{0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69}
-	krcLineRe      = regexp.MustCompile(`^\[(\d+),(\d+)\](.*)$`)
-	krcWordTagRe   = regexp.MustCompile(`<\d+,\d+,-?\d+>`)
-	lrcTimeRe      = regexp.MustCompile(`\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]`)
+	krcXorKey    = []byte{0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69}
+	krcLineRe    = regexp.MustCompile(`^\[(\d+),(\d+)\](.*)$`)
+	krcWordTagRe = regexp.MustCompile(`<\d+,\d+,-?\d+>`)
+	lrcTimeRe    = regexp.MustCompile(`\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]`)
 )
 
 func (p *Page) loadLyrics(svc ui.Services, songKey, title string) {

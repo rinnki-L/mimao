@@ -35,8 +35,8 @@ const (
 )
 
 const (
-	GatewayBaseURL    = "https://gateway.kugou.com"
-	DefaultUserAgent  = "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi"
+	GatewayBaseURL   = "https://gateway.kugou.com"
+	DefaultUserAgent = "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi"
 )
 
 // OriginHost maps an Origin to its base URL (request.rs match block).

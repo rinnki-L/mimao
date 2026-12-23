@@ -10,16 +10,16 @@ import "fmt"
 type APIErrorKind string
 
 const (
-	KindInput                       APIErrorKind = "input"
-	KindBusiness                    APIErrorKind = "business"
-	KindDecode                      APIErrorKind = "decode"
-	KindAuthentication              APIErrorKind = "authentication"
-	KindHTTP                        APIErrorKind = "http"
-	KindEncoding                    APIErrorKind = "encoding"
-	KindUnsupported                 APIErrorKind = "unsupported"
-	KindLimit                       APIErrorKind = "limit"
+	KindInput                        APIErrorKind = "input"
+	KindBusiness                     APIErrorKind = "business"
+	KindDecode                       APIErrorKind = "decode"
+	KindAuthentication               APIErrorKind = "authentication"
+	KindHTTP                         APIErrorKind = "http"
+	KindEncoding                     APIErrorKind = "encoding"
+	KindUnsupported                  APIErrorKind = "unsupported"
+	KindLimit                        APIErrorKind = "limit"
 	KindDeviceRegistrationUnassigned APIErrorKind = "device_registration_unassigned"
-	KindDeviceRegistrationDecrypt   APIErrorKind = "device_registration_decrypt"
+	KindDeviceRegistrationDecrypt    APIErrorKind = "device_registration_decrypt"
 )
 
 // APIError is the unified error type of the music API.

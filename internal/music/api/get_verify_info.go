@@ -29,14 +29,14 @@ func FetchVerifyInfo(ctx context.Context, s *Session, q VerifyInfoQuery) (models
 		return models.VerificationConfiguration{}, err
 	}
 	body, err := EncodeJSONBody(map[string]any{
-		"edt":    "",
+		"edt":     "",
 		"eventid": q.EventID,
-		"i":      "",
-		"platid": 2,
-		"rtype":  1,
-		"sid":    "",
-		"userid": id.UserID,
-		"wasm":   1,
+		"i":       "",
+		"platid":  2,
+		"rtype":   1,
+		"sid":     "",
+		"userid":  id.UserID,
+		"wasm":    1,
 	})
 	if err != nil {
 		return models.VerificationConfiguration{}, err

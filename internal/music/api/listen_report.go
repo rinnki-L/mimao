@@ -29,11 +29,11 @@ const (
 
 // ListenReportSession is the CSCC encrypted session from /v2/gen.
 type ListenReportSession struct {
-	Cookie    string
+	Cookie     string
 	Clienttime int
-	Serverstr string
-	Seed      string
-	ExpiresAt time.Time
+	Serverstr  string
+	Seed       string
+	ExpiresAt  time.Time
 }
 
 // ListenReportSessionCache is an instance-private in-memory session table

@@ -33,10 +33,10 @@ func (q AlbumSongsQuery) Validate() error {
 
 // albumSongsBody preserves declaration order: album_id → is_buy → page → pagesize.
 type albumSongsBody struct {
-	AlbumID string `json:"album_id"`
-	IsBuy   string `json:"is_buy"`
-	Page    int    `json:"page"`
-	Pagesize int   `json:"pagesize"`
+	AlbumID  string `json:"album_id"`
+	IsBuy    string `json:"is_buy"`
+	Page     int    `json:"page"`
+	Pagesize int    `json:"pagesize"`
 }
 
 // FetchAlbumSongs is POST /v1/album_audio/lite
@@ -51,9 +51,9 @@ func FetchAlbumSongs(ctx context.Context, s *Session, q AlbumSongsQuery) (models
 		return models.AlbumTracks{}, err
 	}
 	body, err := jsonMarshalOrdered(albumSongsBody{
-		AlbumID: itoa(q.ID),
-		IsBuy:   "",
-		Page:    q.Page,
+		AlbumID:  itoa(q.ID),
+		IsBuy:    "",
+		Page:     q.Page,
 		Pagesize: q.PageSize,
 	})
 	if err != nil {

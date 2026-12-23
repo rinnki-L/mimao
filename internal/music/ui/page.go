@@ -155,14 +155,14 @@ func NewPage(m any) *Page {
 func newPage(m any) *Page {
 	acc := moduleAccess{raw: m}
 	return &Page{
-		module:       m,
-		access:       acc,
-		db:           acc.db(),
-		results:      make(chan pendingResult, 64),
-		section:      secDiscover,
+		module:        m,
+		access:        acc,
+		db:            acc.db(),
+		results:       make(chan pendingResult, 64),
+		section:       secDiscover,
 		returnSection: secDiscover,
-		collected:    make(map[string]bool),
-		listenReport: true,
+		collected:     make(map[string]bool),
+		listenReport:  true,
 	}
 }
 

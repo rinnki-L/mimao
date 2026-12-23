@@ -22,12 +22,12 @@ func (q UserPlaylistQuery) Validate() error {
 
 // userPlaylistBody preserves declaration order (named struct, not BTreeMap).
 type userPlaylistBody struct {
-	UserID    int    `json:"userid"`
-	Token     string `json:"token"`
-	TotalVer  int    `json:"total_ver"`
-	Type      int    `json:"type"`
-	Page      int    `json:"page"`
-	Pagesize  int    `json:"pagesize"`
+	UserID   int    `json:"userid"`
+	Token    string `json:"token"`
+	TotalVer int    `json:"total_ver"`
+	Type     int    `json:"type"`
+	Page     int    `json:"page"`
+	Pagesize int    `json:"pagesize"`
 }
 
 // FetchUserPlaylist is POST /v7/get_all_list

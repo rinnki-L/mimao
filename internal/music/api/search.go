@@ -43,16 +43,16 @@ func SearchSongs(ctx context.Context, s *Session, q SearchQuery) (models.Page[mo
 		return models.Page[models.Song]{}, err
 	}
 	params := map[string]string{
-		"keyword":          q.Keyword,
-		"page":             itoa(q.Page),
-		"pagesize":         itoa(q.PageSize),
-		"platform":         "AndroidFilter",
-		"iscorrection":     "1",
-		"userid":           itoa(id.UserID),
-		"clientver":        "201",
-		"privilegefilter":  "0",
-		"area_code":        "1",
-		"dopicfull":        "1",
+		"keyword":         q.Keyword,
+		"page":            itoa(q.Page),
+		"pagesize":        itoa(q.PageSize),
+		"platform":        "AndroidFilter",
+		"iscorrection":    "1",
+		"userid":          itoa(id.UserID),
+		"clientver":       "201",
+		"privilegefilter": "0",
+		"area_code":       "1",
+		"dopicfull":       "1",
 	}
 	resp, err := s.Client.SendEndpoint(ctx, id, client.Endpoint{
 		Origin: client.OriginGateway,

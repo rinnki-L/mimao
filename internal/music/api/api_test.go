@@ -529,23 +529,23 @@ func TestListenReportHandshakeAndSessionReuse(t *testing.T) {
 
 func TestEndpointGroupsRequestAssembly(t *testing.T) {
 	responses := map[string]string{
-		"/ocean/v6/rank/list":             `{"status":1,"errcode":0,"data":{"info":[{"rankid":"6666","rankname":"飙升榜","rankdesc":"每日更新"}]}}`,
-		"/openapi/kmr/v2/rank/audio":      `{"status":1,"error_code":0,"data":{"total":1,"songlist":[{"album_audio_id":"998877","songname":"晴天","audio_info":{"hash_128":"abcd","duration_128":269000},"album_info":{"album_name":"叶惠美","sizable_cover":"https://img/{size}/a.jpg"},"authors":[{"author_id":42,"author_name":"周杰伦"}]}]}}`,
+		"/ocean/v6/rank/list":                          `{"status":1,"errcode":0,"data":{"info":[{"rankid":"6666","rankname":"飙升榜","rankdesc":"每日更新"}]}}`,
+		"/openapi/kmr/v2/rank/audio":                   `{"status":1,"error_code":0,"data":{"total":1,"songlist":[{"album_audio_id":"998877","songname":"晴天","audio_info":{"hash_128":"abcd","duration_128":269000},"album_info":{"album_name":"叶惠美","sizable_cover":"https://img/{size}/a.jpg"},"authors":[{"author_id":42,"author_name":"周杰伦"}]}]}}`,
 		"/musicadservice/container/v1/newsong_publish": `{"status":1,"error_code":0,"total":1,"data":[{"album_audio_id":"11","songname":"新歌","audio_info":{"hash_128":"ff"}}]}`,
-		"/kmr/v2/albums":                  `{"status":1,"error_code":0,"data":[{"album_id":"321","album_name":"叶惠美","sizable_cover":"https://img/{size}/a.jpg","authors":[{"author_id":42,"author_name":"周杰伦"}]}]}`,
-		"/v1/album_audio/lite":            `{"status":1,"error_code":0,"data":{"total":1,"songs":[{"album_audio_id":"998877","songname":"晴天","audio_info":{"hash":"abcd","duration":269000},"album_id":"321","album_name":"叶惠美","authors":[{"author_id":42,"author_name":"周杰伦"}]}]},"extra":{"disc_cnt":1}}`,
-		"/kmr/v3/author":                  `{"status":1,"error_code":0,"data":{"author_id":"42","author_name":"周杰伦","sizable_avatar":"https://img/{size}/av.jpg","long_intro":[{"content":"歌手简介"}]}}`,
-		"/openapi/kmr/v2/audio_group/author": `{"status":1,"error_code":0,"data":{"total":1,"songs":[{"album_audio_id":"998877","songname":"晴天","audio_info":{"hash_128":"abcd","duration":269000},"authors":[{"author_id":42,"author_name":"周杰伦"}]}]}}`,
+		"/kmr/v2/albums":                               `{"status":1,"error_code":0,"data":[{"album_id":"321","album_name":"叶惠美","sizable_cover":"https://img/{size}/a.jpg","authors":[{"author_id":42,"author_name":"周杰伦"}]}]}`,
+		"/v1/album_audio/lite":                         `{"status":1,"error_code":0,"data":{"total":1,"songs":[{"album_audio_id":"998877","songname":"晴天","audio_info":{"hash":"abcd","duration":269000},"album_id":"321","album_name":"叶惠美","authors":[{"author_id":42,"author_name":"周杰伦"}]}]},"extra":{"disc_cnt":1}}`,
+		"/kmr/v3/author":                               `{"status":1,"error_code":0,"data":{"author_id":"42","author_name":"周杰伦","sizable_avatar":"https://img/{size}/av.jpg","long_intro":[{"content":"歌手简介"}]}}`,
+		"/openapi/kmr/v2/audio_group/author":           `{"status":1,"error_code":0,"data":{"total":1,"songs":[{"album_audio_id":"998877","songname":"晴天","audio_info":{"hash_128":"abcd","duration":269000},"authors":[{"author_id":42,"author_name":"周杰伦"}]}]}}`,
 		"/homediscoverrec/v1/client/home_discover_rec": `{"status":1,"errcode":0,"data":{"items":[{"item_type":"song","song_info":{"mixsongid":"998877","hash_128":"abcd","songname":"晴天","author_name":"周杰伦","album_name":"叶惠美","ori_album_id":"321","timelength_128":269000}}]}}`,
-		"/everyday_song_recommend":        `{"status":1,"error_code":0,"data":{"creation_date":"2026-12-22","sub_title":"每日推荐","song_list":[{"album_audio_id":"998877","hash":"abcd","songname":"晴天","time_length":269,"singerinfo":[{"id":42,"name":"周杰伦"}]}]}}`,
-		"/v3/get_list_info":               `{"status":1,"error_code":0,"data":[{"global_collection_id":"gid-1","name":"华语精选","count":10,"pic":"https://img/{size}/p.jpg"}]}`,
-		"/pubsongs/v2/get_other_list_file_nofilt": `{"status":1,"error_code":0,"data":{"count":1,"songs":[{"album_audio_id":"998877","name":"晴天","hash":"abcd","timelen":269000,"singerinfo":[{"id":42,"name":"周杰伦"}]}]}}`,
-		"/v7/get_all_list":                `{"status":1,"error_code":0,"data":{"userid":12345,"list_count":1,"info":[{"listid":100,"name":"我喜欢的音乐","song_count":3}]}}`,
-		"/v3/get_my_info":                 `{"status":1,"error_code":0,"data":{"nickname":"大肥鱼","pic":"https://img/a.jpg","vip_type":1}}`,
-		"/v2/qrcode":                      `{"status":1,"error_code":0,"data":{"qrcode":"key-1","qrcode_img":"data:image/png;base64,AAA"}}`,
-		"/v2/get_userinfo_qrcode":         `{"status":1,"error_code":0,"data":{"status":4,"userid":12345,"token":"tok","nickname":"大肥鱼"}}`,
-		"/verifyservice/v3/get_verify_info": `{"status":1,"error_code":0,"data":{"txappid":1001,"v_type_list":[23,32],"sessionid":"sid-1"}}`,
-		"/v4/verify_user_info":            `{"status":1,"error_code":0}`,
+		"/everyday_song_recommend":                     `{"status":1,"error_code":0,"data":{"creation_date":"2026-12-22","sub_title":"每日推荐","song_list":[{"album_audio_id":"998877","hash":"abcd","songname":"晴天","time_length":269,"singerinfo":[{"id":42,"name":"周杰伦"}]}]}}`,
+		"/v3/get_list_info":                            `{"status":1,"error_code":0,"data":[{"global_collection_id":"gid-1","name":"华语精选","count":10,"pic":"https://img/{size}/p.jpg"}]}`,
+		"/pubsongs/v2/get_other_list_file_nofilt":      `{"status":1,"error_code":0,"data":{"count":1,"songs":[{"album_audio_id":"998877","name":"晴天","hash":"abcd","timelen":269000,"singerinfo":[{"id":42,"name":"周杰伦"}]}]}}`,
+		"/v7/get_all_list":                             `{"status":1,"error_code":0,"data":{"userid":12345,"list_count":1,"info":[{"listid":100,"name":"我喜欢的音乐","song_count":3}]}}`,
+		"/v3/get_my_info":                              `{"status":1,"error_code":0,"data":{"nickname":"大肥鱼","pic":"https://img/a.jpg","vip_type":1}}`,
+		"/v2/qrcode":                                   `{"status":1,"error_code":0,"data":{"qrcode":"key-1","qrcode_img":"data:image/png;base64,AAA"}}`,
+		"/v2/get_userinfo_qrcode":                      `{"status":1,"error_code":0,"data":{"status":4,"userid":12345,"token":"tok","nickname":"大肥鱼"}}`,
+		"/verifyservice/v3/get_verify_info":            `{"status":1,"error_code":0,"data":{"txappid":1001,"v_type_list":[23,32],"sessionid":"sid-1"}}`,
+		"/v4/verify_user_info":                         `{"status":1,"error_code":0}`,
 	}
 	c, tr := newTestClient(func(req *http.Request, body []byte) (int, http.Header, []byte) {
 		if resp, ok := responses[req.URL.Path]; ok {

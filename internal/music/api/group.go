@@ -13,8 +13,8 @@ import (
 // (counterpart of KugouMusicApi in lib/music/api/music_api.dart). Endpoint
 // functions remain in one-endpoint-per-file units for isolated testing.
 type KugouAPI struct {
-	Session      *Session
-	ListenCache  *ListenReportSessionCache
+	Session     *Session
+	ListenCache *ListenReportSessionCache
 }
 
 func NewKugouAPI(s *Session) *KugouAPI {
