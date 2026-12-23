@@ -32,8 +32,11 @@ func TestMotionPresets(t *testing.T) {
 	if panel.Enter == nil || panel.Exit == nil || panel.Duration != MotionBase {
 		t.Fatalf("unexpected panel transition: %+v", panel)
 	}
-	if HoverPose(false, false) != (ui.Pose{}) || HoverPose(true, false).Y >= 0 || HoverPose(false, true).Scale >= 1 {
-		t.Fatalf("unexpected hover poses: %+v %+v %+v", HoverPose(false, false), HoverPose(true, false), HoverPose(false, true))
+	if panel.Enter.Opacity != 0 || panel.Enter.Scale != 0 {
+		t.Fatalf("panel transition must not hide content behind an intro: %+v", panel.Enter)
+	}
+	if HoverPose(false, false) != (ui.Pose{}) || HoverPose(true, false) != (ui.Pose{}) || HoverPose(false, true) != (ui.Pose{}) {
+		t.Fatalf("controls should stay still under hover/press: %+v %+v %+v", HoverPose(false, false), HoverPose(true, false), HoverPose(false, true))
 	}
 }
 

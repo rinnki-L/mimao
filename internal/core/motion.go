@@ -44,15 +44,17 @@ func PageTransition() ui.ElementTransition {
 	}
 }
 
-// PanelTransition is for confirm bars, dialogs, popovers and floating cards:
-// it explains where the panel comes from without hiding its content for long.
+// PanelTransition is for confirm bars, dialogs, popovers and inline state
+// cards. It only shifts a few DIPs to show where the panel comes from; the
+// panel is readable from the first frame, so buttons and error text are never
+// hidden behind an intro.
 func PanelTransition() ui.ElementTransition {
 	return ui.ElementTransition{
 		Duration:     MotionBase,
 		Ease:         CurveEnter,
 		ExitDuration: MotionFast,
 		ExitEase:     CurveExit,
-		Enter:        &ui.Motion{Y: 6, Scale: 0.98, Opacity: 0},
+		Enter:        &ui.Motion{Y: 6},
 		Exit:         &ui.Motion{Opacity: 0},
 	}
 }
@@ -83,22 +85,19 @@ func RowTransition() ui.ElementTransition {
 	}
 }
 
-// HoverPose is the pose of an interactive card, row or button.
+// HoverPose is the pose of an interactive card, row or button. The
+// motion-driven style keeps controls still under the pointer: hover and press
+// are answered by the control's own immediate styling, not by decorative
+// movement.
 func HoverPose(hovered, pressed bool) ui.Pose {
-	switch {
-	case pressed:
-		return ui.Pose{Scale: 0.99}
-	case hovered:
-		return ui.Pose{Y: -1}
-	default:
-		return ui.Pose{}
-	}
+	return ui.Pose{}
 }
 
-// ApplyInteraction animates hover/press feedback on an element. It is short
-// and interruptible so the control stays usable while it settles.
+// ApplyInteraction leaves an element in place. It stays as the single hook for
+// interaction feedback so the style decision lives in one place; spatial
+// hover/press motion is intentionally not used.
 func ApplyInteraction(e ui.Element, hovered, pressed bool) ui.Element {
-	return e.AnimatePose(HoverPose(hovered, pressed), ui.Animation{Duration: MotionFast, Ease: CurveEnter})
+	return e
 }
 
 // PulseOpacity breathes a small loading indicator while work is in progress.
@@ -106,6 +105,11 @@ func ApplyInteraction(e ui.Element, hovered, pressed bool) ui.Element {
 func PulseOpacity(e ui.Element, key any, low, high float32) ui.Element {
 	if high < low {
 		low, high = high, low
+	}
+	// Keep busy text legible through the pulse; the label is the primary
+	// progress feedback and the fade is only a supporting cue.
+	if low < 0.65 {
+		low = 0.65
 	}
 	t := e.Loop(key, 1200*time.Millisecond, ui.Bounce(ui.EaseInOut))
 	return e.Opacity(low + (high-low)*t)
