@@ -45,7 +45,7 @@ func New(store *core.Store, httpClient *http.Client, dataDir string) *Shell {
 		byID:      make(map[string]core.Module),
 		state:     StateHome,
 		themeMode: 0,
-		seed:      "violet",
+		seed:      "system",
 	}
 	if v, ok, _ := store.GetSetting("theme_mode"); ok {
 		switch v {
@@ -120,11 +120,12 @@ func (s *Shell) themeFor(c *ui.Context) *ui.Theme {
 	var t *ui.Theme
 	switch s.themeMode {
 	case 1:
-		t = ui.LightTheme()
+		t = core.BentoTheme(false)
 	case 2:
-		t = ui.DarkTheme()
+		t = core.BentoTheme(true)
 	default:
-		t = c.Theme()
+		// Follow the desktop: use the bento light or dark counterpart.
+		t = core.BentoTheme(c.Theme().Dark)
 	}
 	if s.seed != "" && s.seed != "system" {
 		t = t.WithAccent(core.AccentFor(s.seed))
@@ -225,57 +226,109 @@ func (s *Shell) body(c *ui.Context) {
 func (s *Shell) homeView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
+	stack := w < 720
+	band := func(children func()) {
+		if stack {
+			ui.Column(c).FillWidth().Gap(core.BentoGap).Children(children)
+			return
+		}
+		ui.Row(c).FillWidth().Gap(core.BentoGap).AlignItems(ui.Stretch).Children(children)
+	}
 	ui.Scroll(c).Fill().Padding(2).Children(func() {
-		grid := core.BentoGrid(c, w)
-		grid.Children(func() {
-			hero := core.BentoAccentCard(c, "home-hero", w, 8, t.Accent)
-			hero.Children(func() {
-				ui.Badge(c, "BENTO · 本地优先")
-				ui.Text(c, "本地媒体聚合").FontSize(28).Bold()
-				ui.Text(c, "漫画 · 音乐 · 小说，全部本地运行；进度与收藏汇入同一张书架。").
-					TextColor(t.TextMuted)
-				ui.Row(c).Wrap().Gap(8).Children(func() {
-					navButton(c, "模块", false, func() {
-						if s.activeID == "" && len(s.modules) > 0 {
-							s.activeID = s.modules[0].ID()
-						}
-						s.state = StateModule
+		ui.Column(c).FillWidth().Gap(core.BentoGap).Children(func() {
+			// Row 1: a 2x2 hero beside a stack of two 1x1 tiles.
+			band(func() {
+				hero := core.BentoAccentCard(c, "home-hero", w, 0, t.Accent)
+				if !stack {
+					hero = hero.Grow(2)
+				}
+				hero = hero.MinHeight(230)
+				hero.Children(func() {
+					ui.Row(c).Children(func() { ui.Badge(c, "BENTO · 本地优先") })
+					ui.Text(c, "本地媒体聚合").FontSize(30).Bold()
+					ui.Text(c, "漫画 · 音乐 · 小说，全部本地运行；进度与收藏汇入同一张书架。").
+						TextColor(t.TextMuted)
+					ui.Spacer(c).FillEqually()
+					ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+						navButton(c, "进入模块", true, func() {
+							if s.activeID == "" && len(s.modules) > 0 {
+								s.activeID = s.modules[0].ID()
+							}
+							s.state = StateModule
+						})
+						ui.Text(c, fmt.Sprintf("已注册 %d 个模块 · 书架 %d 条记录", len(s.modules), len(s.entries))).
+							FontSize(12).TextColor(t.TextMuted)
 					})
-					ui.Text(c, fmt.Sprintf("已注册 %d 个模块 · 书架 %d 条记录", len(s.modules), len(s.entries))).
-						FontSize(12).TextColor(t.TextMuted)
+				})
+
+				ui.Column(c).Grow(1).Gap(core.BentoGap).Children(func() {
+					libColor := core.BentoModuleColor(1, t.Accent)
+					lib := core.BentoAccentCard(c, "home-library", w, 0, libColor).Grow(1).MinHeight(116)
+					lib.Children(func() {
+						ui.Text(c, "统一书架").FontSize(20).Bold()
+						ui.Text(c, fmt.Sprintf("跨模块进度 · 共 %d 条", len(s.entries))).
+							FontSize(12).TextColor(t.TextMuted)
+						ui.Spacer(c).FillEqually()
+						navButton(c, "打开书架", false, func() {
+							s.refreshEntries()
+							s.state = StateLibrary
+						})
+					})
+
+					set := core.BentoCard(c, "home-settings", w, 0).Grow(1).MinHeight(116)
+					set.Children(func() {
+						ui.Text(c, "外观与设置").FontSize(20).Bold()
+						ui.Text(c, "主题模式 · 强调色 · 存储位置").
+							FontSize(12).TextColor(t.TextMuted)
+						ui.Spacer(c).FillEqually()
+						navButton(c, "打开设置", false, func() { s.settings = !s.settings })
+					})
 				})
 			})
 
-			libColor := core.BentoModuleColor(1, t.Accent)
-			lib := core.BentoAccentCard(c, "home-library", w, 4, libColor)
-			lib.Children(func() {
-				ui.Text(c, "统一书架").FontSize(20).Bold()
-				ui.Text(c, "跨模块进度与收藏，按最近打开排序").TextColor(t.TextMuted)
-				ui.Text(c, fmt.Sprintf("%d", len(s.entries))).FontSize(30).Bold()
-				navButton(c, "打开书架", false, func() {
-					s.refreshEntries()
-					s.state = StateLibrary
-				})
-			})
-
-			for i, m := range s.modules {
-				mod := m
-				idx := i
-				card := core.BentoAccentCard(c, fmt.Sprintf("home-tile-%d", idx), w, 4,
-					core.BentoModuleColor(idx+2, t.Accent))
-				card.Children(func() {
-					ui.Text(c, mod.Name()).FontSize(20).Bold()
-					ui.Text(c, moduleBlurb(mod.ID())).TextColor(t.TextMuted)
-					ui.Spacer(c).Height(4)
-					navButton(c, "进入", true, func() {
-						s.activeID = mod.ID()
-						_ = s.store.SetSetting("active_module", mod.ID())
-						s.state = StateModule
+			// Row 2: one bento tile per module.
+			band(func() {
+				for i, m := range s.modules {
+					mod := m
+					idx := i
+					card := core.BentoAccentCard(c, fmt.Sprintf("home-tile-%d", idx), w, 0,
+						core.BentoModuleColor(idx+2, t.Accent))
+					if !stack {
+						card = card.Grow(1)
+					}
+					card = card.MinHeight(158)
+					card.Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+							ui.Text(c, mod.Name()).FontSize(20).Bold()
+							ui.Spacer(c).FillEqually()
+							ui.Badge(c, moduleBadge(mod.ID()))
+						})
+						ui.Text(c, moduleBlurb(mod.ID())).FontSize(12).TextColor(t.TextMuted)
+						ui.Spacer(c).FillEqually()
+						navButton(c, "进入", true, func() {
+							s.activeID = mod.ID()
+							_ = s.store.SetSetting("active_module", mod.ID())
+							s.state = StateModule
+						})
 					})
-				})
-			}
+				}
+			})
 		})
 	})
+}
+
+// moduleBadge gives each module a one-word tag shown on its home tile.
+func moduleBadge(id string) string {
+	switch id {
+	case "comic":
+		return "漫画"
+	case "music":
+		return "音乐"
+	case "novel":
+		return "小说"
+	default:
+		return "模块"
+	}
 }
 
 func (s *Shell) moduleView(c *ui.Context) {
@@ -356,7 +409,7 @@ func (s *Shell) libraryView(c *ui.Context) {
 			for i, e := range s.entries {
 				entry := e
 				card := core.BentoAccentCard(c, fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName),
-					w, 4, core.BentoModuleColor(i+1, t.Accent))
+					w, 4, core.BentoModuleColor(i+1, t.Accent)).MinHeight(126)
 				card.Children(func() {
 					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, entry.Title).FontSize(17).Bold().Grow(1)

@@ -2,11 +2,12 @@ package core
 
 import "github.com/egoist/mygo/ui"
 
-// Radii mirrors lib/core/theme.dart's MimaoRadii so MyGo views stay consistent.
+// Radii mirror the "便当盒网格 / Bento Box Grid" recipe: cards round at 24
+// (the guide's 16-24px range), surfaces at RadiusLG, controls a touch tighter.
 const (
 	RadiusSM   = 10
 	RadiusMD   = 14
-	RadiusLG   = 20
+	RadiusLG   = 24
 	RadiusXL   = 28
 	RadiusPill = 999
 )

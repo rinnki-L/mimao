@@ -67,7 +67,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 		grid := core.BentoGrid(c, w)
 		grid.Children(func() {
 			// Search hero
-			search := core.BentoAccentCard(c, "comic-search-panel", w, 8, t.Accent)
+			search := core.BentoAccentCard(c, "comic-search-panel", w, 8, t.Accent).MinHeight(190)
 			search.Children(func() {
 				ui.Text(c, "搜索漫画").Bold()
 				ui.Row(c).FillWidth().Gap(8).Children(func() {
@@ -98,7 +98,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 			})
 
 			// Library overview
-			summary := core.BentoCard(c, "comic-home-summary", w, 4)
+			summary := core.BentoCard(c, "comic-home-summary", w, 4).MinHeight(190)
 			summary.Children(func() {
 				ui.Text(c, "当前概览").Bold()
 				enabled := 0

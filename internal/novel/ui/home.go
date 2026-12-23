@@ -42,7 +42,7 @@ func (p *Page) loadHome(svc ui.Services) {
 
 func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	bentoScroll(c, func(w float32) {
-		hero := core.BentoAccentCard(c, "novel-home-hero", w, 8, t.Accent)
+		hero := core.BentoAccentCard(c, "novel-home-hero", w, 8, t.Accent).MinHeight(200)
 		hero.Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {
 				ui.Text(c, "小说").FontSize(22).Bold()
@@ -50,7 +50,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		stats := core.BentoCard(c, "novel-home-stats", w, 4)
+		stats := core.BentoCard(c, "novel-home-stats", w, 4).MinHeight(200)
 		stats.Children(func() {
 			ui.Row(c).FillWidth().Gap(10).Children(func() {
 				stat := func(key, label, value string) {
@@ -71,7 +71,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		quick := core.BentoCard(c, "novel-home-quick", w, 4)
+		quick := core.BentoCard(c, "novel-home-quick", w, 4).MinHeight(220)
 		quick.Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 				quickBtn := func(key, label string, id sectionID) {
@@ -90,7 +90,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		recent := core.BentoCard(c, "novel-home-recent", w, 8)
+		recent := core.BentoCard(c, "novel-home-recent", w, 8).MinHeight(220)
 		recent.Children(func() {
 			ui.Text(c, "最近阅读").FontSize(18).Bold()
 			if len(p.recent) == 0 {

@@ -17,7 +17,7 @@ func (p *Page) searchView(c *ui.Context) {
 	w, _ := c.Size()
 	grid := core.BentoGrid(c, w).FillWidth()
 	grid.Children(func() {
-		panel := core.BentoAccentCard(c, "search-panel", w, 8, t.Accent)
+		panel := core.BentoAccentCard(c, "search-panel", w, 8, t.Accent).MinHeight(150)
 		panel.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				field := ui.TextInput(c, &p.searchInput).Placeholder("搜索歌曲、歌手、专辑").Label("搜索输入框")
@@ -29,7 +29,7 @@ func (p *Page) searchView(c *ui.Context) {
 				}
 			})
 		})
-		summary := core.BentoCard(c, "search-summary", w, 4)
+		summary := core.BentoCard(c, "search-summary", w, 4).MinHeight(150)
 		summary.Children(func() {
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
 			if p.searchKeyword != "" {
@@ -103,7 +103,7 @@ func (p *Page) discoverView(c *ui.Context) {
 	w, _ := c.Size()
 	grid := core.BentoGrid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "discover-hero", w, 8, t.Accent)
+		hero := core.BentoAccentCard(c, "discover-hero", w, 8, t.Accent).MinHeight(190)
 		hero.Children(func() {
 			ui.Text(c, p.sectionTitle()).FontSize(22).Bold()
 			ui.Segmented(c, &p.discoverTab, "推荐", "榜单", "每日推荐")
@@ -122,7 +122,7 @@ func (p *Page) discoverView(c *ui.Context) {
 				}
 			}
 		})
-		summary := core.BentoAccentCard(c, "discover-summary", w, 4, core.BentoModuleColor(1, t.Accent))
+		summary := core.BentoAccentCard(c, "discover-summary", w, 4, core.BentoModuleColor(1, t.Accent)).MinHeight(190)
 		summary.Children(func() {
 			ui.Text(c, "发现概览").Bold()
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
