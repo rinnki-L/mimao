@@ -16,6 +16,7 @@ import (
 	"github.com/rinnki-L/mimao/internal/comic/data"
 	"github.com/rinnki-L/mimao/internal/comic/engine"
 	"github.com/rinnki-L/mimao/internal/comic/request"
+	"github.com/rinnki-L/mimao/internal/core"
 )
 
 func (p *Page) sectionView(c *ui.Context, t *ui.Theme, svc ui.Services) {
@@ -101,7 +102,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			} else {
 				for i, f := range p.favs {
 					fav := f
-					p.libraryRow(c, t, svc, fmt.Sprintf("comic-home-fav-%d", i),
+					p.libraryRow(c, t, svc, fmt.Sprintf("comic-home-fav-%d", i), i,
 						f.Ref, f.Title, "收藏于 "+f.CollectedAt.Local().Format("2006-01-02"),
 						"取消收藏", p.confirmUnfavorite(fav.Ref, fav.Title, svc),
 						func() { p.openDetailRef(fav.Ref, fav.Title, fav.CoverURL, "", svc) })
@@ -132,7 +133,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				for i, h := range p.history {
 					hist := h
 					sub := fmt.Sprintf("%s · 第 %d/%d 页", hist.ChapterID, hist.Page, hist.PageCount)
-					p.libraryRow(c, t, svc, fmt.Sprintf("comic-home-hist-%d", i),
+					p.libraryRow(c, t, svc, fmt.Sprintf("comic-home-hist-%d", i), i,
 						hist.Ref, hist.Title, sub,
 						"删除记录", p.confirmRemoveHistory(hist.Ref, hist.Title, svc),
 						func() {
@@ -165,7 +166,7 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		for i, hit := range p.searchHits {
 			h := hit
-			p.libraryRow(c, t, svc, fmt.Sprintf("comic-search-hit-%d", i),
+			p.libraryRow(c, t, svc, fmt.Sprintf("comic-search-hit-%d", i), i,
 				data.Ref{ID: h.ID, SourceName: h.SourceKey}, h.Title,
 				displaySource(h.SourceKey, p.sources)+" · "+h.Subtitle,
 				"加入收藏", func() { p.collectSearchHit(h, svc) },
@@ -174,11 +175,11 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	})
 }
 
-func (p *Page) libraryRow(c *ui.Context, t *ui.Theme, svc ui.Services, key string,
+func (p *Page) libraryRow(c *ui.Context, t *ui.Theme, svc ui.Services, key string, idx int,
 	ref data.Ref, title, sub string, favLabel string, favFn func(), open func()) {
 	c.Key(key)
-	ui.Row(c).FillWidth().Gap(10).Padding(10, 12).Radius(12).
-		Background(t.Surface).AlignItems(ui.Center).Children(func() {
+	row := ui.Row(c).FillWidth().Gap(10).Padding(10, 12).Radius(12).
+		Background(t.Surface).AlignItems(ui.Center).Transition(core.RowTransition(idx)).Children(func() {
 		ui.Column(c).Gap(3).Children(func() {
 			ui.Text(c, title).Bold()
 			if sub != "" {
@@ -199,6 +200,7 @@ func (p *Page) libraryRow(c *ui.Context, t *ui.Theme, svc ui.Services, key strin
 			}
 		}
 	})
+	core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 }
 
 func (p *Page) confirmUnfavorite(ref data.Ref, title string, svc ui.Services) func() {
@@ -235,7 +237,7 @@ func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		for i, f := range p.favs {
 			fav := f
-			p.libraryRow(c, t, svc, fmt.Sprintf("comic-fav-row-%d", i),
+			p.libraryRow(c, t, svc, fmt.Sprintf("comic-fav-row-%d", i), i,
 				fav.Ref, fav.Title, displaySource(fav.Ref.SourceName, p.sources),
 				"取消收藏", p.confirmUnfavorite(fav.Ref, fav.Title, svc),
 				func() { p.openDetailRef(fav.Ref, fav.Title, fav.CoverURL, "", svc) })
@@ -266,7 +268,8 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		for gi, g := range p.exploreGroups {
 			group := g
-			ui.Column(c).FillWidth().Gap(8).Children(func() {
+			ui.Column(c).Key(fmt.Sprintf("comic-explore-group-%d", gi)).FillWidth().Gap(8).
+				Transition(core.RowTransition(gi)).Children(func() {
 				ui.Text(c, group.Title).FontSize(17).Bold()
 				if len(group.Diagnostics) > 0 {
 					ui.Text(c, "分区诊断："+strings.Join(group.Diagnostics, "；")).TextColor(t.TextMuted)
@@ -280,7 +283,9 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					it := item
 					key := fmt.Sprintf("comic-explore-%d-%d", gi, ci)
 					c.Key(key)
-					if ui.Button(c, it.Title).FillWidth().Clicked() {
+					btn := ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition(ci))
+					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+					if btn.Clicked() {
 						hit := searchHit{Summary: it, SourceKey: p.currentBrowseKeyLocked()}
 						p.deferAction(func() { p.openDetailFromHit(hit, svc) })
 					}
@@ -310,14 +315,17 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		for pi, part := range p.category.Parts {
 			pt := part
-			ui.Column(c).FillWidth().Gap(6).Children(func() {
+			ui.Column(c).Key(fmt.Sprintf("comic-cat-part-%d", pi)).FillWidth().Gap(6).
+				Transition(core.RowTransition(pi)).Children(func() {
 				if pt.Name != "" {
 					ui.Text(c, pt.Name).Bold()
 				}
 				for ii, item := range pt.Items {
 					it := item
 					c.Key(fmt.Sprintf("comic-cat-%d-%d", pi, ii))
-					if ui.Button(c, it.Name).Clicked() {
+					btn := ui.Button(c, it.Name).Transition(core.RowTransition(ii))
+					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+					if btn.Clicked() {
 						item := it
 						p.deferAction(func() { p.selectCategoryItem(item, svc) })
 					}
@@ -333,7 +341,9 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				for ci, item := range p.catComics {
 					it := item
 					c.Key(fmt.Sprintf("comic-cat-hit-%d", ci))
-					if ui.Button(c, it.Title).FillWidth().Clicked() {
+					btn := ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition(ci))
+					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+					if btn.Clicked() {
 						hit := searchHit{Summary: it, SourceKey: p.currentBrowseKeyLocked()}
 						p.deferAction(func() { p.openDetailFromHit(hit, svc) })
 					}
@@ -363,7 +373,7 @@ func (p *Page) cbzSection(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		} else {
 			for i, l := range p.locals {
 				loc := l
-				p.libraryRow(c, t, svc, fmt.Sprintf("comic-local-%d", i),
+				p.libraryRow(c, t, svc, fmt.Sprintf("comic-local-%d", i), i,
 					loc.Ref, loc.Title, fmt.Sprintf("本地 · %d 页", loc.PageCount),
 					"取消收藏", p.confirmUnfavorite(loc.Ref, loc.Title, svc),
 					func() { p.openLocalDetail(loc, svc) })
@@ -392,12 +402,14 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			return
 		}
 		if p.detail == nil {
-			ui.Text(c, "正在加载作品详情…").TextColor(t.TextMuted)
+			loading := ui.Text(c, "正在加载作品详情…").TextColor(t.TextMuted)
+			core.PulseOpacity(loading, "comic-detail-loading", 0.45, 1)
 			return
 		}
 		ui.Row(c).FillWidth().Gap(16).Children(func() {
 			if p.detailCoverSrc != nil {
-				ui.Image(c, p.detailCoverSrc).Width(120).Height(160).Fit(ui.Cover).Radius(10)
+				ui.Image(c, p.detailCoverSrc).Key("comic-detail-cover").Width(120).Height(160).
+					Fit(ui.Cover).Radius(10).ContentTransition(ui.ContentTransition{})
 			} else {
 				ui.Column(c).Width(120).Height(160).Center().Radius(10).Background(t.Surface).Children(func() {
 					ui.Text(c, "无封面").TextColor(t.TextMuted)
@@ -421,7 +433,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				if p.detailProgress != nil {
 					ui.Text(c, fmt.Sprintf("上次阅读：%s 第 %d/%d 页",
 						p.detailProgress.ChapterID, p.detailProgress.Page, p.detailProgress.PageCount)).
-						TextColor(t.TextMuted)
+						TextColor(t.TextMuted).ContentTransition(ui.ContentTransition{Numeric: true})
 				}
 				ui.Row(c).Gap(8).Children(func() {
 					c.Key("comic-detail-fav")
@@ -460,7 +472,10 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for i, ch := range p.detail.Chapters {
 			chIdx := i
 			c.Key(fmt.Sprintf("comic-chapter-%d", i))
-			if ui.Button(c, fmt.Sprintf("%s · %s", ch.ID, ch.Title)).FillWidth().Clicked() {
+			btn := ui.Button(c, fmt.Sprintf("%s · %s", ch.ID, ch.Title)).FillWidth().
+				Transition(core.RowTransition(i))
+			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+			if btn.Clicked() {
 				idx := chIdx
 				p.deferAction(func() { p.openReader(idx, svc) })
 			}
@@ -489,7 +504,8 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 			ui.Text(c, r.title+" · "+ch.Title).Bold()
 			ui.Spacer(c).FillEqually()
-			ui.Text(c, fmt.Sprintf("第 %d / %d 页", r.pageIndex+1, len(r.pages))).TextColor(t.TextMuted)
+			ui.Text(c, fmt.Sprintf("第 %d / %d 页", r.pageIndex+1, len(r.pages))).
+				TextColor(t.TextMuted).ContentTransition(ui.ContentTransition{Numeric: true})
 			c.Key("comic-reader-image-fav")
 			label := "收藏本页"
 			if p.imageFavored {
@@ -500,6 +516,15 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 		})
 		p.statusLine(c, t)
+		if len(r.pages) > 0 {
+			ui.Row(c).Key("comic-reader-progress-track").FillWidth().Height(4).Radius(2).
+				Background(t.Surface).Children(func() {
+				bar := ui.Box(c).Key("comic-reader-progress-bar").Height(4)
+				pct := core.AnimatedValue(bar, "comic-reader-progress",
+					float32(r.pageIndex+1)/float32(len(r.pages))*100)
+				bar.WidthPercent(pct).Radius(2).Background(t.Accent)
+			})
+		}
 		if p.progressErr != "" {
 			ui.Text(c, "进度写入失败："+p.progressErr+"。请检查存储目录是否可写。").TextColor(t.Danger)
 		}
@@ -507,14 +532,16 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			p.errorBanner(c, t, "图片加载失败："+p.imageErr+"。可重试或切换章节。", func() { p.startReaderPage(svc) })
 		} else if p.imageSrc != nil {
 			ui.Column(c).Fill().Center().Children(func() {
-				ui.Image(c, p.imageSrc).MaxWidth(960).Fit(ui.Contain)
+				ui.Image(c, p.imageSrc).Key("comic-reader-image").MaxWidth(960).Fit(ui.Contain).
+					ContentTransition(ui.ContentTransition{})
 			})
 		} else if len(r.pages) == 0 && !p.active {
 			p.emptyState(c, t, "这一章没有图片",
 				"换一章试试，或到源管理查看该源诊断；本地漫画请确认文件仍在目录内。",
 				"重试", func() { p.startReaderPage(svc) })
 		} else {
-			ui.Text(c, "正在加载第 "+fmt.Sprint(r.pageIndex+1)+" 页…").TextColor(t.TextMuted)
+			loading := ui.Text(c, "正在加载第 "+fmt.Sprint(r.pageIndex+1)+" 页…").TextColor(t.TextMuted)
+			core.PulseOpacity(loading, "comic-reader-loading", 0.45, 1)
 		}
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			c.Key("comic-reader-prev-page")
@@ -558,7 +585,8 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 		p.statusLine(c, t)
 		if len(p.loadFailures) > 0 {
-			ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).Background(t.Surface).Children(func() {
+			ui.Column(c).Key("comic-source-load-failures").FillWidth().Gap(4).Padding(12).Radius(12).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "启动时加载失败的源：").Bold().TextColor(t.Danger)
 				for _, f := range p.loadFailures {
 					ui.Text(c, "• "+f).TextColor(t.Danger)
@@ -590,7 +618,8 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for i, s := range p.sources {
 			src := s
 			c.Key(fmt.Sprintf("comic-source-row-%d", i))
-			ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).Background(t.Surface).Children(func() {
+			row := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).Background(t.Surface).
+				Transition(core.RowTransition(i)).Children(func() {
 				name := src.Name
 				if name == "" {
 					name = src.Key
@@ -624,6 +653,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					}
 				}
 			})
+			core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 		}
 	})
 }
@@ -684,8 +714,8 @@ func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for i, f := range p.imageFavs {
 			fav := f
 			c.Key(fmt.Sprintf("comic-image-fav-%d", i))
-			ui.Row(c).FillWidth().Gap(10).Padding(10, 12).Radius(12).Background(t.Surface).
-				AlignItems(ui.Center).Children(func() {
+			row := ui.Row(c).FillWidth().Gap(10).Padding(10, 12).Radius(12).Background(t.Surface).
+				AlignItems(ui.Center).Transition(core.RowTransition(i)).Children(func() {
 				ui.Column(c).Gap(2).Children(func() {
 					ui.Text(c, fav.ComicTitle+" · "+fav.ChapterTitle+" 第"+fmt.Sprint(fav.Page)+"页").Bold()
 					ui.Text(c, fav.ImageURL).TextColor(t.TextMuted)
@@ -707,6 +737,7 @@ func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					}
 				}
 			})
+			core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 		}
 	})
 }

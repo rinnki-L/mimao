@@ -387,3 +387,31 @@ func TestSourceImportToggleAndCBZImport(t *testing.T) {
 		t.Fatalf("local comic not projected: %+v", entries)
 	}
 }
+
+func TestSectionSwitchMotionSettles(t *testing.T) {
+	_, page, tester := newTestUI(t, true)
+	click(t, tester, "收藏")
+	frameAfter(t, page, tester)
+	if !tester.FramePending() {
+		t.Fatalf("page transition should request frames after switching section")
+	}
+	tester.Advance(2 * time.Second)
+	if tester.FramePending() {
+		t.Fatalf("page transition should settle after advancing time")
+	}
+	if !tester.HasText("收藏还是空的") {
+		t.Fatalf("favorites section missing after motion settles: %v", tester.Texts())
+	}
+
+	// ReduceMotion still swaps pages and shows their content.
+	tester.SetPreferences(ui.Preferences{ReduceMotion: true})
+	click(t, tester, "发现")
+	frameAfter(t, page, tester)
+	if !tester.HasText("探索漫画") {
+		t.Fatalf("discover section failed under ReduceMotion: %v", tester.Texts())
+	}
+	tester.Advance(2 * time.Second)
+	if !tester.HasText("探索漫画") {
+		t.Fatalf("discover content disappeared after settling: %v", tester.Texts())
+	}
+}

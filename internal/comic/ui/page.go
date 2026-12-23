@@ -19,6 +19,7 @@ import (
 	"github.com/rinnki-L/mimao/internal/comic/cbz"
 	"github.com/rinnki-L/mimao/internal/comic/data"
 	"github.com/rinnki-L/mimao/internal/comic/engine"
+	"github.com/rinnki-L/mimao/internal/core"
 )
 
 type sectionID int
@@ -422,7 +423,8 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 	t := c.Theme()
 	ui.Row(c).Fill().Children(func() {
 		p.sidebar(c, t, wide, svc)
-		ui.Column(c).Fill().Children(func() {
+		ui.Column(c).Key(fmt.Sprintf("comic-content-%d-%d", p.screen, p.section)).
+			Fill().Transition(core.PageTransition()).Children(func() {
 			if p.confirm != nil {
 				p.confirmBar(c, t)
 			}
@@ -473,31 +475,42 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 			it := item
 			selected := p.screen == screenSection && p.section == it.id
 			c.Key("comic-nav-" + it.key)
-			ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
+			btn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
 				PaddingX(8).OnClick(func() { p.selectSection(it.id, svc) }).
 				Children(func() {
 					if wide {
 						ui.Spacer(c).Width(8)
 					}
 					pill := ui.Column(c).Width(56).Height(32).Center().Radius(16)
+					pillBg := ui.Transparent
 					if selected {
-						pill = pill.Background(t.Accent)
+						pillBg = t.Accent
 					}
+					pill = pill.Background(core.AnimatedColor(pill, "comic-nav-pill-"+it.key, pillBg))
 					pill.Children(func() {
-						ui.Text(c, it.glyph).FontSize(15).Bold().TextColor(
-							map[bool]ui.Color{true: t.AccentText, false: t.TextMuted}[selected])
+						glyph := ui.Text(c, it.glyph).FontSize(15).Bold()
+						glyphColor := t.TextMuted
+						if selected {
+							glyphColor = t.AccentText
+						}
+						glyph.TextColor(core.AnimatedColor(glyph, "comic-nav-glyph-"+it.key, glyphColor))
 					})
 					if wide {
 						ui.Spacer(c).Width(12)
-						ui.Text(c, it.label).Bold().TextColor(
-							map[bool]ui.Color{true: t.Text, false: t.TextMuted}[selected])
+						label := ui.Text(c, it.label).Bold()
+						labelColor := t.TextMuted
+						if selected {
+							labelColor = t.Text
+						}
+						label.TextColor(core.AnimatedColor(label, "comic-nav-label-"+it.key, labelColor))
 					}
 				})
+			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 		}
 		ui.Spacer(c).FillEqually()
 		ui.Divider(c).BorderColor(t.Border)
 		c.Key("comic-nav-settings")
-		ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
+		settingsBtn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
 			PaddingX(8).Tooltip("设置").OnClick(func() { p.openScreen(screenSettings, svc) }).
 			Children(func() {
 				if wide {
@@ -511,13 +524,14 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 					ui.Text(c, "设置").TextColor(t.TextMuted)
 				}
 			})
+		settingsBtn = core.ApplyInteraction(settingsBtn, settingsBtn.Hovered(), settingsBtn.Pressed())
 	})
 }
 
 func (p *Page) confirmBar(c *ui.Context, t *ui.Theme) {
 	cf := p.confirm
-	ui.Column(c).FillWidth().Padding(12, 16).Gap(8).Background(t.Surface).
-		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+	ui.Column(c).Key("comic-confirm-bar").FillWidth().Padding(12, 16).Gap(8).Background(t.Surface).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, cf.title).Bold()
 		ui.Text(c, cf.detail).TextColor(t.TextMuted)
 		ui.Row(c).Gap(8).Children(func() {
@@ -823,8 +837,9 @@ func (p *Page) runSearch(svc ui.Services) {
 
 // errorBanner renders an actionable error state with a retry/next step.
 func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func()) {
-	ui.Column(c).FillWidth().Gap(8).Padding(16).Radius(14).
-		Background(t.Surface).BorderWidth(1, 1, 1, 1).BorderColor(t.Danger).Children(func() {
+	ui.Column(c).Key("comic-error-"+title).FillWidth().Gap(8).Padding(16).Radius(14).
+		Background(t.Surface).BorderWidth(1, 1, 1, 1).BorderColor(t.Danger).
+		Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, title).Bold().TextColor(t.Danger)
 		if retry != nil {
 			c.Key("comic-error-" + title)
@@ -838,7 +853,8 @@ func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func(
 
 // emptyState renders "why it is empty + what to do next".
 func (p *Page) emptyState(c *ui.Context, t *ui.Theme, title, next string, actionLabel string, action func()) {
-	ui.Column(c).FillWidth().Gap(10).Padding(24).Radius(14).Background(t.Surface).Children(func() {
+	ui.Column(c).Key("comic-empty-" + title).FillWidth().Gap(10).Padding(24).Radius(14).
+		Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, title).FontSize(17).Bold()
 		ui.Text(c, next).TextColor(t.TextMuted)
 		if actionLabel != "" && action != nil {
@@ -853,7 +869,8 @@ func (p *Page) emptyState(c *ui.Context, t *ui.Theme, title, next string, action
 
 func (p *Page) statusLine(c *ui.Context, t *ui.Theme) {
 	if p.busy != "" {
-		ui.Text(c, p.busy).TextColor(t.TextMuted)
+		busy := ui.Text(c, p.busy).TextColor(t.TextMuted)
+		core.PulseOpacity(busy, "comic-busy-pulse", 0.45, 1)
 	} else if p.status != "" {
 		ui.Text(c, p.status).TextColor(t.TextMuted)
 	}
