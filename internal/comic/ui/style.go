@@ -41,32 +41,32 @@ func (p *Page) pageBar(c *ui.Context, t *ui.Theme, title string, back func(), ac
 
 func (p *Page) statusBar(c *ui.Context, t *ui.Theme) {
 	if p.busy != "" {
-		ui.Row(c).FillWidth().Padding(2, 16, 2, 16).Children(func() {
+		ui.Row(c).FillWidth().Padding(core.Space2, core.Space16, core.Space2, core.Space16).Children(func() {
 			busy := core.Text(c, p.busy, core.BodySmall).TextColor(t.TextMuted)
 			core.PulseOpacity(busy, "comic-busy-pulse", 0.45, 1)
 		})
 		return
 	}
 	if p.status != "" {
-		ui.Row(c).FillWidth().Padding(2, 16, 2, 16).Children(func() {
+		ui.Row(c).FillWidth().Padding(core.Space2, core.Space16, core.Space2, core.Space16).Children(func() {
 			core.Text(c, p.status, core.BodySmall).TextColor(t.TextMuted).MaxLines(2)
 		})
 	}
 }
 
 // centeredMessage mirrors the Flutter _DiscoverMessage / empty-state pattern:
-// 56 glyph in onSurfaceVariant, 12 gap, titleMedium, 6 gap, bodyMedium
+// a large icon in onSurfaceVariant, 12 gap, titleMedium, 6 gap, bodyMedium
 // onSurfaceVariant, 12 gap, tonal retry/action.
-func (p *Page) centeredMessage(c *ui.Context, t *ui.Theme, glyph, title, detail, actionLabel string, action func(), danger bool) {
-	if glyph == "" {
-		glyph = "▤"
+func (p *Page) centeredMessage(c *ui.Context, t *ui.Theme, icon *ui.SVG, title, detail, actionLabel string, action func(), danger bool) {
+	if icon == nil {
+		icon = core.IconBook
 	}
-	glyphColor := t.TextMuted
+	iconColor := t.TextMuted
 	if danger {
-		glyphColor = t.Danger
+		iconColor = t.Danger
 	}
 	ui.Column(c).FillWidth().Padding(core.Space24).AlignItems(ui.Center).Gap(0).Children(func() {
-		ui.Text(c, glyph).FontSize(56).TextColor(glyphColor).LineHeight(1)
+		ui.Icon(c, icon).FontSize(56).TextColor(iconColor)
 		ui.Box(c).Height(core.Space12)
 		core.Text(c, title, core.TitleMedium).TextColor(t.Text).TextAlign(ui.Center)
 		if detail != "" {
@@ -83,9 +83,9 @@ func (p *Page) centeredMessage(c *ui.Context, t *ui.Theme, glyph, title, detail,
 	})
 }
 
-func (p *Page) centeredMessageFill(c *ui.Context, t *ui.Theme, glyph, title, detail, actionLabel string, action func(), danger bool) {
+func (p *Page) centeredMessageFill(c *ui.Context, t *ui.Theme, icon *ui.SVG, title, detail, actionLabel string, action func(), danger bool) {
 	ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-		p.centeredMessage(c, t, glyph, title, detail, actionLabel, action, danger)
+		p.centeredMessage(c, t, icon, title, detail, actionLabel, action, danger)
 	})
 }
 
@@ -121,15 +121,15 @@ func contentColumns(c *ui.Context, maxExtent, gap, horizontalPad float32) int {
 	return n
 }
 
-func cardHeader(c *ui.Context, t *ui.Theme, glyph, title string, count int, showCount bool, trailing func()) ui.Element {
+func cardHeader(c *ui.Context, t *ui.Theme, icon *ui.SVG, title string, count int, showCount bool, trailing func()) ui.Element {
 	row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space8)
 	row.Children(func() {
-		if glyph != "" {
-			ui.Text(c, glyph).FontSize(20).TextColor(t.Accent).LineHeight(1)
+		if icon != nil {
+			ui.Icon(c, icon).FontSize(core.IconMD).TextColor(t.Accent)
 		}
 		core.Text(c, title, core.TitleMedium).TextColor(t.Text)
 		if showCount {
-			ui.Row(c).Radius(core.RadiusSM).Background(t.SurfacePressed).Padding(2, 8).Children(func() {
+			ui.Row(c).Radius(core.RadiusSM).Background(t.SurfacePressed).Padding(core.Space2, core.Space8).Children(func() {
 				core.Text(c, fmt.Sprint(count), core.LabelMedium).TextColor(t.TextMuted)
 			})
 		}
@@ -142,7 +142,7 @@ func cardHeader(c *ui.Context, t *ui.Theme, glyph, title string, count int, show
 }
 
 func sectionHeader(c *ui.Context, t *ui.Theme, title string, trailing func()) {
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space8).Padding(8, 0).Children(func() {
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space8).Padding(core.Space8, 0).Children(func() {
 		core.Text(c, title, core.TitleMedium).TextColor(t.Text).Grow(1).MaxLines(1)
 		if trailing != nil {
 			trailing()
@@ -177,7 +177,7 @@ func comicCover(c *ui.Context, t *ui.Theme, title string, src ui.ImageSource, w,
 		box := ui.Column(c).Gradient(from, to, 135).Radius(radius).Center()
 		box.Children(func() {
 			if compact {
-				ui.Text(c, "▤").FontSize(20).TextColor(t.TextMuted).LineHeight(1).Opacity(0.55)
+				ui.Icon(c, core.IconImage).FontSize(core.IconSM).TextColor(t.TextMuted).Opacity(0.55)
 				return
 			}
 			initial := "?"
@@ -185,7 +185,7 @@ func comicCover(c *ui.Context, t *ui.Theme, title string, src ui.ImageSource, w,
 				initial = string(runes[0])
 			}
 			ui.Column(c).AlignItems(ui.Center).Gap(core.Space8).Children(func() {
-				ui.Text(c, "▤").FontSize(34).TextColor(t.TextMuted).LineHeight(1).Opacity(0.45)
+				ui.Icon(c, core.IconImage).FontSize(34).TextColor(t.TextMuted).Opacity(0.45)
 				core.Text(c, initial, core.HeadlineMedium).TextColor(t.Text).Opacity(0.72)
 			})
 		})
@@ -224,7 +224,7 @@ func (p *Page) posterCard(c *ui.Context, t *ui.Theme, key, title, subtitle strin
 	card = card.Children(func() {
 		ui.Column(c).FillWidth().Gap(0).Children(func() {
 			comicCover(c, t, title, coverSrc, 0, coverH, 0, false)
-			ui.Column(c).FillWidth().Padding(8, 10, 10, 10).Gap(0).Children(func() {
+			ui.Column(c).FillWidth().Padding(core.Space8, core.Space10, core.Space10, core.Space10).Gap(0).Children(func() {
 				core.Text(c, title, core.TitleSmall).TextColor(t.Text).MaxLines(2)
 				if subtitle != "" {
 					ui.Box(c).Height(core.Space2)
@@ -260,7 +260,7 @@ func (p *Page) compactButton(c *ui.Context, t *ui.Theme, key, label string, dang
 	if danger {
 		fg = t.Danger
 	}
-	b := ui.Button(c, "").BorderWidth(0).Radius(core.RadiusPill).Padding(4, 8)
+	b := ui.Button(c, "").BorderWidth(0).Radius(core.RadiusPill).Padding(core.Space4, core.Space8)
 	b = b.Children(func() {
 		core.Text(c, label, core.LabelLarge).TextColor(fg).MaxLines(1)
 	})
@@ -303,7 +303,7 @@ func (p *Page) coverTile(c *ui.Context, t *ui.Theme, item coverRowItem, height, 
 			if item.subtitle != "" {
 				ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).
 					Gradient(ui.Transparent, ui.RGBA(0, 0, 0, 0.75), 180).
-					Padding(16, 8, 6, 8).Children(func() {
+					Padding(core.Space16, core.Space8, core.Space6, core.Space8).Children(func() {
 					core.Text(c, item.subtitle, core.BodySmall).
 						TextColor(ui.RGB(255, 255, 255)).MaxLines(1)
 				})
@@ -348,7 +348,7 @@ func (p *Page) selectableChip(c *ui.Context, t *ui.Theme, key, label string, sel
 		bg = t.Accent.Mix(t.Background, 0.80)
 	}
 	b := ui.Button(c, "").BorderWidth(bw).BorderColor(t.Border).
-		Radius(core.RadiusPill).Background(bg).Padding(6, 12)
+		Radius(core.RadiusPill).Background(bg).Padding(core.Space6, core.Space12)
 	b = b.Children(func() {
 		core.Text(c, label, core.LabelLarge).TextColor(fg).MaxLines(1)
 	})
@@ -368,7 +368,7 @@ func (p *Page) pillButton(c *ui.Context, t *ui.Theme, key, label string, danger 
 		fg = t.Danger
 	}
 	b := ui.Button(c, label).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusPill).
-		Padding(6, 12).FontSize(core.LabelLarge.Size).TextColor(fg).Background(ui.Transparent)
+		Padding(core.Space6, core.Space12).FontSize(core.LabelLarge.Size).TextColor(fg).Background(ui.Transparent)
 	if b.Clicked() {
 		p.deferAction(action)
 	}

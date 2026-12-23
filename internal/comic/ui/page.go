@@ -148,11 +148,27 @@ type Page struct {
 	started  bool
 	flushing bool
 
-	section sectionID
-	screen  screenID
-	status  string
-	busy    string
-	confirm *confirmState
+	section     sectionID
+	screen      screenID
+	status      string
+	busy        string
+	confirm     *confirmState
+	confirmOpen bool
+
+	// covers lazily loads real cover images off the UI thread. It is guarded
+	// by coversOnce so the store exists before the first frame that needs it;
+	// the store itself is safe for concurrent use.
+	covers     *core.ImageStore
+	coversOnce sync.Once
+
+	// Reader appearance, persisted through the module's app_settings keys
+	// (comic.reader.*). readerSaved mirrors the last persisted value so a
+	// change saves once.
+	readerCfg      readerSettings
+	readerCfgSaved readerSettings
+	readerLoaded   bool
+
+	readerSettingsOpen bool
 
 	// Search
 	query      string
@@ -235,6 +251,7 @@ func NewPage(m any) *Page {
 		loadFailures: access.loadFailures(),
 	}
 	actual, _ := pages.LoadOrStore(m, p)
+	actual.(*Page).loadReaderSettings(access.store())
 	return actual.(*Page)
 }
 
@@ -420,6 +437,8 @@ func (p *Page) View(c *ui.Context) {
 		p.deferAction(func() { p.loadLibrary(svc) })
 	}
 	p.view(c, svc)
+	p.confirmations(c, svc)
+	p.readerSettingsDialog(c, svc)
 	p.mu.Unlock()
 	p.flushPending()
 }
@@ -432,9 +451,6 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 		p.sidebar(c, t, wide, svc)
 		ui.Column(c).Key(fmt.Sprintf("comic-content-%d-%d", p.screen, p.section)).
 			Fill().Transition(core.PageTransition()).Children(func() {
-			if p.confirm != nil {
-				p.confirmBar(c, t)
-			}
 			switch p.screen {
 			case screenDetail:
 				p.detailView(c, t, svc)
@@ -456,15 +472,15 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 type sidebarItem struct {
 	key   string
 	label string
-	glyph string
+	icon  *ui.SVG
 	id    sectionID
 }
 
 var sidebarItems = []sidebarItem{
-	{key: "home", label: "主页", glyph: "⌂", id: secHome},
-	{key: "favorites", label: "收藏", glyph: "★", id: secFavorites},
-	{key: "discover", label: "发现", glyph: "◎", id: secDiscover},
-	{key: "categories", label: "分类", glyph: "▦", id: secCategories},
+	{key: "home", label: "主页", icon: core.IconHome, id: secHome},
+	{key: "favorites", label: "收藏", icon: core.IconStar, id: secFavorites},
+	{key: "discover", label: "发现", icon: core.IconExplore, id: secDiscover},
+	{key: "categories", label: "分类", icon: core.IconGrid, id: secCategories},
 }
 
 // sidebar renders the self-drawn 240px / 84px rail, faithful to the Flutter
@@ -484,7 +500,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 			selected := p.screen == screenSection && p.section == it.id
 			c.Key("comic-nav-" + it.key)
 			btn := ui.Button(c, "").Width(inner).Height(52).MarginX(core.Space12).
-				BorderWidth(0).Radius(core.RadiusPill).Padding(0).Background(t.Background)
+				BorderWidth(0).Radius(core.RadiusPill).Padding(0).Background(t.Background).Label(it.label)
 			if !wide {
 				btn = btn.Justify(ui.Center)
 			} else {
@@ -505,11 +521,8 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 					if selected {
 						fg = t.Text
 					}
-					glyph := ui.Text(c, it.glyph).FontSize(20).TextColor(fg).LineHeight(1)
-					if selected {
-						glyph = glyph.Bold()
-					}
-					glyph.TextColor(core.AnimatedColor(glyph, "comic-nav-glyph-"+it.key, fg))
+					icon := ui.Icon(c, it.icon).FontSize(core.IconMD).TextColor(fg)
+					icon.TextColor(core.AnimatedColor(icon, "comic-nav-icon-"+it.key, fg))
 				})
 				if wide {
 					ui.Box(c).Width(12)
@@ -532,7 +545,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 		ui.Divider(c).BorderColor(t.Border)
 		c.Key("comic-nav-settings")
 		settingsBtn := ui.Button(c, "").Width(inner).Height(52).MarginX(core.Space12).
-			BorderWidth(0).Radius(core.RadiusPill).Padding(0).Background(t.Background).Tooltip("设置")
+			BorderWidth(0).Radius(core.RadiusPill).Padding(0).Background(t.Background).Tooltip("设置").Label("设置")
 		if !wide {
 			settingsBtn = settingsBtn.Justify(ui.Center)
 		} else {
@@ -543,7 +556,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 				ui.Box(c).Width(8)
 			}
 			ui.Column(c).Width(56).Height(32).Center().Radius(core.RadiusPill).Children(func() {
-				ui.Text(c, "⚙").FontSize(20).TextColor(t.TextMuted).LineHeight(1)
+				ui.Icon(c, core.IconSettings).FontSize(core.IconMD).TextColor(t.TextMuted)
 			})
 			if wide {
 				ui.Box(c).Width(12)
@@ -556,29 +569,31 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 	})
 }
 
-func (p *Page) confirmBar(c *ui.Context, t *ui.Theme) {
+// confirmations renders the pending destructive confirmation as an MD3 modal
+// alert (dimmed backdrop + animation) instead of an inline bar, mirroring the
+// music module's pattern.
+func (p *Page) confirmations(c *ui.Context, svc ui.Services) {
+	if p.confirm == nil {
+		return
+	}
+	p.confirmOpen = true
 	cf := p.confirm
-	ui.Column(c).Key("comic-confirm-bar").FillWidth().Padding(12, 16, 12, 16).Gap(core.Space8).
-		Background(t.Surface).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).
-		Transition(core.PanelTransition()).Children(func() {
-		core.Text(c, cf.title, core.TitleMedium).TextColor(t.Text)
-		core.Text(c, cf.detail, core.BodyMedium).TextColor(t.TextMuted)
-		ui.Row(c).FillWidth().Justify(ui.End).Gap(core.Space8).Children(func() {
-			c.Key("comic-confirm-no")
-			btnNo := textButton(c, "取消")
-			if btnNo.Clicked() {
-				p.confirm = nil
-				p.status = "已取消操作"
-			}
-			c.Key("comic-confirm-yes")
-			btnYes := core.FilledButton(c, "确认")
-			if btnYes.Clicked() {
-				action := cf.action
-				p.confirm = nil
+	choice := ui.AlertDialogWith(c, &p.confirmOpen, cf.title, cf.detail,
+		ui.AlertButton{Label: "取消"},
+		ui.AlertButton{Label: "确认", Destructive: true})
+	if !p.confirmOpen {
+		// Closed this frame (a button, Escape, or the backdrop).
+		p.confirm = nil
+		switch choice {
+		case 0:
+			p.status = "已取消操作"
+		case 1:
+			action := cf.action
+			if action != nil {
 				p.deferAction(action)
 			}
-		})
-	})
+		}
+	}
 }
 
 func (p *Page) selectSection(id sectionID, svc ui.Services) {
@@ -908,7 +923,7 @@ func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func(
 
 // emptyState renders "why it is empty + what to do next".
 func (p *Page) emptyState(c *ui.Context, t *ui.Theme, title, next string, actionLabel string, action func()) {
-	p.centeredMessage(c, t, "▤", title, next, actionLabel, action, false)
+	p.centeredMessage(c, t, nil, title, next, actionLabel, action, false)
 }
 
 func (p *Page) statusLine(c *ui.Context, t *ui.Theme) {

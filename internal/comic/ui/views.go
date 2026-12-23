@@ -46,7 +46,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	})
 	p.statusBar(c, t)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 16, 24, 16).Gap(core.Space12).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 			p.homeSearchBlock(c, t, svc)
 			if p.searched {
 				p.searchResultsView(c, t, svc)
@@ -110,7 +110,7 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).FillWidth().Gap(core.Space8).Children(func() {
 		sectionHeader(c, t, "搜索结果", nil)
 		if p.searchErr != "" {
-			p.centeredMessage(c, t, "⚠", "搜索失败："+p.searchErr,
+			p.centeredMessage(c, t, core.IconClose, "搜索失败："+p.searchErr,
 				"请检查源是否启用、URL 是否可访问，再重试。", "重试",
 				func() { p.runSearch(svc) }, true)
 			return
@@ -119,7 +119,7 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			core.Text(c, "源诊断："+d, core.BodySmall).TextColor(t.TextMuted)
 		}
 		if len(p.searchHits) == 0 {
-			p.centeredMessage(c, t, "⌕", "没有找到匹配的漫画",
+			p.centeredMessage(c, t, core.IconSearch, "没有找到匹配的漫画",
 				"换个关键词，或切换到其他源；也可以在源管理中导入更多 Venera 源。",
 				"打开源管理", func() { p.openScreen(screenSources, svc) }, false)
 			return
@@ -137,7 +137,7 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					{label: "打开", fn: func() { p.openDetailFromHit(h, svc) }},
 					{label: "加入收藏", fn: func() { p.collectSearchHit(h, svc) }},
 				}
-				p.posterCard(c, t, fmt.Sprintf("comic-search-hit-%d", idx), h.Title, sub, nil,
+				p.posterCard(c, t, fmt.Sprintf("comic-search-hit-%d", idx), h.Title, sub, p.cover(c, svc, h.Cover),
 					actions, func() { p.openDetailFromHit(h, svc) }, 0)
 			}
 		})
@@ -148,7 +148,7 @@ func (p *Page) homeHistoryCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	card := ui.Column(c).Key("comic-home-history-card").FillWidth().
 		Radius(core.RadiusLG).Background(t.Surface).Clip()
 	card.Children(func() {
-		cardHeader(c, t, "◷", "阅读历史", len(p.history), true, func() {
+		cardHeader(c, t, core.IconHistory, "阅读历史", len(p.history), true, func() {
 			clear := textButton(c, "清空历史")
 			if clear.Clicked() {
 				p.confirm = &confirmState{
@@ -157,7 +157,7 @@ func (p *Page) homeHistoryCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					action: func() { p.clearHistory(svc) },
 				}
 			}
-		}).Padding(12, 12, 8, 16)
+		}).Padding(core.Space12, core.Space12, core.Space8, core.Space16)
 		if len(p.history) == 0 {
 			ui.Column(c).FillWidth().Padding(0, 16, 14, 16).Children(func() {
 				core.Text(c, "还没有阅读记录", core.BodyMedium).TextColor(t.Text)
@@ -176,8 +176,9 @@ func (p *Page) homeHistoryCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			hist := h
 			idx := i
 			items = append(items, coverRowItem{
-				key:   fmt.Sprintf("comic-home-hist-%d", idx),
-				title: hist.Title,
+				key:      fmt.Sprintf("comic-home-hist-%d", idx),
+				title:    hist.Title,
+				coverSrc: p.cover(c, svc, hist.CoverURL),
 				subtitle: fmt.Sprintf("%s · 第 %d/%d 页",
 					hist.ChapterID, hist.Page, hist.PageCount),
 				open: func() { p.openDetailRef(hist.Ref, hist.Title, hist.CoverURL, hist.ChapterID, svc) },
@@ -190,7 +191,7 @@ func (p *Page) homeHistoryCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				},
 			})
 		}
-		ui.Column(c).FillWidth().Padding(0, 16, 16, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(0, core.Space16, core.Space16, core.Space16).Children(func() {
 			p.coverRow(c, t, 150, 110, items)
 		})
 	})
@@ -200,13 +201,13 @@ func (p *Page) homeFavoritesCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	card := ui.Column(c).Key("comic-home-favorites-card").FillWidth().
 		Radius(core.RadiusLG).Background(t.Surface).Clip()
 	card.Children(func() {
-		cardHeader(c, t, "★", "收藏夹", len(p.favs), true, func() {
+		cardHeader(c, t, core.IconStar, "收藏夹", len(p.favs), true, func() {
 			c.Key("comic-home-favorites-all")
 			all := textButton(c, fmt.Sprintf("查看全部 (%d)", len(p.favs)))
 			if all.Clicked() {
 				p.deferAction(func() { p.selectSection(secFavorites, svc) })
 			}
-		}).Padding(12, 12, 8, 16)
+		}).Padding(core.Space12, core.Space12, core.Space8, core.Space16)
 		if len(p.favs) == 0 {
 			ui.Column(c).FillWidth().Padding(0, 16, 14, 16).Children(func() {
 				core.Text(c, "还没有收藏的漫画", core.BodyMedium).TextColor(t.Text)
@@ -221,9 +222,10 @@ func (p *Page) homeFavoritesCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			fav := f
 			idx := i
 			items = append(items, coverRowItem{
-				key:   fmt.Sprintf("comic-home-fav-%d", idx),
-				title: fav.Title,
-				open:  func() { p.openDetailRef(fav.Ref, fav.Title, fav.CoverURL, "", svc) },
+				key:      fmt.Sprintf("comic-home-fav-%d", idx),
+				title:    fav.Title,
+				coverSrc: p.cover(c, svc, fav.CoverURL),
+				open:     func() { p.openDetailRef(fav.Ref, fav.Title, fav.CoverURL, "", svc) },
 				menu: func(m *ui.Menu) {
 					if m.Item("取消收藏").Chosen() {
 						p.showConfirm("取消收藏「"+fav.Title+"」？",
@@ -233,7 +235,7 @@ func (p *Page) homeFavoritesCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				},
 			})
 		}
-		ui.Column(c).FillWidth().Padding(0, 16, 16, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(0, core.Space16, core.Space16, core.Space16).Children(func() {
 			p.coverRow(c, t, 150, 110, items)
 		})
 	})
@@ -243,9 +245,9 @@ func (p *Page) homeLocalCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	card := ui.Column(c).Key("comic-home-local-card").FillWidth().
 		Radius(core.RadiusLG).Background(t.Surface).Clip()
 	card.Children(func() {
-		cardHeader(c, t, "▤", "本地漫画 · CBZ 导入", len(p.locals), true, nil).
-			Padding(12, 12, 8, 16)
-		ui.Column(c).FillWidth().Padding(0, 16, 16, 16).Gap(core.Space8).Children(func() {
+		cardHeader(c, t, core.IconBook, "本地漫画 · CBZ 导入", len(p.locals), true, nil).
+			Padding(core.Space12, core.Space12, core.Space8, core.Space16)
+		ui.Column(c).FillWidth().Padding(0, core.Space16, core.Space16, core.Space16).Gap(core.Space8).Children(func() {
 			core.Text(c, "输入 .cbz 文件路径并导入，解析后写入本地漫画库并投影到统一书架。",
 				core.BodySmall).TextColor(t.TextMuted)
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space8).Children(func() {
@@ -279,6 +281,7 @@ func (p *Page) homeLocalCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				items = append(items, coverRowItem{
 					key:      fmt.Sprintf("comic-local-%d", idx),
 					title:    loc.Title,
+					coverSrc: p.cover(c, svc, loc.CoverPath),
 					subtitle: fmt.Sprintf("本地 · %d 页", loc.PageCount),
 					open:     func() { p.openLocalDetail(loc, svc) },
 					menu: func(m *ui.Menu) {
@@ -300,9 +303,9 @@ func (p *Page) homeImageFavoritesCard(c *ui.Context, t *ui.Theme, svc ui.Service
 		BorderWidth(0).Radius(core.RadiusLG).Background(t.Surface).Padding(0).Clip().
 		AlignItems(ui.Stretch).Justify(ui.Start)
 	card = card.Children(func() {
-		ui.Column(c).FillWidth().Padding(12, 12, 12, 16).Children(func() {
-			cardHeader(c, t, "☆", "图片收藏", 0, false, func() {
-				core.Text(c, "›", core.TitleMedium).TextColor(t.TextMuted)
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space12, core.Space12, core.Space16).Children(func() {
+			cardHeader(c, t, core.IconImage, "图片收藏", 0, false, func() {
+				ui.Icon(c, core.IconChevron).FontSize(core.IconMD).TextColor(t.TextMuted)
 			})
 			ui.Box(c).Height(core.Space4)
 			core.Text(c, "阅读时收藏的单张图片", core.BodySmall).TextColor(t.TextMuted)
@@ -339,9 +342,9 @@ func (p *Page) homeSourceCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		BorderWidth(0).Radius(core.RadiusLG).Background(t.Surface).Padding(0).Clip().
 		AlignItems(ui.Stretch).Justify(ui.Start)
 	card = card.Children(func() {
-		ui.Column(c).FillWidth().Padding(12, 16).Children(func() {
-			cardHeader(c, t, "▤", "源管理", 0, false, func() {
-				core.Text(c, "›", core.TitleMedium).TextColor(t.TextMuted)
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16).Children(func() {
+			cardHeader(c, t, core.IconCloud, "源管理", 0, false, func() {
+				ui.Icon(c, core.IconChevron).FontSize(core.IconMD).TextColor(t.TextMuted)
 			})
 			ui.Box(c).Height(core.Space4)
 			core.Text(c, subtitle, core.BodySmall).TextColor(t.TextMuted)
@@ -361,8 +364,8 @@ func (p *Page) homeSourceCard(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						ui.Row(c).Key("comic-home-source-"+src.Key).
 							AlignItems(ui.Center).Gap(core.Space6).
 							Radius(core.RadiusSM).Background(t.SurfacePressed).
-							Padding(6, 10).Children(func() {
-							ui.Box(c).Size(8, 8).Radius(4).Background(dot)
+							Padding(core.Space6, core.Space10).Children(func() {
+							ui.Box(c).Size(8, 8).Radius(core.RadiusPill).Background(dot)
 							core.Text(c, name, core.LabelMedium).TextColor(t.Text).
 								MaxLines(1).MaxWidth(120)
 						})
@@ -381,7 +384,7 @@ func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.statusBar(c, t)
 	if len(p.favs) == 0 {
 		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			p.centeredMessage(c, t, "☆", "收藏还是空的",
+			p.centeredMessage(c, t, core.IconStar, "收藏还是空的",
 				"去主页搜索并点「收藏」，作品就会列在这里。",
 				"回到主页搜索", func() { p.selectSection(secHome, svc) }, false)
 		})
@@ -389,9 +392,9 @@ func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	}
 	ui.Column(c).Fill().Children(func() {
 		core.Text(c, fmt.Sprintf("共 %d 部", len(p.favs)), core.LabelLarge).
-			TextColor(t.TextMuted).Padding(8, 16, 8, 16)
+			TextColor(t.TextMuted).Padding(core.Space8, core.Space16, core.Space8, core.Space16)
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Padding(0, 16, 16, 16).Children(func() {
+			ui.Column(c).FillWidth().Padding(0, core.Space16, core.Space16, core.Space16).Children(func() {
 				cols := contentColumns(c, 190, 12, 32)
 				ui.Grid(c).Columns(cols).GapX(core.Space12).GapY(core.Space12).Children(func() {
 					for i, f := range p.favs {
@@ -402,7 +405,7 @@ func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							{label: "取消收藏", danger: true, fn: p.confirmUnfavorite(fav.Ref, fav.Title, svc)},
 						}
 						p.posterCard(c, t, fmt.Sprintf("comic-fav-row-%d", idx), fav.Title,
-							displaySource(fav.Ref.SourceName, p.sources), nil, actions,
+							displaySource(fav.Ref.SourceName, p.sources), p.cover(c, svc, fav.CoverURL), actions,
 							func() { p.openDetailRef(fav.Ref, fav.Title, fav.CoverURL, "", svc) }, 0)
 					}
 				})
@@ -413,7 +416,7 @@ func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 func (p *Page) sourceChips(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	scroll := ui.ScrollHorizontal(c).FillWidth().Height(48).AlignItems(ui.Center).
-		Padding(8, 16, 0, 16)
+		Padding(core.Space8, core.Space16, 0, core.Space16)
 	scroll.Children(func() {
 		first := true
 		for _, s := range enabledSources(p.sources) {
@@ -439,7 +442,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.statusBar(c, t)
 	if p.currentBrowseKeyLocked() == "" {
 		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			p.centeredMessage(c, t, "◎", "还没有可用的漫画源",
+			p.centeredMessage(c, t, core.IconExplore, "还没有可用的漫画源",
 				"发现页的内容来自源脚本的 explore 定义；先在源管理中导入并启用一个源。",
 				"打开源管理", func() { p.openScreen(screenSources, svc) }, false)
 		})
@@ -449,18 +452,18 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		p.sourceChips(c, t, svc)
 		if p.exploreErr != "" {
 			ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				p.centeredMessage(c, t, "⚠", "发现加载失败："+p.exploreErr,
+				p.centeredMessage(c, t, core.IconClose, "发现加载失败："+p.exploreErr,
 					"可重试或切换其他源。", "重试", func() { p.loadExplore(svc) }, true)
 			})
 			return
 		}
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Padding(8, 16, 24, 16).Gap(core.Space12).Children(func() {
+			ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 				for _, d := range p.searchDiag {
 					core.Text(c, "分区诊断："+d, core.BodySmall).TextColor(t.TextMuted)
 				}
 				if len(p.exploreGroups) == 0 {
-					p.centeredMessage(c, t, "◎", "当前源没有探索内容",
+					p.centeredMessage(c, t, core.IconExplore, "当前源没有探索内容",
 						"该源未提供 explore 分栏或返回为空；换一个源重试，或到主页搜索。",
 						"切换源", func() { p.cycleBrowseSource(svc) }, false)
 					return
@@ -476,7 +479,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 									core.BodySmall).TextColor(t.TextMuted)
 							}
 							if len(group.Comics) == 0 {
-								p.centeredMessage(c, t, "◎", "分区「"+group.Title+"」暂时没有漫画",
+								p.centeredMessage(c, t, core.IconExplore, "分区「"+group.Title+"」暂时没有漫画",
 									"可切换源，或稍后重试。", "切换源",
 									func() { p.cycleBrowseSource(svc) }, false)
 								return
@@ -499,7 +502,7 @@ func (p *Page) posterRow(c *ui.Context, t *ui.Theme, keyPrefix string, comics []
 				ui.Box(c).Width(core.Space12)
 			}
 			key := fmt.Sprintf("%s-%d", keyPrefix, idx)
-			p.posterCard(c, t, key, it.Title, it.Subtitle, nil, nil, func() {
+			p.posterCard(c, t, key, it.Title, it.Subtitle, p.cover(c, svc, it.Cover), nil, func() {
 				hit := searchHit{Summary: it, SourceKey: p.currentBrowseKeyLocked()}
 				p.openDetailFromHit(hit, svc)
 			}, 150)
@@ -512,7 +515,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.statusBar(c, t)
 	if p.currentBrowseKeyLocked() == "" {
 		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			p.centeredMessage(c, t, "▦", "还没有可用的漫画源",
+			p.centeredMessage(c, t, core.IconGrid, "还没有可用的漫画源",
 				"分类树来自源脚本的 category 定义；先在源管理中导入并启用一个源。",
 				"打开源管理", func() { p.openScreen(screenSources, svc) }, false)
 		})
@@ -522,21 +525,21 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		p.sourceChips(c, t, svc)
 		if p.catErr != "" {
 			ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				p.centeredMessage(c, t, "⚠", "分类加载失败："+p.catErr,
+				p.centeredMessage(c, t, core.IconClose, "分类加载失败："+p.catErr,
 					"可重试或切换源。", "重试", func() { p.loadCategories(svc) }, true)
 			})
 			return
 		}
 		if p.category == nil {
 			ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				p.centeredMessage(c, t, "▦", "当前源没有分类树",
+				p.centeredMessage(c, t, core.IconGrid, "当前源没有分类树",
 					"可以切换到其他源看看，或到发现页浏览探索分栏。",
 					"切换源", func() { p.cycleBrowseSource(svc) }, false)
 			})
 			return
 		}
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Padding(8, 16, 24, 16).Gap(core.Space8).Children(func() {
+			ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).Gap(core.Space8).Children(func() {
 				for pi, part := range p.category.Parts {
 					pt := part
 					pIdx := pi
@@ -561,7 +564,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				if p.catSelected != nil {
 					sectionHeader(c, t, "分类结果："+p.catSelected.Name, nil)
 					if len(p.catComics) == 0 {
-						p.centeredMessage(c, t, "⌕", "这个分类下没有漫画",
+						p.centeredMessage(c, t, core.IconSearch, "这个分类下没有漫画",
 							"换一个分类，或切换源重试。", "", nil, false)
 						return
 					}
@@ -571,7 +574,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							it := item
 							idx := ci
 							key := fmt.Sprintf("comic-cat-hit-%d", idx)
-							p.posterCard(c, t, key, it.Title, it.Subtitle, nil, nil, func() {
+							p.posterCard(c, t, key, it.Title, it.Subtitle, p.cover(c, svc, it.Cover), nil, func() {
 								hit := searchHit{Summary: it, SourceKey: p.currentBrowseKeyLocked()}
 								p.openDetailFromHit(hit, svc)
 							}, 0)
@@ -604,7 +607,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.statusBar(c, t)
 	if p.detailErr != "" {
 		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			p.centeredMessage(c, t, "⚠", "详情加载失败",
+			p.centeredMessage(c, t, core.IconClose, "详情加载失败",
 				p.detailErr+"。请检查源是否可用后重试。", "重试",
 				func() { p.reloadDetail(svc) }, true)
 		})
@@ -616,7 +619,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	}
 	det := p.detail
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 16, 24, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).Children(func() {
 			// Header: cover 128x184 r20 + headlineSmall title + source line.
 			ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(core.Space16).Children(func() {
 				if p.detailCoverSrc != nil {
@@ -635,7 +638,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					if sourceName != "" {
 						ui.Box(c).Height(core.Space6)
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space4).Children(func() {
-							ui.Text(c, "◎").FontSize(14).TextColor(t.TextMuted).LineHeight(1)
+							ui.Icon(c, core.IconCloud).FontSize(core.IconSM).TextColor(t.TextMuted)
 							core.Text(c, "来源："+displaySource(sourceName, p.sources),
 								core.LabelMedium).TextColor(t.TextMuted).MaxLines(1)
 						})
@@ -676,8 +679,8 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Box(c).Height(core.Space12)
 				ui.Row(c).FillWidth().Children(func() {
 					ui.Row(c).Radius(core.RadiusMD).Background(t.SurfacePressed).
-						Padding(8, 12).AlignItems(ui.Center).Gap(core.Space8).Children(func() {
-						ui.Text(c, "◷").FontSize(18).TextColor(t.TextMuted).LineHeight(1)
+						Padding(core.Space8, core.Space12).AlignItems(ui.Center).Gap(core.Space8).Children(func() {
+						ui.Icon(c, core.IconHistory).FontSize(core.IconSM).TextColor(t.TextMuted)
 						core.Text(c, fmt.Sprintf("上次阅读：%s 第 %d/%d 页",
 							p.detailProgress.ChapterID, p.detailProgress.Page, p.detailProgress.PageCount),
 							core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
@@ -742,7 +745,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 			ui.Box(c).Height(core.Space8)
 			if len(det.Chapters) == 0 {
-				ui.Column(c).Padding(16, 0).Children(func() {
+				ui.Column(c).Padding(core.Space16, 0).Children(func() {
 					core.Text(c, "暂无章节", core.BodyMedium).TextColor(t.TextMuted)
 				})
 				return
@@ -763,7 +766,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					ch := det.Chapters[idx]
 					c.Key(fmt.Sprintf("comic-chapter-%d", idx))
 					cell := ui.Button(c, "").FillWidth().Height(48).BorderWidth(0).
-						Radius(core.RadiusMD).Background(t.SurfacePressed).Padding(0, 12).
+						Radius(core.RadiusMD).Background(t.SurfacePressed).Padding(0, core.Space12).
 						AlignItems(ui.Center).Justify(ui.Center)
 					cell = cell.Children(func() {
 						core.Text(c, ch.Title, core.BodyMedium).TextColor(t.Text).
@@ -782,7 +785,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	r := p.reader
 	if r == nil {
 		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			p.centeredMessage(c, t, "▤", "阅读器没有可显示的章节", "", "返回详情",
+			p.centeredMessage(c, t, core.IconBook, "阅读器没有可显示的章节", "", "返回详情",
 				func() { p.backToDetail(svc) }, false)
 		})
 		return
@@ -798,11 +801,22 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			if back.Clicked() {
 				p.deferAction(func() { p.backToDetail(svc) })
 			}
-			core.Text(c, r.title+" · "+ch.Title, core.TitleMedium).TextColor(t.Text).
+			scale := p.readerFontScale()
+			ui.Text(c, r.title+" · "+ch.Title).
+				FontSize(core.TitleMedium.Size * scale).Bold().TextColor(t.Text).
 				Grow(1).MaxLines(1)
-			core.Text(c, fmt.Sprintf("第 %d / %d 页", r.pageIndex+1, len(r.pages)),
-				core.LabelMedium).TextColor(t.TextMuted).
+			ui.Text(c, fmt.Sprintf("第 %d / %d 页", r.pageIndex+1, len(r.pages))).
+				FontSize(core.LabelMedium.Size * scale).TextColor(t.TextMuted).
 				ContentTransition(ui.ContentTransition{Numeric: true})
+			c.Key("comic-reader-settings")
+			gear := ui.Button(c, "").BorderWidth(0).Radius(core.RadiusPill).Padding(core.Space8).
+				Background(ui.Transparent).Tooltip("阅读设置").Label("阅读设置")
+			gear = gear.Children(func() {
+				ui.Icon(c, core.IconSettings).FontSize(core.IconMD).TextColor(t.TextMuted)
+			})
+			if gear.Clicked() {
+				p.readerSettingsOpen = true
+			}
 			c.Key("comic-reader-image-fav")
 			label := "收藏本页"
 			if p.imageFavored {
@@ -815,18 +829,18 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 		p.statusBar(c, t)
 		if len(r.pages) > 0 {
-			ui.Column(c).FillWidth().Padding(0, 12, 0, 12).Children(func() {
-				ui.Row(c).Key("comic-reader-progress-track").FillWidth().Height(4).Radius(2).
+			ui.Column(c).FillWidth().Padding(0, core.Space12, 0, core.Space12).Children(func() {
+				ui.Row(c).Key("comic-reader-progress-track").FillWidth().Height(4).Radius(core.RadiusPill).
 					Background(t.SurfacePressed).Children(func() {
 					bar := ui.Box(c).Key("comic-reader-progress-bar").Height(4)
 					pct := core.AnimatedValue(bar, "comic-reader-progress",
 						float32(r.pageIndex+1)/float32(len(r.pages))*100)
-					bar.WidthPercent(pct).Radius(2).Background(t.Accent)
+					bar.WidthPercent(pct).Radius(core.RadiusPill).Background(t.Accent)
 				})
 			})
 		}
 		if p.progressErr != "" {
-			ui.Row(c).FillWidth().Padding(2, 16).Children(func() {
+			ui.Row(c).FillWidth().Padding(core.Space2, core.Space16).Children(func() {
 				core.Text(c, "进度写入失败："+p.progressErr+"。请检查存储目录是否可写。",
 					core.BodySmall).TextColor(t.Danger)
 			})
@@ -837,13 +851,21 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					func() { p.startReaderPage(svc) })
 			})
 		} else if p.imageSrc != nil {
-			ui.Column(c).Fill().Center().Padding(0, 16).Children(func() {
-				ui.Image(c, p.imageSrc).Key("comic-reader-image").MaxWidth(960).
-					Fit(ui.Contain).ContentTransition(ui.ContentTransition{})
+			bg := p.readerBackground(t)
+			ui.Column(c).Fill().Background(bg).Children(func() {
+				ui.Column(c).Fill().Center().Padding(0, core.Space16).Children(func() {
+					ui.Image(c, p.imageSrc).Key("comic-reader-image").MaxWidth(960).
+						Fit(ui.Contain).ContentTransition(ui.ContentTransition{})
+				})
+				if p.readerCfg.turn == 1 {
+					// Tap-to-turn: left third goes back, right third goes forward.
+					p.readerTapZone(c, "comic-reader-tap-prev", 0, 0, -1, svc)
+					p.readerTapZone(c, "comic-reader-tap-next", 1, 0, 1, svc)
+				}
 			})
 		} else if len(r.pages) == 0 && !p.active {
 			ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				p.centeredMessage(c, t, "▤", "这一章没有图片",
+				p.centeredMessage(c, t, core.IconImage, "这一章没有图片",
 					"换一章试试，或到源管理查看该源诊断；本地漫画请确认文件仍在目录内。",
 					"重试", func() { p.startReaderPage(svc) }, false)
 			})
@@ -895,7 +917,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	})
 	p.statusBar(c, t)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 16, 24, 16).Gap(core.Space12).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 			if len(p.loadFailures) > 0 {
 				ui.Column(c).Key("comic-source-load-failures").FillWidth().
 					Gap(core.Space4).Padding(core.Space12).Radius(core.RadiusMD).
@@ -913,7 +935,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			ui.Column(c).FillWidth().Padding(core.Space12).Radius(core.RadiusLG).
 				Background(t.Accent.Mix(t.Background, 0.80)).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space8).Children(func() {
-					ui.Text(c, "＋").FontSize(18).TextColor(t.Text).LineHeight(1)
+					ui.Icon(c, core.IconAdd).FontSize(core.IconMD).TextColor(t.Text)
 					core.Text(c, "从 URL 导入 Venera 源", core.TitleSmall).TextColor(t.Text)
 				})
 				ui.Box(c).Height(core.Space10)
@@ -939,26 +961,26 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				}
 			})
 			if len(p.sources) == 0 {
-				p.centeredMessage(c, t, "▤", "还没有导入漫画源",
+				p.centeredMessage(c, t, core.IconCloud, "还没有导入漫画源",
 					"在上方填入 Venera 源脚本 URL 点「从 URL 导入」；也可以到设置页导入本地 CBZ。",
 					"打开设置", func() { p.openScreen(screenSettings, svc) }, false)
 				return
 			}
 			ui.Box(c).Height(core.Space4)
 			core.Text(c, fmt.Sprintf("已导入 %d 个来源", len(p.sources)), core.LabelLarge).
-				TextColor(t.TextMuted).Padding(0, 4)
+				TextColor(t.TextMuted).Padding(0, core.Space4)
 			for i, s := range p.sources {
 				src := s
 				idx := i
 				tile := ui.Column(c).Key(fmt.Sprintf("comic-source-row-%d", idx)).FillWidth().
 					Radius(core.RadiusLG).Background(t.Surface).Clip()
 				tile.Children(func() {
-					ui.Column(c).FillWidth().Padding(8, 4, 8, 12).Gap(core.Space6).Children(func() {
+					ui.Column(c).FillWidth().Padding(core.Space8, core.Space4, core.Space8, core.Space12).Gap(core.Space6).Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space12).Children(func() {
-							avatar := ui.Column(c).Size(40, 40).Radius(20).
+							avatar := ui.Column(c).Size(40, 40).Radius(core.RadiusPill).
 								Background(t.Accent.Mix(t.Background, 0.80)).Center()
 							avatar.Children(func() {
-								ui.Text(c, "▤").FontSize(20).TextColor(t.Text).LineHeight(1)
+								ui.Icon(c, core.IconCloud).FontSize(core.IconMD).TextColor(t.Text)
 							})
 							ui.Column(c).Grow(1).Children(func() {
 								name := src.Name
@@ -980,7 +1002,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							})
 							c.Key(fmt.Sprintf("comic-source-delete-%d", idx))
 							deleteBtn := ui.Button(c, "删除").BorderWidth(1).BorderColor(t.Border).
-								Radius(core.RadiusPill).Padding(6, 12).
+								Radius(core.RadiusPill).Padding(core.Space6, core.Space12).
 								FontSize(core.LabelLarge.Size).TextColor(t.Danger).
 								Background(ui.Transparent)
 							if deleteBtn.Clicked() {
@@ -1009,7 +1031,7 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.pageBar(c, t, "漫画设置", func() { p.back(svc) }, nil)
 	p.statusBar(c, t)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 16, 24, 16).Gap(core.Space8).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).Gap(core.Space8).Children(func() {
 			c.Key("comic-settings-sources")
 			sourcesBtn := outlinedButton(c, "源管理（导入 / 启用 / 诊断）").FillWidth()
 			if sourcesBtn.Clicked() {
@@ -1051,7 +1073,7 @@ func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.statusBar(c, t)
 	if len(p.imageFavs) == 0 {
 		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			p.centeredMessage(c, t, "☆", "还没有收藏的图片",
+			p.centeredMessage(c, t, core.IconImage, "还没有收藏的图片",
 				"打开漫画进入阅读器，翻到喜欢的那页后点「收藏本页」。",
 				"回到主页", func() { p.selectSection(secHome, svc) }, false)
 		})
@@ -1076,7 +1098,7 @@ func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					idx := i
 					ui.Column(c).Key(fmt.Sprintf("comic-image-fav-%d", idx)).FillWidth().Children(func() {
 						ui.Column(c).FillWidth().Height(cardH).Children(func() {
-							comicCover(c, t, fav.ComicTitle, nil, 0, coverH, core.RadiusMD, false)
+							comicCover(c, t, fav.ComicTitle, p.cover(c, svc, fav.CoverURL), 0, coverH, core.RadiusMD, false)
 							ui.Box(c).Height(core.Space6)
 							core.Text(c, fav.ComicTitle, core.BodySmall).TextColor(t.Text).MaxLines(1)
 							chapter := fav.ChapterTitle

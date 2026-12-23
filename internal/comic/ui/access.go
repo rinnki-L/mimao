@@ -7,6 +7,7 @@ import (
 	"github.com/rinnki-L/mimao/internal/comic/data"
 	"github.com/rinnki-L/mimao/internal/comic/engine"
 	"github.com/rinnki-L/mimao/internal/comic/request"
+	"github.com/rinnki-L/mimao/internal/core"
 )
 
 // Package comic imports comicui for Module.View, so comicui must not import
@@ -111,6 +112,11 @@ func (a moduleAccess) searchHistory() *data.SearchHistoryService {
 
 func (a moduleAccess) db() *data.DB {
 	v, _ := a.field("DB").(*data.DB)
+	return v
+}
+
+func (a moduleAccess) store() *core.Store {
+	v, _ := a.field("Store").(*core.Store)
 	return v
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/rinnki-L/mimao/internal/comic/data"
 	"github.com/rinnki-L/mimao/internal/comic/engine"
 	"github.com/rinnki-L/mimao/internal/comic/request"
+	"github.com/rinnki-L/mimao/internal/core"
 )
 
 func (p *Page) confirmUnfavorite(ref data.Ref, title string, svc ui.Services) func() {
@@ -729,6 +730,16 @@ func decodeRemoteImage(ctx context.Context, m moduleAccess, rawURL string, heade
 }
 
 func fetchPageImage(ctx context.Context, m moduleAccess, img engine.ImageRef) (ui.ImageSource, error) {
+	raw, err := fetchImageBytes(ctx, m, img)
+	if err != nil {
+		return nil, err
+	}
+	return ui.DecodeBitmapScaled(raw, 2048)
+}
+
+// fetchImageBytes fetches an image's raw bytes through the module's shared
+// cookie-jar client (http/https) or reads it from disk (local files).
+func fetchImageBytes(ctx context.Context, m moduleAccess, img engine.ImageRef) ([]byte, error) {
 	var raw []byte
 	var err error
 	if strings.HasPrefix(img.URL, "http://") || strings.HasPrefix(img.URL, "https://") {
@@ -749,5 +760,25 @@ func fetchPageImage(ctx context.Context, m moduleAccess, img engine.ImageRef) (u
 	if len(raw) == 0 {
 		return nil, fmt.Errorf("图片内容为空")
 	}
-	return ui.DecodeBitmapScaled(raw, 2048)
+	return raw, nil
+}
+
+// coverStore returns the lazily-created cover image cache.
+func (p *Page) coverStore() *core.ImageStore {
+	p.coversOnce.Do(func() { p.covers = core.NewImageStore() })
+	return p.covers
+}
+
+// cover resolves a real cover image for url through the off-thread ImageStore.
+// It returns the cached bitmap, or nil while a one-time background load runs
+// (which calls svc.Invalidate when done). Empty url yields nil so callers keep
+// the gradient placeholder.
+func (p *Page) cover(c *ui.Context, svc ui.Services, url string) ui.ImageSource {
+	if url == "" {
+		return nil
+	}
+	cs := p.coverStore()
+	return cs.Cover(url, func() ([]byte, error) {
+		return fetchImageBytes(context.Background(), p.m, engine.ImageRef{URL: url})
+	}, svc.Invalidate)
 }

@@ -165,17 +165,19 @@ func TestFourSectionSwitchAndSidebarModes(t *testing.T) {
 		t.Fatalf("did not return to home: %v", tester.Texts())
 	}
 
-	// Narrow window: 84px rail shows glyphs only.
+	// Narrow window: 84px rail shows icons only. Destination text is hidden
+	// visually but each destination keeps an accessible name (the icon button
+	// is labeled), so navigation is still reachable by that name.
 	tester.SetSize(600, 720)
 	tester.Frame()
-	if tester.HasText("设置") || tester.HasText("分类") || !tester.HasText("★") || !tester.HasText("⌂") {
-		t.Fatalf("narrow rail should hide labels: %v", tester.Texts())
+	if tester.HasText("★") || tester.HasText("⌂") {
+		t.Fatalf("narrow rail should not render Unicode glyphs: %v", tester.Texts())
 	}
-	click(t, tester, "★")
+	click(t, tester, "收藏")
 	if !tester.HasText("收藏还是空的") {
 		t.Fatalf("narrow navigation failed: %v", tester.Texts())
 	}
-	click(t, tester, "⌂")
+	click(t, tester, "主页")
 	if !tester.HasText("搜索漫画") {
 		t.Fatalf("narrow home navigation failed: %v", tester.Texts())
 	}
@@ -385,6 +387,48 @@ func TestSourceImportToggleAndCBZImport(t *testing.T) {
 	entries, _ := m.Store.ListMediaEntries(context.Background(), core.MediaComic)
 	if len(entries) != 1 || entries[0].SourceName != data.LocalSource {
 		t.Fatalf("local comic not projected: %+v", entries)
+	}
+}
+
+func TestReaderSettingsPanel(t *testing.T) {
+	m, page, tester := newTestUI(t, true)
+
+	// Reach the reader: search → open detail → start reading.
+	if err := tester.Click("搜索关键词"); err != nil {
+		t.Fatalf("focus search: %v", err)
+	}
+	tester.Type("测试")
+	tester.Frame()
+	click(t, tester, "搜索")
+	frameAfter(t, page, tester)
+	click(t, tester, "打开")
+	frameAfter(t, page, tester)
+	click(t, tester, "开始阅读")
+	frameAfter(t, page, tester)
+	if !tester.HasText("第 1 / 2 页") {
+		t.Fatalf("reader not loaded: %v", tester.Texts())
+	}
+
+	// The gear opens the MD3 modal settings panel.
+	click(t, tester, "阅读设置")
+	if !tester.HasText("字号") || !tester.HasText("背景") || !tester.HasText("翻页方式") {
+		t.Fatalf("reader settings panel missing: %v", tester.Texts())
+	}
+
+	// Change the background and confirm it is persisted through app_settings.
+	click(t, tester, "黑色")
+	frameAfter(t, page, tester)
+	if v, ok, err := m.Store.GetSetting("comic.reader.background"); err != nil || !ok || v != "2" {
+		t.Fatalf("background setting not persisted: %q %v %v", v, ok, err)
+	}
+
+	// Close returns to the reader.
+	click(t, tester, "关闭")
+	if tester.HasText("字号") {
+		t.Fatalf("settings panel did not close: %v", tester.Texts())
+	}
+	if !tester.HasText("第 1 / 2 页") {
+		t.Fatalf("reader lost after closing settings: %v", tester.Texts())
 	}
 }
 
