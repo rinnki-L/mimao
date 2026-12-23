@@ -118,19 +118,25 @@ func (s *Shell) refreshEntries() {
 }
 
 func (s *Shell) themeFor(c *ui.Context) *ui.Theme {
-	var t *ui.Theme
+	dark := false
 	switch s.themeMode {
 	case 1:
-		t = ui.LightTheme()
+		dark = false
 	case 2:
-		t = ui.DarkTheme()
+		dark = true
 	default:
-		t = c.Theme()
+		dark = c.Theme().Dark
 	}
-	if s.seed != "" && s.seed != "system" {
-		t = t.WithAccent(core.AccentFor(s.seed))
+	// Seed follows lib/shell/app.dart: a named palette, or the system accent
+	// when "system". Fall back to violet when the desktop exposes none.
+	seed := core.AccentFor(s.seed)
+	if s.seed == "system" || s.seed == "" {
+		seed = c.Preferences().Accent
+		if seed.A == 0 {
+			seed = core.AccentFor("violet")
+		}
 	}
-	return t
+	return core.BuildMimaoTheme(seed, dark)
 }
 
 // navButton renders a button with motion-driven hover/press feedback.
