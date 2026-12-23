@@ -20,7 +20,7 @@ func (p *Page) searchView(c *ui.Context) {
 		panel := core.MD3TonalCard(c, "search-panel", w, 8, t.Accent).MinHeight(150)
 		panel.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				field := ui.TextInput(c, &p.searchInput).Placeholder("搜索歌曲、歌手、专辑").Label("搜索输入框")
+				field := core.MD3FilledField(c, &p.searchInput).Placeholder("搜索歌曲、歌手、专辑").Label("搜索输入框")
 				if field.Submitted() {
 					p.startSearch(svcOf(c), p.searchInput)
 				}

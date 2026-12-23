@@ -140,7 +140,7 @@ func (s *Shell) themeFor(c *ui.Context) *ui.Theme {
 func navButton(c *ui.Context, label string, primary bool, onClick func()) {
 	var e ui.Element
 	if primary {
-		e = ui.PrimaryButton(c, label)
+		e = core.MD3FilledButton(c, label)
 	} else {
 		e = ui.Button(c, label)
 	}
@@ -247,7 +247,7 @@ func (s *Shell) homeView(c *ui.Context) {
 				}
 				hero = hero.MinHeight(230)
 				hero.Children(func() {
-					ui.Row(c).Children(func() { ui.Badge(c, "MATERIAL YOU · 本地优先") })
+					ui.Row(c).Children(func() { core.MD3Chip(c, "MATERIAL YOU · 本地优先") })
 					ui.Text(c, "本地媒体聚合").FontSize(30).Bold()
 					ui.Text(c, "漫画 · 音乐 · 小说，全部本地运行；进度与收藏汇入同一张书架。").
 						TextColor(t.TextMuted)
@@ -415,14 +415,14 @@ func (s *Shell) libraryView(c *ui.Context) {
 					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, entry.Title).FontSize(17).Bold().Grow(1)
 						if entry.Starred {
-							ui.Badge(c, "已收藏")
+							core.MD3Chip(c, "已收藏")
 						}
 					})
 					ui.Text(c, fmt.Sprintf("%s · %s", entry.MediaType, entry.SourceName)).
 						FontSize(12).TextColor(t.TextMuted)
 					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 						if entry.ProgressText != "" {
-							ui.Badge(c, entry.ProgressText)
+							core.MD3Chip(c, entry.ProgressText)
 						}
 						ui.Spacer(c).FillEqually()
 						if !entry.LastOpenedAt.IsZero() {

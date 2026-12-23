@@ -827,7 +827,7 @@ func (p *Page) feedbackBar(c *ui.Context, t *ui.Theme) {
 				})
 				core.ApplyInteraction(cancel, cancel.Hovered(), cancel.Pressed())
 				c.Key("novel-confirm-ok")
-				ok := ui.PrimaryButton(c, "确认").OnClick(func() {
+				ok := core.MD3FilledButton(c, "确认").OnClick(func() {
 					p.mu.Lock()
 					cf := p.confirm
 					p.confirm = nil
@@ -923,7 +923,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				item := it
 				selected := p.navSelected(item)
 				c.Key("novel-nav-" + item.key)
-				btn := ui.Button(c, "").FillWidth().Height(48).BorderWidth(1).BorderColor(t.Border).Radius(14).
+				btn := ui.Button(c, "").FillWidth().Height(48).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusMD).
 					PaddingX(10).OnClick(func() { p.selectSection(item.id, svc) })
 				tileBG := t.Background
 				if selected {
@@ -931,7 +931,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				}
 				btn = btn.Background(core.AnimatedColor(btn, "nav-tile-bg", tileBG))
 				btn = btn.Children(func() {
-					pill := ui.Column(c).Width(44).Height(32).Center().Radius(16)
+					pill := ui.Column(c).Width(44).Height(32).Center().Radius(core.RadiusPill)
 					pill.Children(func() {
 						fg := t.TextMuted
 						if selected {
@@ -951,7 +951,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			ui.Spacer(c).FillEqually()
 			ui.Divider(c).BorderColor(t.Border)
 			c.Key("novel-nav-sources")
-			sourcesBtn := ui.Button(c, "书源管理").FillWidth().Height(44).BorderWidth(1).BorderColor(t.Border).Radius(14).
+			sourcesBtn := ui.Button(c, "书源管理").FillWidth().Height(44).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusMD).
 				Background(t.Background).OnClick(func() { p.openScreen(screenSources, svc) })
 			core.ApplyInteraction(sourcesBtn, sourcesBtn.Hovered(), sourcesBtn.Pressed())
 		})
@@ -968,7 +968,7 @@ func (p *Page) bottomNav(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				item := it
 				selected := p.navSelected(item)
 				c.Key("novel-bottom-" + item.key)
-				btn := ui.Button(c, "").FillEqually().Height(48).BorderWidth(1).BorderColor(t.Border).Radius(14).
+				btn := ui.Button(c, "").FillEqually().Height(48).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusMD).
 					OnClick(func() { p.selectSection(item.id, svc) })
 				bg := t.Background
 				if selected {

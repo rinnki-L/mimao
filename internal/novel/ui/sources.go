@@ -288,7 +288,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			c.Key("novel-sources-import-input")
 			ui.TextArea(c, &p.sourceImportText).Label("书源 JSON").Height(120).FillWidth()
 			c.Key("novel-sources-import-btn")
-			importBtn := ui.PrimaryButton(c, "导入书源").OnClick(func() { p.importSources(svc) })
+			importBtn := core.MD3FilledButton(c, "导入书源").OnClick(func() { p.importSources(svc) })
 			core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
 		})
 
@@ -395,7 +395,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					validateBtn := ui.Button(c, "校验").OnClick(func() { p.validateSourceEdit(svc) })
 					core.ApplyInteraction(validateBtn, validateBtn.Hovered(), validateBtn.Pressed())
 					c.Key("novel-source-editor-save")
-					saveBtn := ui.PrimaryButton(c, "保存").OnClick(func() { p.saveSourceEdit(svc) })
+					saveBtn := core.MD3FilledButton(c, "保存").OnClick(func() { p.saveSourceEdit(svc) })
 					core.ApplyInteraction(saveBtn, saveBtn.Hovered(), saveBtn.Pressed())
 				})
 			})

@@ -517,7 +517,7 @@ func (p *Page) readerBody(c *ui.Context, t *ui.Theme, r *readerState, eff reader
 					TextColor(t.TextMuted)
 				ui.Row(c).Gap(8).Wrap().Children(func() {
 					c.Key("novel-reader-missing-retry")
-					retry := ui.PrimaryButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
+					retry := core.MD3FilledButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
 					core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
 					c.Key("novel-reader-missing-import")
 					importBtn := ui.Button(c, "打开本地书导入").OnClick(func() { p.openScreen(screenLocal, svc) })
@@ -540,7 +540,7 @@ func (p *Page) readerBody(c *ui.Context, t *ui.Theme, r *readerState, eff reader
 					TextColor(t.TextMuted)
 				ui.Row(c).Gap(8).Wrap().Children(func() {
 					c.Key("novel-reader-retry")
-					retry := ui.PrimaryButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
+					retry := core.MD3FilledButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
 					core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
 					c.Key("novel-reader-error-sources")
 					sourcesBtn := ui.Button(c, "打开书源管理").OnClick(func() { p.openScreen(screenSources, svc) })

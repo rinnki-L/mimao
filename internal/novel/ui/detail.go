@@ -121,7 +121,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					ui.Text(c, "下一步：确认书源已启用且网络可访问；本地书请确认文件仍存在。").TextColor(t.TextMuted)
 					ui.Row(c).Wrap().Gap(8).Children(func() {
 						c.Key("novel-detail-retry")
-						retry := ui.PrimaryButton(c, "重试").OnClick(func() { p.openDetail(p.detailRef, p.detailTitle, svc) })
+						retry := core.MD3FilledButton(c, "重试").OnClick(func() { p.openDetail(p.detailRef, p.detailTitle, svc) })
 						core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
 						c.Key("novel-detail-error-sources")
 						sourcesBtn := ui.Button(c, "打开书源管理").OnClick(func() { p.openScreen(screenSources, svc) })
@@ -182,7 +182,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					readLabel = fmt.Sprintf("继续阅读（第 %d 章）", idx+1)
 				}
 				c.Key("novel-detail-read")
-				readBtn := ui.PrimaryButton(c, readLabel).Disabled(len(d.Chapters) == 0).OnClick(func() {
+				readBtn := core.MD3FilledButton(c, readLabel).Disabled(len(d.Chapters) == 0).OnClick(func() {
 					if len(d.Chapters) == 0 {
 						p.setError("这本书没有可阅读的章节：请刷新详情或检查书源目录规则", svc)
 						return

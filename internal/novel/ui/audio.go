@@ -51,10 +51,10 @@ func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		searchCard.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				c.Key("novel-audio-input")
-				ui.TextInput(c, &p.audioQuery).Label("搜索书名").Placeholder("输入书名或主播").
+				core.MD3FilledField(c, &p.audioQuery).Label("搜索书名").Placeholder("输入书名或主播").
 					FillEqually().OnSubmit(func() { p.runAudioSearch(svc) })
 				c.Key("novel-audio-search")
-				btn := ui.PrimaryButton(c, "搜索").OnClick(func() { p.runAudioSearch(svc) })
+				btn := core.MD3FilledButton(c, "搜索").OnClick(func() { p.runAudioSearch(svc) })
 				core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 			})
 		})
@@ -136,7 +136,7 @@ func (p *Page) audioResults(c *ui.Context, t *ui.Theme, w float32, svc ui.Servic
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, b.Title).Bold().Grow(1)
 				if b.SourceName != "" {
-					ui.Badge(c, b.SourceName)
+					core.MD3Chip(c, b.SourceName)
 				}
 			})
 			sub := b.Author
@@ -243,7 +243,7 @@ func (p *Page) audioPlayerBar(c *ui.Context, t *ui.Theme, w float32, svc ui.Serv
 			if snap.Playing {
 				label = "暂停"
 			}
-			toggle := ui.PrimaryButton(c, label).OnClick(func() {
+			toggle := core.MD3FilledButton(c, label).OnClick(func() {
 				go func() {
 					if pl := p.m.audioPlayer(); pl != nil {
 						_ = pl.Toggle(context.Background())

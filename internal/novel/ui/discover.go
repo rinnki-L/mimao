@@ -41,10 +41,10 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		searchCard.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				c.Key("novel-discover-input")
-				ui.TextInput(c, &p.discoverQuery).Label("搜索书名").Placeholder("输入书名或作者").
+				core.MD3FilledField(c, &p.discoverQuery).Label("搜索书名").Placeholder("输入书名或作者").
 					FillEqually().OnSubmit(func() { p.runSearch(svc) })
 				c.Key("novel-discover-search")
-				ui.PrimaryButton(c, "搜索").OnClick(func() { p.runSearch(svc) })
+				core.MD3FilledButton(c, "搜索").OnClick(func() { p.runSearch(svc) })
 			})
 		})
 
@@ -147,7 +147,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				}
 				ui.Row(c).Wrap().Gap(8).Children(func() {
 					c.Key(fmt.Sprintf("novel-merged-detail-%d", idx))
-					detailBtn := ui.PrimaryButton(c, "查看详情").OnClick(func() { p.openDetail(book.Ref(), book.Title, svc) })
+					detailBtn := core.MD3FilledButton(c, "查看详情").OnClick(func() { p.openDetail(book.Ref(), book.Title, svc) })
 					core.ApplyInteraction(detailBtn, detailBtn.Hovered(), detailBtn.Pressed())
 					c.Key(fmt.Sprintf("novel-merged-collect-%d", idx))
 					collectBtn := ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(book, svc) })

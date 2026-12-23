@@ -230,7 +230,6 @@ func (p *Page) View(c *ui.Context) {
 	p.services = c.Services()
 	p.drain()
 	p.ensureInitialLoads(c.Services())
-	t := c.Theme()
 	w, _ := c.Size()
 	ui.Row(c).Fill().Gap(core.MD3Gap).Padding(4).Children(func() {
 		p.sidebar(c, w)
@@ -240,17 +239,10 @@ func (p *Page) View(c *ui.Context) {
 				ui.Column(c).Key(p.contentKey()).FillWidth().Gap(core.MD3Gap).
 					Transition(core.PageTransition()).Children(func() {
 					if p.statusNote != "" {
-						note := core.MD3TonalCard(c, "music-status-note", w, 0, t.Accent).
-							FillWidth().Padding(10, 14).Transition(core.PanelTransition())
-						note.Children(func() {
-							ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, p.statusNote).TextColor(t.TextMuted)
-								ui.Spacer(c).FillEqually()
-								if ui.Button(c, "知道了").Clicked() {
-									p.statusNote = ""
-								}
-							})
-						})
+						core.MD3Snackbar(c, p.statusNote, "知道了", func() {
+							p.statusNote = ""
+							p.services.Invalidate()
+						}).Transition(core.PanelTransition())
 					}
 					p.content(c)
 				})
@@ -622,7 +614,7 @@ func (p *Page) songRow(c *ui.Context, w float32, span int, key string, song mode
 	card.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
 			ui.Text(c, song.Title).Bold()
-			ui.Badge(c, qualityTag(song))
+			core.MD3Chip(c, qualityTag(song))
 			ui.Spacer(c).FillEqually()
 			if song.DurationMs != nil {
 				ui.Text(c, formatDuration(time.Duration(*song.DurationMs)*time.Millisecond)).

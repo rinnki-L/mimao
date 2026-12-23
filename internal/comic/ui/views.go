@@ -72,10 +72,10 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 				ui.Text(c, "搜索漫画").Bold()
 				ui.Row(c).FillWidth().Gap(8).Children(func() {
 					c.Key("comic-search-input")
-					ui.TextInput(c, &p.query).FillEqually().Label("搜索关键词").OnSubmit(
+					core.MD3FilledField(c, &p.query).FillEqually().Label("搜索关键词").OnSubmit(
 						p.deferClick(svc, func() { p.runSearch(svc) }))
 					c.Key("comic-search-button")
-					ui.PrimaryButton(c, "搜索").OnClick(p.deferClick(svc, func() { p.runSearch(svc) }))
+					core.MD3FilledButton(c, "搜索").OnClick(p.deferClick(svc, func() { p.runSearch(svc) }))
 				})
 				ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 					c.Key("comic-search-scope")
@@ -421,9 +421,9 @@ func (p *Page) cbzSection(c *ui.Context, t *ui.Theme, svc ui.Services, w float32
 		ui.Text(c, "输入 .cbz 文件路径并导入，解析后写入本地漫画库并投影到统一书架。").TextColor(t.TextMuted)
 		ui.Row(c).FillWidth().Gap(8).Children(func() {
 			c.Key("comic-cbz-path")
-			ui.TextInput(c, &p.cbzPath).FillEqually().Label("CBZ 文件路径")
+			core.MD3FilledField(c, &p.cbzPath).FillEqually().Label("CBZ 文件路径")
 			c.Key("comic-cbz-import")
-			ui.PrimaryButton(c, "导入 CBZ").OnClick(p.deferClick(svc, func() { p.importCBZ(svc) }))
+			core.MD3FilledButton(c, "导入 CBZ").OnClick(p.deferClick(svc, func() { p.importCBZ(svc) }))
 		})
 		if p.cbzErr != "" {
 			ui.Text(c, "导入失败："+p.cbzErr+"。请确认路径存在且为有效的 .cbz 压缩包。").TextColor(t.Danger)
@@ -478,9 +478,9 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Row(c).FillWidth().Gap(16).Children(func() {
 					if p.detailCoverSrc != nil {
 						ui.Image(c, p.detailCoverSrc).Key("comic-detail-cover").Width(120).Height(160).
-							Fit(ui.Cover).Radius(10).ContentTransition(ui.ContentTransition{})
+							Fit(ui.Cover).Radius(core.RadiusSM).ContentTransition(ui.ContentTransition{})
 					} else {
-						ui.Column(c).Width(120).Height(160).Center().Radius(10).Background(t.Surface).Children(func() {
+						ui.Column(c).Width(120).Height(160).Center().Radius(core.RadiusSM).Background(t.Surface).Children(func() {
 							ui.Text(c, "无封面").TextColor(t.TextMuted)
 						})
 					}
@@ -516,7 +516,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							if p.detailProgress != nil {
 								readLabel = "继续阅读"
 							}
-							ui.PrimaryButton(c, readLabel).OnClick(p.deferClick(svc, func() { p.openReader(-1, svc) }))
+							core.MD3FilledButton(c, readLabel).OnClick(p.deferClick(svc, func() { p.openReader(-1, svc) }))
 							c.Key("comic-detail-image-favs")
 							ui.Button(c, "图片收藏").OnClick(p.deferClick(svc, func() { p.openScreen(screenImageFavorites, svc) }))
 						})
@@ -718,9 +718,9 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Text(c, "从 URL 导入 Venera 源").Bold()
 				ui.Row(c).FillWidth().Gap(8).Children(func() {
 					c.Key("comic-source-url")
-					ui.TextInput(c, &p.sourceURL).FillEqually().Label("源脚本 URL")
+					core.MD3FilledField(c, &p.sourceURL).FillEqually().Label("源脚本 URL")
 					c.Key("comic-source-import")
-					ui.PrimaryButton(c, "从 URL 导入").OnClick(p.deferClick(svc, func() { p.importSource(svc) }))
+					core.MD3FilledButton(c, "从 URL 导入").OnClick(p.deferClick(svc, func() { p.importSource(svc) }))
 				})
 				if p.sourceErr != "" {
 					ui.Text(c, "导入失败："+p.sourceErr+"。请确认 URL 可访问且内容为 extends ComicSource 的脚本。").TextColor(t.Danger)

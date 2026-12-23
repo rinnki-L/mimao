@@ -230,7 +230,7 @@ func (p *Page) playlistForm(c *ui.Context, w float32) {
 		Padding(14, 16).Transition(core.PanelTransition())
 	card.Children(func() {
 		ui.Text(c, label).Bold()
-		ui.TextInput(c, &p.formTitle).Placeholder("歌单名称")
+		core.MD3FilledField(c, &p.formTitle).Placeholder("歌单名称")
 		if p.formErr != "" {
 			ui.Text(c, p.formErr)
 		}
@@ -465,7 +465,7 @@ func (p *Page) addSongsPanel(c *ui.Context, w float32, cloudListID int) {
 	panel.Children(func() {
 		ui.Text(c, "搜索曲目加入歌单").Bold()
 		ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
-			if ui.TextInput(c, &p.addSongQuery).Placeholder("歌名或歌手").Label("加歌搜索输入框").Submitted() {
+			if core.MD3FilledField(c, &p.addSongQuery).Placeholder("歌名或歌手").Label("加歌搜索输入框").Submitted() {
 				p.searchAddSongs(svcOf(c))
 			}
 			if ui.Button(c, "查找").Clicked() {

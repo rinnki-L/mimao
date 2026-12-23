@@ -475,13 +475,13 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 			it := item
 			selected := p.screen == screenSection && p.section == it.id
 			c.Key("comic-nav-" + it.key)
-			btn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
+			btn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(core.RadiusMD).
 				PaddingX(8).OnClick(func() { p.selectSection(it.id, svc) }).
 				Children(func() {
 					if wide {
 						ui.Spacer(c).Width(8)
 					}
-					pill := ui.Column(c).Width(56).Height(32).Center().Radius(16)
+					pill := ui.Column(c).Width(56).Height(32).Center().Radius(core.RadiusPill)
 					pillBg := ui.Transparent
 					if selected {
 						pillBg = t.Accent
@@ -510,13 +510,13 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 		ui.Spacer(c).FillEqually()
 		ui.Divider(c).BorderColor(t.Border)
 		c.Key("comic-nav-settings")
-		settingsBtn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
+		settingsBtn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(core.RadiusMD).
 			PaddingX(8).Tooltip("设置").OnClick(func() { p.openScreen(screenSettings, svc) }).
 			Children(func() {
 				if wide {
 					ui.Spacer(c).Width(8)
 				}
-				ui.Column(c).Width(56).Height(32).Center().Radius(16).Children(func() {
+				ui.Column(c).Width(56).Height(32).Center().Radius(core.RadiusPill).Children(func() {
 					ui.Text(c, "⚙").FontSize(16).TextColor(t.TextMuted)
 				})
 				if wide {

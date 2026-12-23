@@ -204,9 +204,9 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				c.Key("novel-local-path")
-				ui.TextInput(c, &p.localPath).Label("本地文件路径").Placeholder("例如 /home/me/books/example.txt").FillEqually()
+				core.MD3FilledField(c, &p.localPath).Label("本地文件路径").Placeholder("例如 /home/me/books/example.txt").FillEqually()
 				c.Key("novel-local-import-btn")
-				importBtn := ui.PrimaryButton(c, "导入").OnClick(func() { p.importLocalPaths([]string{p.localPath}, svc) })
+				importBtn := core.MD3FilledButton(c, "导入").OnClick(func() { p.importLocalPaths([]string{p.localPath}, svc) })
 				core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
 			})
 		})

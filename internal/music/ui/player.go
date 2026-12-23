@@ -71,7 +71,7 @@ func (p *Page) miniBar(c *ui.Context, w float32) {
 				ui.Text(c, "尚未选择曲目").TextColor(t.TextMuted)
 			}
 			if !state.CanPlay {
-				ui.Badge(c, "音频解码引擎待接入")
+				core.MD3Chip(c, "音频解码引擎待接入")
 			}
 			ui.Spacer(c).FillEqually()
 			if ui.Button(c, "上一首").Clicked() {

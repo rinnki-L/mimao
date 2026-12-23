@@ -218,7 +218,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			ui.Text(c, "导出本地完整备份").Bold()
 			ui.Row(c).Wrap().Gap(8).Children(func() {
 				c.Key("novel-backup-export-btn")
-				exportBtn := ui.PrimaryButton(c, "生成完整备份 JSON").OnClick(func() { p.exportBackup(svc) })
+				exportBtn := core.MD3FilledButton(c, "生成完整备份 JSON").OnClick(func() { p.exportBackup(svc) })
 				core.ApplyInteraction(exportBtn, exportBtn.Hovered(), exportBtn.Pressed())
 				if p.backupExportText != "" {
 					c.Key("novel-backup-export-copy")
@@ -243,7 +243,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				Placeholder("粘贴其他设备导出的 mimao 小说备份 JSON").Height(140).FillWidth()
 			ui.Row(c).Wrap().Gap(8).Children(func() {
 				c.Key("novel-backup-preview-btn")
-				previewBtn := ui.PrimaryButton(c, "预览合并").OnClick(func() { p.previewBackup(svc) })
+				previewBtn := core.MD3FilledButton(c, "预览合并").OnClick(func() { p.previewBackup(svc) })
 				core.ApplyInteraction(previewBtn, previewBtn.Hovered(), previewBtn.Pressed())
 				c.Key("novel-backup-clear-btn")
 				clearBtn := ui.Button(c, "清空").OnClick(func() {
