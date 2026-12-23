@@ -1,476 +1,121 @@
 # ==============================================================
-# 严苛 CI 门禁 · Flutter 聚合应用（漫画 / 小说 / 音乐）
+# CI 门禁 · mimao（Go + MyGo 原生应用）
 # ==============================================================
-# 【重要】本文件只是流水线；要让 CI 真正守住 main，还必须在仓库
-# Settings 里手动启用以下设置（缺一不可）：
-#   1. Branches → Branch protection（对 main）：
-#      - Require a pull request before merging（禁止直推 main）
-#      - Require status checks to pass before merging，并把下面
-#        5 个 job id 一字不差地勾成 required checks（名字=job id）：
-#        static-checks / tests / build-windows / build-android / merge-check
-#   2. Rules → Require merge queue（合并队列）：
-#      本文件已监听 merge_group 事件，开启后队列逐个以
-#      「main + 前面所有待合并 PR」的合并结果跑 CI，消灭合入后的语义冲突。
-#      官方文档：队列提供与 Require branches to be up to date 同等的保障——
-#      二者择一：能开队列就不必再配 up to date（两者并存的行为未经核实，
-#      UI 若不允许同时保存属预期）；开不了队列（套餐限制）才退回
-#      Require branches to be up to date before merging（落后即禁合并）
-#   3. Actions → Workflow permissions 保持最小（本文件已显式 contents: read）
-#
-# 门禁一览（每扇门都会真的红；红的原因写在各自注释里）：
-#   lockfile 门     pubspec 与 pubspec.lock 不同步 → 红（git fork 依赖全靠 lock 钉住）
-#   格式门          dart format 漂移 → 红
-#   分析门          dart analyze 的 info / warning（自写代码）→ 红（R1 起无镜像豁免）
-#   dart fix 门     有可自动修复项却没修 → 红
-#   生成代码漂移门  build_runner 重建后工作区有改动 → 红（生成文件是合并冲突重灾区）
-#   测试门          测试失败 → 红；已测文件集合上的行覆盖率低于 MIN_COVERAGE → 红
-#   构建门          Windows / Android release 构建失败 → 红
-#   合并预演门      与 origin/main 存在合并冲突 → 红（冲突文件写入 Step Summary）
-#   分域说明        格式/分析/dart fix 三扇门扫 lib/*（所有模块目录 + main.dart，
-#                   新增 lib/<模块> 自动纳入）与 test/、tool/ 下已入库脚本；
-#                   doc/demos/ 不进任何门（doc/architecture.md R1）
-#
-# 【现状说明】Flutter 工程已落位（2026-11-17）：pubspec.yaml / pubspec.lock /
-# 生成物均入库，static-checks 与 tests 按真实工程运行；lib/comic 等为自写代码，
-# 已纳入全部严档（R1）。M3 起 rhttp 需要 Rust/NDK：build-windows/build-android
-# 已预置 Rust 工具链步骤；当前依赖未含 rhttp，该步骤幂等无害，接 rhttp 时按
-# doc/architecture.md §11.4 补齐即可。
-# ==============================================================
+# 门禁一览（每扇门失败即红）：
+#   格式门    gofmt -l 有输出 → 红
+#   静态门    go vet ./... → 红
+#   MyGo 门   go tool mygo vet 每个包的目录 → 红（捕获缓存 *ui.Context、goroutine 捕获）
+#   测试门    go test -race -count=1 ./... → 红
+#   构建门    go tool mygo build 各平台 → 红
+# 说明：mygo v0.11.x 的 `mygo vet` 只接受目录参数，不接受 `./...`；
+#       本文件用 `go list -f '{{.Dir}}' ./...` 展开后逐目录调用。
 name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   merge_group:
 
 concurrency:
-  # group 用 runner 表达式按 ref 区分：不同分支、不同 PR、不同合并队列批次互不抢占
   group: ci-${{ github.ref }}
-  # 同 ref 后来者取消先到者：信号永远来自最新一次提交
   cancel-in-progress: true
 
 defaults:
-  # 所有 run 统一钉死 bash——windows-latest 的默认 shell 是 pwsh，不显式钉死必踩语法坑
   run:
     shell: bash
 
-env:
-  # 行覆盖率阈值（整数百分比），tests job 的覆盖率门引用它
-  MIN_COVERAGE: "60"
-  # 全流水线统一钉住的 Flutter 版本（Kazumi v2.4.4 基线；Flutter 3.50 配 Dart 3.14）
-  FLUTTER_VERSION: "3.50.0"
-  # pub 镜像源。必须与本机生成 pubspec.lock 时的 PUB_HOSTED_URL 一致：pub 把
-  # hosted URL 当作锁条目描述的一部分——lock 里 139 个 hosted 包记录的都是
-  # pub.flutter-io.cn，CI 若用默认 pub.dev 解析，--enforce-lockfile 会判定
-  # 全量重解析（"Would change 139 dependencies"）必红（2026-11-18 首次真实
-  # CI 验证，此前六轮 run 全红即此因）。更换镜像或改回官方源时，必须同步改
-  # 这里，并重新生成、提交 pubspec.lock（详见 doc/architecture.md §11.5）。
-  PUB_HOSTED_URL: https://pub.flutter-io.cn
-
 permissions:
-  # 最小权限：只读仓库内容，够 checkout 与 flutter pub get 拉取
   contents: read
 
 jobs:
-  static-checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: 检出仓库
-        uses: actions/checkout@v5
-
-      - name: 安装 Flutter SDK（版本钉在顶层 env FLUTTER_VERSION，所有 job 同版本）
-        uses: subosito/flutter-action@v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      # 第一扇门：--enforce-lockfile 下 pub get 严格按 pubspec.lock 解析，
-      # pubspec 与 lock 不同步（改了依赖没更新 lock / lock 被手改）直接红
-      - name: lockfile 门——pubspec 与 pubspec.lock 不同步直接红
-        run: |
-          set -euo pipefail
-          flutter pub get --enforce-lockfile
-
-      # 第二扇门：格式漂移即红。R1（doc/architecture.md）已取消镜像豁免：
-      # 引擎移植 + 功能自写，各模块目录也是自写代码，必须过 format。doc/demos/ 是
-      # 选型材料，不进此门。生成物（*.g.dart 等）同样排除：它们由 build_runner
-      # 产出，格式化它们会让第五扇门（重建后 diff 必须干净）自相矛盾。
-      # 2026-11-24 起扫 lib/* 而不是点名目录（原写 lib/shell lib/core …）：点名
-      # 时新增 lib/<模块> 不进任何门却全绿，是本仓最隐蔽的假绿。
-      - name: 格式门——自写代码格式漂移即红（doc/demos/、生成物豁免）
-        run: |
-          set -euo pipefail
-          targets=""
-          # lib/* 既匹配模块目录也匹配 lib/main.dart（find 对文件同样生效），故不判 -d
-          for d in lib/* test tool; do
-            if [ ! -e "$d" ]; then continue; fi
-            for f in $(find "$d" -type f -name '*.dart' ! -name '*.g.dart' ! -name '*.drift.dart' ! -name '*.freezed.dart' ! -name '*.mock.dart' ! -name '*.mocks.dart'); do
-              targets="$targets $f"
-            done
-          done
-          if [ -z "$targets" ]; then
-            echo "::error::找不到自写代码路径——lib/ 下没有可格式化的 .dart，检查目录布局"
-            exit 1
-          fi
-          # 路径列表按空格展开是刻意行为；本项目路径不含空格
-          dart format --output=none --set-exit-if-changed $targets
-
-      # 第三扇门：--fatal-infos 把 info 升级为失败，warning 默认即失败。
-      # R1（§11.1 的镜像豁免作废）：引擎移植 + 功能自写，各模块也是自写代码，
-      # 与 shell/core/test 同档；未来若真有整树镜像目录，必须先在架构文档登记豁免。
-      # 强度前提（如实注明）：实际覆盖面取决于 analysis_options.yaml 启用的 lint 集——
-      # doc/directory-layout.md 已拍板「lint 从宽」（不开 always_use_package_imports），
-      # 边界由哨兵测试把守、不靠 lint。因此先校验该文件存在
-      # 且非空：文件缺失/被清空时 analyze 会静默降级为默认 lint 集，分析门变弱。
-      # 2026-11-24 起扫 lib/* 而不是点名目录，新增 lib/<模块> 自动纳入。
-      - name: 分析门——全部自写代码 info/warning 也失败
-        run: |
-          set -euo pipefail
-          if [ ! -s analysis_options.yaml ]; then
-            echo "::error::analysis_options.yaml 缺失或为空——分析门会静默降级为默认 lint 集，禁止删除该文件"
-            exit 1
-          fi
-          if ! grep -qE '^[[:space:]]*[^#[:space:]]' analysis_options.yaml; then
-            echo "::error::analysis_options.yaml 只有注释或空行——等效于空文件，分析门会静默降级"
-            exit 1
-          fi
-          paths=""
-          for p in lib/* test tool; do
-            if [ -e "$p" ]; then paths="$paths $p"; fi
-          done
-          # 空参数会让 dart analyze 退化成分析当前目录（把 doc/demos/ 也扫进来），必须挡住
-          if [ -z "$paths" ]; then
-            echo "::error::找不到自写代码路径——lib/ 下没有可分析的目录"
-            exit 1
-          fi
-          dart analyze --fatal-infos $paths
-
-      # 第四扇门：dart fix --dry-run 的输出里必须是「Nothing to fix!」；
-      # 出现任何可自动修复项（或命令本身异常退出）都红——防「能自动修却没人修」。
-      # dart fix 只接受目录参数，故 lib/main.dart 与模块入口文件由上一扇门的
-      # format/analyze 覆盖，不在此门。2026-11-24 起扫 lib/* 而不是点名目录。
-      - name: dart fix 门——自写目录存在可自动修复项即红（grep 判定）
-        run: |
-          set -euo pipefail
-          for p in lib/* test tool; do
-            if [ ! -d "$p" ]; then continue; fi
-            log=$(dart fix --dry-run "$p" 2>&1) || { printf '%s\n' "$log"; echo "::error::dart fix --dry-run $p 本身非零退出"; exit 1; }
-            printf '%s\n' "$log"
-            if ! printf '%s\n' "$log" | grep -q "Nothing to fix!"; then
-              echo "::error::$p 存在可被 dart fix 自动修复的项——本地跑 dart fix --apply $p 后重新提交"
-              exit 1
-            fi
-          done
-          echo "dart fix 无可自动修复项——通过"
-
-  tests:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      # 置 1 后 JS 宿主测试在 native QuickJS 不可用时直接失败，而不是静默 skip。
-      # 防的是「构建步骤坏了但 flutter test 仍全绿」的假门。
-      MIMAO_REQUIRE_NATIVE_JS: "1"
     steps:
       - name: 检出仓库
         uses: actions/checkout@v5
 
-      - name: 安装 Flutter SDK（版本与其它 job 一致）
-        uses: subosito/flutter-action@v2.23.0
+      - name: 安装 Go（版本取自 go.mod）
+        uses: actions/setup-go@v5
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          go-version-file: go.mod
           cache: true
 
-      # flutter test 会触发传递依赖 cnativeapi 的 native asset hook；它要
-      # pkg-config 找到 GTK3/X11/Xi 的开发包，否则测试门在装依赖阶段就红。
-      - name: 安装 GTK/X11 开发包——cnativeapi 的 flutter test 前置
+      # GTK3/WebKitGTK 是 MyGo Linux 后端与 go tool mygo 的前置
+      - name: 安装 GTK/WebKit 开发包
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
 
-      # lockfile 门在测试语境下重复把守：这个 job 自己也要按 lock 装依赖
-      - name: lockfile 门（测试语境下重复把守）
+      - name: 格式门——gofmt -l 有输出即红
         run: |
           set -euo pipefail
-          flutter pub get --enforce-lockfile
+          out=$(gofmt -l . | grep -v '^$' || true)
+          if [ -n "$out" ]; then
+            printf '以下文件未 gofmt：\n%s\n' "$out"
+            echo "::error::gofmt 漂移——本地跑 gofmt -w 后重新提交"
+            exit 1
+          fi
+          echo "gofmt 干净"
 
-      # 第五扇门：生成代码必须已提交且与源同步。
-      # build_runner 全量重建后依次查三件事，顺序刻意如此：
-      #   1) 被 .gitignore 忽略的生成物 → 红。git 对 ignored 彻底失明（diff 门与
-      #      未跟踪检查都看不见它），所以这道检查必须放在重建之后——若放在重建
-      #      之前，「删除已跟踪生成文件 + 把生成物加进 .gitignore」的 PR 会在此处
-      #      查到空而全绿放行；重建后再查，刚生成的被忽略产物必现形（已在本机
-      #      git 2.54 实验验证：--others --ignored 能列出，--others --exclude-standard
-      #      看不见）。
-      #   2) 跟踪文件 diff 非空（git diff --exit-code）→ 红。
-      #   3) 冒出未跟踪的新生成文件 → 红。
-      # 这扇门直接消灭「生成文件各改一份」的合并冲突重灾区；它同时把守
-      # .gitignore 与「生成物入库」策略的一致性——忽略生成物的规则会让本门
-      # 持续红，正确处置是删规则，而不是绕过本门。
-      - name: 生成代码漂移门——build_runner 重建后 git diff --exit-code 必须干净
+      - name: 静态门——go vet ./...
+        run: go vet ./...
+
+      - name: MyGo 门——逐目录 go tool mygo vet
         run: |
           set -euo pipefail
-          dart run build_runner build
-          ignored=$(git ls-files --others --ignored --exclude-standard -- '*.g.dart' '*.drift.dart' '*.mock.dart' '*.mocks.dart' '*.freezed.dart')
-          if [ -n "$ignored" ]; then
-            printf '%s\n' "$ignored"
-            echo "::error::生成物被 .gitignore 忽略——本仓库策略是生成物必须提交入库：请删除 .gitignore 中的对应规则（普通 git add 会被忽略规则拒绝，不要用 add -f 绕过），再正常提交生成物"
-            exit 1
-          fi
-          if ! git diff --exit-code --stat >/dev/null; then
-            echo "::error::生成代码与已提交版本不一致——本地跑 build_runner 后把产物一并提交"
-            git --no-pager diff --stat
-            exit 1
-          fi
-          untracked=$(git ls-files --others --exclude-standard)
-          if [ -n "$untracked" ]; then
-            printf '%s\n' "$untracked"
-            echo "::error::build_runner 生成了未跟踪的新文件——先提交再合并"
-            exit 1
-          fi
-          echo "生成代码与已提交版本一致——通过"
+          while IFS= read -r dir; do
+            echo "== go tool mygo vet $dir"
+            go tool mygo vet "$dir"
+          done < <(go list -f '{{.Dir}}' ./...)
 
-      # JS 宿主测试需要真 QuickJS native 库。flutter_qjs 用 git 依赖钉死版本，
-      # pub get 后源码落在 pub cache；下面用插件自带的 CMakeLists 在 Linux 上
-      # 编出 libflutter_qjs_plugin.so，放到 flutter test 的工作目录（仓库根）。
-      # 这样 legado_js_host_test 在 CI 上真跑，不再只跑一个空 skip（假绿根因）。
-      - name: 编译 native QuickJS 供 JS 宿主测试使用
-        run: |
-          set -euo pipefail
-          plugin=$(python3 -c "import json;d=json.load(open('.dart_tool/package_config.json'));print(next(p['rootUri'] for p in d['packages'] if p['name']=='flutter_qjs'))")
-          plugin=${plugin#file://}
-          cmake -S "$plugin/test/core_safety" -B build/qjs-native -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/qjs-native --target flutter_qjs_plugin --parallel 2
-          # flutter test 的 CWD 是仓库根；DynamicLibrary.open 按裸名在当前目录/
-          # LD_LIBRARY_PATH 找，这里把 .so 放到根目录并保证同名。
-          cp build/qjs-native/libflutter_qjs_plugin.so ./libflutter_qjs_plugin.so
-          ls -la ./libflutter_qjs_plugin.so
+      - name: 测试门——go test -race ./...
+        run: go test -race -count=1 ./...
 
-      # 第六扇门（前半）：测试本体，--coverage 生成 coverage/lcov.info
-      - name: 测试门——flutter test --coverage
-        env:
-          # dlopen 不搜 CWD；把刚编出的 .so 目录显式加进搜索路径。
-          LD_LIBRARY_PATH: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          flutter test --coverage
-
-      # 第六扇门（后半）：不引第三方 action，用 awk 自算行覆盖率并对比阈值。
-      # lcov 的 LF=每文件总行数、LH=命中行数；LF 总数为 0 视为不可信直接红。
-      # 口径：lcov.info 只含被测试 import 到的文件（flutter#27997），未被任何
-      # 测试 import 的文件不进分母——本门衡量的是「已测文件集合上的行覆盖率」，
-      # 数字系统性高于全库口径；MIN_COVERAGE 按此口径设定。
-      - name: 覆盖率门——awk 自算行覆盖率，低于 MIN_COVERAGE 即红
-        run: |
-          set -euo pipefail
-          # 阈值必须是纯数字：非数字会让 awk 的比较静默恒过，覆盖率门变假门
-          case "$MIN_COVERAGE" in
-            ''|*[!0-9]*)
-              echo "::error::顶层 env MIN_COVERAGE 必须是非负整数，当前值：${MIN_COVERAGE}"
-              exit 1
-              ;;
-          esac
-          lcov=coverage/lcov.info
-          if [ ! -f "$lcov" ]; then
-            echo "::error::flutter test 未生成 coverage/lcov.info"
-            exit 1
-          fi
-          total=$(awk -F: '/^LF:/ { s += $2 } END { printf "%d", s }' "$lcov")
-          hit=$(awk -F: '/^LH:/ { s += $2 } END { printf "%d", s }' "$lcov")
-          if [ "$total" -le 0 ]; then
-            echo "::error::lcov.info 中没有行数据（LF 总数为 0）——覆盖率不可信，直接红"
-            exit 1
-          fi
-          pct=$(awk -v h="$hit" -v t="$total" 'BEGIN { printf "%.1f", 100 * h / t }')
-          echo "行覆盖率 ${pct}%（命中 ${hit} / 总行 ${total}，阈值 ${MIN_COVERAGE}%）"
-          awk -v h="$hit" -v t="$total" -v min="$MIN_COVERAGE" 'BEGIN { if (100 * h / t < min + 0) exit 1 }' || {
-            echo "::error::行覆盖率 ${pct}% 低于阈值 ${MIN_COVERAGE}%"
-            exit 1
-          }
-          {
-            echo "## 测试行覆盖率"
-            echo ""
-            echo "- 覆盖率：${pct}%（命中 ${hit} / 总行 ${total}）"
-            echo "- 口径：lcov——未被任何测试 import 的文件不进分母"
-            echo "- 阈值：${MIN_COVERAGE}%（顶层 env MIN_COVERAGE）"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  build-windows:
-    runs-on: windows-latest
-    timeout-minutes: 60
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: 检出仓库
         uses: actions/checkout@v5
 
-      - name: 安装 Flutter SDK（版本与其它 job 一致）
-        uses: subosito/flutter-action@v2.23.0
+      - name: 安装 Go（版本取自 go.mod）
+        uses: actions/setup-go@v5
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          go-version-file: go.mod
           cache: true
 
-      # 计划引入的 rhttp 是 Rust FFI：没有 cargo 时 CMake/Gradle 的 Rust 构建钩子必挂。
-      # 当前依赖还没引入 Rust 组件时，这一步只是幂等的多余一分钟，无害。
-      - name: 安装 Rust 工具链——rhttp 是 Rust FFI，没有 cargo 构建必红
+      - name: 安装 GTK/WebKit 开发包与打包工具
         run: |
           set -euo pipefail
-          if command -v cargo >/dev/null 2>&1; then
-            echo "cargo 已预装，跳过 rustup 安装"
-          else
-            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-            printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          fi
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev rpm
 
-      - name: lockfile 门
-        run: |
-          set -euo pipefail
-          flutter pub get --enforce-lockfile
+      - name: 构建门——Linux 与 Windows 产物
+        run: go tool mygo build -platform linux/amd64,windows/amd64
 
-      # flutter_tts 的 Windows 端在 CMake 里 find_program(nuget) 并拉 C++/WinRT；
-      # runner 没有 nuget.exe 时构建直接 FATAL_ERROR，与代码无关。
-      - name: 确保 nuget.exe——flutter_tts 的 Windows C++/WinRT 依赖
-        run: |
-          set -euo pipefail
-          if command -v nuget >/dev/null 2>&1; then
-            echo "nuget 已预装，跳过下载"
-          else
-            curl -sSfL --retry 3 --retry-delay 2 -o "$RUNNER_TEMP/nuget.exe" https://dist.nuget.org/win-x86-commandline/latest/nuget.exe
-            printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
-          fi
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimao-linux-windows
+          path: build/
+          if-no-files-found: error
 
-      # 第七扇门（Windows）：runner 预装 Visual Studio C++ 工作负载，release 构建失败即红
-      - name: 构建门——Windows release 产物
-        run: |
-          set -euo pipefail
-          flutter build windows --release
-
-  build-android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - name: 检出仓库
         uses: actions/checkout@v5
 
-      # Flutter 3.50 新模板 AGP 9.3.1 / Gradle 9.5，兼容 JDK 17–21；钉 temurin 21
-      - name: 安装 JDK 21——Flutter 3.50 模板为 AGP 9.3.1 / Gradle 9.5，兼容 JDK 17 到 21
-        uses: actions/setup-java@v5.5.0
+      - name: 安装 Go（版本取自 go.mod）
+        uses: actions/setup-go@v5
         with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-
-      - name: 安装 Flutter SDK（版本与其它 job 一致）
-        uses: subosito/flutter-action@v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          go-version-file: go.mod
           cache: true
 
-      # rhttp 的 Rust 侧要按 Android ABI 交叉编译：补齐三个目标的 std。
-      # 同步把 cargo 写进本步 PATH（GITHUB_PATH 只对后续步骤生效）。
-      - name: 安装 Rust 工具链并补齐 Android 目标（rhttp 按 ABI 交叉编译）
-        run: |
-          set -euo pipefail
-          if command -v cargo >/dev/null 2>&1; then
-            echo "cargo 已预装"
-          else
-            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          fi
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-
-      - name: lockfile 门
-        run: |
-          set -euo pipefail
-          flutter pub get --enforce-lockfile
-
-      # 第七扇门（Android）：runner 预装 Android SDK / NDK 且许可已接受，构建失败即红
-      - name: 构建门——Android release APK
-        run: |
-          set -euo pipefail
-          flutter build apk --release
-
-  merge-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      # 关键：PR 事件下必须检出分支头而不是 GitHub 的 merge commit——
-      # 默认检出的是「已合并结果」，merge-tree 对它预演永远干净，等于假门。
-      # push 与 merge_group 事件回退到 github.sha（预演为平凡干净是设计使然，
-      # 真实的合并测试由 merge queue 完成，本 job 的拦截对象是 PR）。
-      - name: 检出仓库（PR 用分支头，完整历史供 merge-tree 取双方提交）
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      # 第八扇门（本文件的核心使命）：git merge-tree --write-tree --name-only
-      # 在不碰工作区的前提下预演 HEAD 与 origin/main 的合并。输出结构已在本机
-      # git 2.54 实验（runner 为 2.56；--write-tree 结构自 2.38 稳定）：
-      #   干净合并 = 退出码 0，stdout 只有新 tree 的 OID 一行；
-      #   有冲突   = 退出码 1，stdout = OID + 冲突文件名（每行一个），stderr 为空；
-      #   预演失败（如 ref 不存在）= 退出码也可能是 1（与冲突同码！），stdout 为
-      #   空、原因走 stderr（实验实测：merge-tree: no-such-ref - not something
-      #   we can merge）——故失败分支按「stdout 是否非空」区分冲突与故障。
-      # 必须加 --no-messages：不加时 stdout 在文件列表之后还会混入
-      # 「Auto-merging …」「CONFLICT (…) …」消息行（实验确认 stderr 为空），
-      # 会污染下方「冲突文件」列表。冲突列表写进 GITHUB_STEP_SUMMARY，
-      # 让人不用翻日志就知道改哪些文件。
-      # ubuntu-latest 镜像自带 git 2.43+（--write-tree 需 2.38+），已核实可用。
-      - name: 合并预演门——与 origin/main 预演合并，冲突即红并把冲突文件写入 Step Summary
-        run: |
-          set -euo pipefail
-          git fetch origin main
-          msgs=$(mktemp)
-          if out=$(git merge-tree --write-tree --name-only --no-messages HEAD origin/main 2>"$msgs"); then
-            echo "合并预演通过：HEAD 与 origin/main 可自动合并"
-            {
-              echo "## 合并预演"
-              echo ""
-              echo "git merge-tree 预演通过，无冲突。"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            status=$?
-            files=$(printf '%s\n' "$out" | tail -n +2 | sed '/^$/d')
-            # 冲突与「预演自身失败」的退出码都可能是 1（本机实验：bad-ref 时
-            # stdout 为空、stderr 报 not something we can merge），两者都红，
-            # 但按「stdout 是否非空」区分文案——把预演故障误报成「分支冲突」
-            # 会让开发者白跑一轮 rebase。
-            if [ -n "$out" ]; then
-              headline="git merge-tree 退出码 ${status}：HEAD 与 origin/main 无法自动合并（存在冲突）。"
-              hint="与 origin/main 存在合并冲突——先合并 main（或 rebase）解决后再继续"
-            else
-              headline="git merge-tree 退出码 ${status}：预演自身失败（stdout 连 tree OID 都没有，非代码冲突）。"
-              hint="合并预演本身失败（非代码冲突）——按下方附加输出排查，多为环境或 ref 问题"
-            fi
-            {
-              echo "## 合并预演失败"
-              echo ""
-              echo "${headline}"
-              echo ""
-              if [ -n "$files" ]; then
-                echo "冲突文件："
-                echo ""
-                printf '%s\n' "$files" | sed 's/^/- /'
-              else
-                echo "（git 未给出冲突文件名，附加输出见下）"
-              fi
-              echo ""
-              echo "<details><summary>git merge-tree 附加输出（stderr：普通冲突为空，预演自身失败时是关键线索）</summary>"
-              echo ""
-              echo '```text'
-              cat "$msgs"
-              echo '```'
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::${hint}"
-            exit 1
-          fi
+      - name: 构建门——macOS universal 产物
+        run: go tool mygo build -platform darwin/universal -skip-notarize

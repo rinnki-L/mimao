@@ -4,12 +4,16 @@
   "identifier": "com.rinnki.mimao",
   "version": "0.1.0",
   "copyright": "Copyright © 2026 rinnki-L",
+  "publisher": "rinnki-L",
   "license": "GPL-3.0-only",
   "main": ".",
   "out": "build",
+  "windows": {
+    "displayName": "mimao"
+  },
   "linux": {
     "comment": "A local media aggregation app for comics, music and novels",
-    "categories": ["AudioVideo"],
+    "categories": ["AudioVideo", "Utility"],
     "webview": false,
     "command": "mimao"
   },
