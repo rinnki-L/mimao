@@ -1,6 +1,7 @@
 package novelui_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -116,6 +117,8 @@ func click(t *testing.T, tester *ui.Tester, label string) {
 		t.Fatalf("click %q: %v (texts=%v)", label, err, tester.Texts())
 	}
 	tester.Frame()
+	tester.Advance(core.MotionSlow)
+	tester.Frame()
 }
 
 func waitFor(t *testing.T, tester *ui.Tester, what string, cond func() bool) {
@@ -123,6 +126,8 @@ func waitFor(t *testing.T, tester *ui.Tester, what string, cond func() bool) {
 	for i := 0; i < 400; i++ {
 		tester.Frame()
 		if cond() {
+			tester.Advance(core.MotionSlow)
+			tester.Frame()
 			return
 		}
 		runtime.Gosched()
@@ -476,4 +481,41 @@ func TestSourceImportExportAndBackupPreview(t *testing.T) {
 	waitFor(t, tester, "restore undone", func() bool {
 		return tester.HasText("已撤销本次恢复的写入")
 	})
+}
+
+func TestMotionPageTransitionSettles(t *testing.T) {
+	m := newTestModule(t, &fakeSite{})
+	tester := ui.NewTester(m.View, 1100, 760)
+	tester.Frame()
+	waitFor(t, tester, "home ready", func() bool { return tester.HasText("还没有阅读记录") })
+
+	// Switch sections without advancing the clock first, so the new page is
+	// captured at the start of its PageTransition.
+	if err := tester.Click("书架"); err != nil {
+		t.Fatal(err)
+	}
+	tester.Frame()
+	for i := 0; i < 400 && !tester.HasText("书架还是空的"); i++ {
+		tester.Frame()
+		runtime.Gosched()
+		time.Sleep(time.Millisecond)
+	}
+	if !tester.HasText("书架还是空的") {
+		t.Fatalf("shelf empty state missing: %v", tester.Texts())
+	}
+	entering := tester.Image()
+
+	tester.Advance(core.MotionSlow * 3)
+	tester.Frame()
+	settled := tester.Image()
+	if bytes.Equal(entering.Pix, settled.Pix) {
+		t.Fatal("expected PageTransition to animate the section swap")
+	}
+
+	tester.Advance(core.MotionSlow * 3)
+	tester.Frame()
+	again := tester.Image()
+	if !bytes.Equal(settled.Pix, again.Pix) {
+		t.Fatal("page transition did not settle after advancing the clock")
+	}
 }

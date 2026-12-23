@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/backup"
 	"github.com/rinnki-L/mimao/internal/novel/models"
 )
@@ -197,28 +198,33 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		c.Key("novel-backup-top")
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			c.Key("novel-backup-back")
-			ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
+			back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
+			core.ApplyInteraction(back, back.Hovered(), back.Pressed())
 			ui.Text(c, "备份与同步").FontSize(20).Bold()
 			ui.Spacer(c).FillEqually()
 			c.Key("novel-backup-reload")
-			ui.Button(c, "刷新本地快照").OnClick(func() { p.loadBackup(svc) })
+			reload := ui.Button(c, "刷新本地快照").OnClick(func() { p.loadBackup(svc) })
+			core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
 		})
 		ui.Text(c, "本地快照来自当前书架、阅读进度、书源与阅读偏好；远端 JSON 来自其他设备导出的完整备份。").
 			FontSize(12).TextColor(t.TextMuted)
 
 		c.Key("novel-backup-export-box")
 		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "导出本地完整备份").Bold()
 			ui.Row(c).Wrap().Gap(8).Children(func() {
 				c.Key("novel-backup-export-btn")
-				ui.PrimaryButton(c, "生成完整备份 JSON").OnClick(func() { p.exportBackup(svc) })
+				exportBtn := ui.PrimaryButton(c, "生成完整备份 JSON").OnClick(func() { p.exportBackup(svc) })
+				core.ApplyInteraction(exportBtn, exportBtn.Hovered(), exportBtn.Pressed())
 				if p.backupExportText != "" {
 					c.Key("novel-backup-export-copy")
-					ui.Button(c, "复制到剪贴板").OnClick(func() {
+					copyBtn := ui.Button(c, "复制到剪贴板").OnClick(func() {
 						svc.WriteClipboard(p.backupExportText)
 						p.setStatus("备份 JSON 已复制到剪贴板", svc)
 					})
+					core.ApplyInteraction(copyBtn, copyBtn.Hovered(), copyBtn.Pressed())
 				}
 			})
 			if p.backupExportText != "" {
@@ -229,16 +235,18 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 		c.Key("novel-backup-remote-box")
 		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "远端备份合并预览").Bold()
 			c.Key("novel-backup-remote")
 			ui.TextArea(c, &p.backupRemoteJSON).Label("远端备份 JSON").
 				Placeholder("粘贴其他设备导出的 mimao 小说备份 JSON").Height(140).FillWidth()
 			ui.Row(c).Wrap().Gap(8).Children(func() {
 				c.Key("novel-backup-preview-btn")
-				ui.PrimaryButton(c, "预览合并").OnClick(func() { p.previewBackup(svc) })
+				previewBtn := ui.PrimaryButton(c, "预览合并").OnClick(func() { p.previewBackup(svc) })
+				core.ApplyInteraction(previewBtn, previewBtn.Hovered(), previewBtn.Pressed())
 				c.Key("novel-backup-clear-btn")
-				ui.Button(c, "清空").OnClick(func() {
+				clearBtn := ui.Button(c, "清空").OnClick(func() {
 					p.mu.Lock()
 					p.backupRemoteJSON = ""
 					p.backupPlan = nil
@@ -247,6 +255,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					p.mu.Unlock()
 					svc.Invalidate()
 				})
+				core.ApplyInteraction(clearBtn, clearBtn.Hovered(), clearBtn.Pressed())
 			})
 			ui.Text(c, "当前支持本地导出与粘贴远端 JSON 预览合并；WebDAV 传输与加密包已在 backup 包实现，账号接线属后续批次。").
 				FontSize(12).TextColor(t.TextMuted)
@@ -255,22 +264,25 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		if p.backupErr != "" {
 			c.Key("novel-backup-error")
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(10, 12).Radius(10).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).Children(func() {
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).
+				Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "备份预览失败："+p.backupErr+"。下一步：确认粘贴的是完整 mimao 备份 JSON（未加密），或重新导出远端备份。").
 					TextColor(t.Danger).Grow(1)
 				c.Key("novel-backup-error-dismiss")
-				ui.Button(c, "知道了").OnClick(func() {
+				dismiss := ui.Button(c, "知道了").OnClick(func() {
 					p.mu.Lock()
 					p.backupErr = ""
 					p.mu.Unlock()
 					svc.Invalidate()
 				})
+				core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
 			})
 		}
 
 		c.Key("novel-backup-exec-box")
 		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "备份执行").Bold()
 			if p.backupJournal == nil {
 				ui.Text(c, "预览与冲突选择已就绪；执行会把计划写入数据库并记录 journal，可撤销回滚。").
@@ -281,7 +293,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 			ui.Row(c).Wrap().Gap(8).Children(func() {
 				c.Key("novel-backup-execute")
-				ui.Button(c, "执行恢复").OnClick(func() {
+				execBtn := ui.Button(c, "执行恢复").OnClick(func() {
 					p.setConfirm(&confirmState{
 						title:  "执行恢复？",
 						detail: "将按当前合并计划写入小说数据库；写前会记录快照，执行后可撤销回滚本次写入。",
@@ -290,12 +302,13 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						},
 					}, svc)
 				})
+				core.ApplyInteraction(execBtn, execBtn.Hovered(), execBtn.Pressed())
 				c.Key("novel-backup-undo")
 				undo := ui.Button(c, "撤销（回滚）")
 				if p.backupJournal == nil {
 					undo = undo.Disabled(true)
 				}
-				undo.OnClick(func() {
+				undo = undo.OnClick(func() {
 					p.setConfirm(&confirmState{
 						title:  "撤销本次恢复？",
 						detail: "只回滚本次恢复写入且当前值仍未被外部改动的行。",
@@ -304,12 +317,14 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						},
 					}, svc)
 				})
+				core.ApplyInteraction(undo, undo.Hovered(), undo.Pressed())
 			})
 		})
 
 		if p.backupStatus != "" {
 			c.Key("novel-backup-status")
-			ui.Text(c, p.backupStatus).FontSize(12).TextColor(t.TextMuted)
+			ui.Text(c, p.backupStatus).FontSize(12).TextColor(t.TextMuted).
+				Transition(core.PanelTransition())
 		}
 
 		plan := p.backupPlan
@@ -323,20 +338,24 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		counts := plan.Counts()
 		c.Key("novel-backup-counts")
 		ui.Row(c).FillWidth().Wrap().Gap(10).Children(func() {
-			stat := func(key, label string, n int) {
+			stat := func(idx int, key, label string, n int) {
 				c.Key(key)
-				ui.Column(c).Padding(12, 14).Gap(2).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d", n)).FontSize(20).Bold()
+				card := ui.Column(c).Padding(12, 14).Gap(2).Radius(12).
+					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+					Transition(core.RowTransition(idx))
+				card.Children(func() {
+					c.Key(key + "-value")
+					ui.Text(c, fmt.Sprintf("%d", n)).FontSize(20).Bold().
+						ContentTransition(ui.ContentTransition{Numeric: true})
 					ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
 				})
 			}
-			stat("novel-backup-added", "新增", counts.Added)
-			stat("novel-backup-updated", "更新", counts.Updated)
-			stat("novel-backup-removed", "删除", counts.Removed)
-			stat("novel-backup-conflicts", "冲突", counts.Conflicts)
-			stat("novel-backup-unchanged", "未变", counts.Unchanged)
-			stat("novel-backup-skipped", "跳过", counts.Skipped)
+			stat(0, "novel-backup-added", "新增", counts.Added)
+			stat(1, "novel-backup-updated", "更新", counts.Updated)
+			stat(2, "novel-backup-removed", "删除", counts.Removed)
+			stat(3, "novel-backup-conflicts", "冲突", counts.Conflicts)
+			stat(4, "novel-backup-unchanged", "未变", counts.Unchanged)
+			stat(5, "novel-backup-skipped", "跳过", counts.Skipped)
 		})
 
 		if len(p.backupChoices) == 0 {
@@ -347,8 +366,10 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				idx := i
 				ch := p.backupChoices[idx]
 				c.Key(fmt.Sprintf("novel-conflict-%d", idx))
-				ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+				card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).
+					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+					Transition(core.RowTransition(idx))
+				card = card.Children(func() {
 					ui.Text(c, ch.title).Bold()
 					ui.Text(c, ch.detail).FontSize(12).TextColor(t.Warning)
 					ui.Text(c, "本地："+orEmptyText(ch.localText)).FontSize(12).TextColor(t.TextMuted)
@@ -356,28 +377,41 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					ui.Row(c).Wrap().Gap(8).Children(func() {
 						c.Key(fmt.Sprintf("novel-conflict-%d-local", idx))
 						localBtn := ui.Button(c, "保留本地")
+						localTarget := ui.Transparent
 						if !ch.useRemote {
-							localBtn = localBtn.Background(t.Accent).TextColor(t.AccentText)
+							localTarget = t.Accent
 						}
-						localBtn.OnClick(func() {
+						localBtn = localBtn.Background(core.AnimatedColor(localBtn, "novel-conflict-local-bg", localTarget))
+						if !ch.useRemote {
+							localBtn = localBtn.TextColor(t.AccentText)
+						}
+						localBtn = localBtn.OnClick(func() {
 							p.mu.Lock()
 							p.backupChoices[idx].useRemote = false
 							p.mu.Unlock()
 							svc.Invalidate()
 						})
+						core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
 						c.Key(fmt.Sprintf("novel-conflict-%d-remote", idx))
 						remoteBtn := ui.Button(c, "使用远端")
+						remoteTarget := ui.Transparent
 						if ch.useRemote {
-							remoteBtn = remoteBtn.Background(t.Accent).TextColor(t.AccentText)
+							remoteTarget = t.Accent
 						}
-						remoteBtn.OnClick(func() {
+						remoteBtn = remoteBtn.Background(core.AnimatedColor(remoteBtn, "novel-conflict-remote-bg", remoteTarget))
+						if ch.useRemote {
+							remoteBtn = remoteBtn.TextColor(t.AccentText)
+						}
+						remoteBtn = remoteBtn.OnClick(func() {
 							p.mu.Lock()
 							p.backupChoices[idx].useRemote = true
 							p.mu.Unlock()
 							svc.Invalidate()
 						})
+						core.ApplyInteraction(remoteBtn, remoteBtn.Hovered(), remoteBtn.Pressed())
 					})
 				})
+				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 			}
 		}
 	})

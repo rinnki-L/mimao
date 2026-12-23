@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/search"
 )
 
@@ -68,21 +69,19 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	})
 
 	if p.discoverBusy {
-		c.Key("novel-discover-busy")
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Spinner(c)
-			ui.Text(c, "正在跨源搜索…").TextColor(t.TextMuted)
-		})
+		busyIndicator(c, t, "novel-discover-busy", "正在跨源搜索…")
 	}
 
 	if p.discoverErr != "" {
 		c.Key("novel-discover-error")
 		ui.Column(c).FillWidth().Gap(6).Padding(14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "搜索失败："+p.discoverErr).TextColor(t.Danger)
 			ui.Text(c, "下一步：检查关键词与书源设置，然后重试。").TextColor(t.TextMuted)
 			c.Key("novel-discover-retry")
-			ui.Button(c, "重试").OnClick(func() { p.runSearch(svc) })
+			retry := ui.Button(c, "重试").OnClick(func() { p.runSearch(svc) })
+			core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
 		})
 	}
 
@@ -130,23 +129,29 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					sub = joinDot(sub, truncateRunes(book.Intro, 40))
 				}
 				c.Key(fmt.Sprintf("novel-merged-%d", idx))
-				ui.Column(c).FillWidth().Gap(6).Padding(12, 14).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+				card := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).Radius(12).
+					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+					Transition(core.RowTransition(idx))
+				card = card.Children(func() {
 					ui.Text(c, book.Title).Bold()
 					if sub != "" {
 						ui.Text(c, sub).FontSize(12).TextColor(t.TextMuted)
 					}
 					ui.Row(c).Gap(8).Children(func() {
 						c.Key(fmt.Sprintf("novel-merged-detail-%d", idx))
-						ui.PrimaryButton(c, "查看详情").OnClick(func() { p.openDetail(book.Ref(), book.Title, svc) })
+						detailBtn := ui.PrimaryButton(c, "查看详情").OnClick(func() { p.openDetail(book.Ref(), book.Title, svc) })
+						core.ApplyInteraction(detailBtn, detailBtn.Hovered(), detailBtn.Pressed())
 						c.Key(fmt.Sprintf("novel-merged-collect-%d", idx))
-						ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(book, svc) })
+						collectBtn := ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(book, svc) })
+						core.ApplyInteraction(collectBtn, collectBtn.Hovered(), collectBtn.Pressed())
 					})
 				})
+				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 			}
 			if p.canLoadMore && !p.discoverBusy {
 				c.Key("novel-discover-more")
-				ui.Button(c, "加载更多").OnClick(func() { p.runSearchMore(svc) })
+				more := ui.Button(c, "加载更多").OnClick(func() { p.runSearchMore(svc) })
+				core.ApplyInteraction(more, more.Hovered(), more.Pressed())
 			}
 		})
 	})

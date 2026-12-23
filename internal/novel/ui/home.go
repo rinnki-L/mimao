@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/models"
 	"github.com/rinnki-L/mimao/internal/novel/search"
 )
@@ -44,31 +45,38 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 	c.Key("novel-home-stats")
 	ui.Row(c).FillWidth().Gap(10).Children(func() {
-		stat := func(key, label, value string) {
+		stat := func(idx int, key, label, value string) {
 			c.Key(key)
-			ui.Column(c).FillEqually().Padding(14).Gap(4).Radius(14).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
-				ui.Text(c, value).FontSize(22).Bold()
+			card := ui.Column(c).FillEqually().Padding(14).Gap(4).Radius(14).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+				Transition(core.RowTransition(idx))
+			card.Children(func() {
+				c.Key(key + "-value")
+				ui.Text(c, value).FontSize(22).Bold().
+					ContentTransition(ui.ContentTransition{Numeric: true})
 				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
 			})
 		}
-		stat("novel-stat-shelf", "书架藏书", fmt.Sprintf("%d", p.shelfCount))
-		stat("novel-stat-sources", "已导入书源", fmt.Sprintf("%d", p.srcCount))
-		stat("novel-stat-local", "本地书", fmt.Sprintf("%d", p.localCount))
+		stat(0, "novel-stat-shelf", "书架藏书", fmt.Sprintf("%d", p.shelfCount))
+		stat(1, "novel-stat-sources", "已导入书源", fmt.Sprintf("%d", p.srcCount))
+		stat(2, "novel-stat-local", "本地书", fmt.Sprintf("%d", p.localCount))
 	})
 
 	c.Key("novel-home-quick")
 	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 		quick := func(key, label string, id sectionID) {
 			c.Key(key)
-			ui.Button(c, label).OnClick(func() { p.selectSection(id, svc) })
+			btn := ui.Button(c, label).OnClick(func() { p.selectSection(id, svc) })
+			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 		}
 		quick("novel-quick-shelf", "打开书架", secShelf)
 		quick("novel-quick-discover", "跨源搜索", secDiscover)
 		c.Key("novel-quick-local")
-		ui.Button(c, "导入本地书").OnClick(func() { p.openScreen(screenLocal, svc) })
+		localBtn := ui.Button(c, "导入本地书").OnClick(func() { p.openScreen(screenLocal, svc) })
+		core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
 		c.Key("novel-quick-backup")
-		ui.Button(c, "备份中心").OnClick(func() { p.openScreen(screenBackup, svc) })
+		backupBtn := ui.Button(c, "备份中心").OnClick(func() { p.openScreen(screenBackup, svc) })
+		core.ApplyInteraction(backupBtn, backupBtn.Hovered(), backupBtn.Pressed())
 	})
 
 	ui.Text(c, "最近阅读").Bold().PaddingTop(8)
@@ -85,7 +93,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				idx := i
 				p.card(c, t, fmt.Sprintf("novel-recent-%d", idx), row.Title,
 					fmt.Sprintf("%s · 第 %d/%d 章", models.ProgressText(row.ChapterIndex, row.ChapterCount), row.ChapterIndex, row.ChapterCount),
-					func() {
+					idx, func() {
 						p.openBook(models.Ref{ID: row.BookID, SourceKey: row.SourceKey}, row.Title, svc)
 					})
 			}
@@ -112,12 +120,17 @@ func (p *Page) subscribeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	}
 	ui.Scroll(c).Fill().Children(func() {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
-			for g, names := range groups {
+			var groupNames []string
+			for g := range groups {
+				groupNames = append(groupNames, g)
+			}
+			sortStrings(groupNames)
+			for idx, g := range groupNames {
 				group := g
-				list := names
+				list := groups[group]
 				p.card(c, t, "novel-sub-"+group, group,
 					fmt.Sprintf("%d 个源：%s", len(list), joinLimited(list, 5)),
-					func() {
+					idx, func() {
 						p.mu.Lock()
 						p.scope = search.DefaultScope().WithMode(search.ScopeGroup).ToggleGroup(group)
 						p.section = secDiscover
@@ -151,16 +164,16 @@ func joinStrings(items []string) string {
 
 func (p *Page) profileView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	p.header(c, t, "我的", "书源、本地书与备份同步")
-	p.card(c, t, "novel-profile-sources", "书源管理", "导入 Legado 原始 JSON，启用/禁用、校验与导出", func() {
+	p.card(c, t, "novel-profile-sources", "书源管理", "导入 Legado 原始 JSON，启用/禁用、校验与导出", 0, func() {
 		p.openScreen(screenSources, svc)
 	})
-	p.card(c, t, "novel-profile-local", "本地书导入", "导入 TXT / EPUB / Markdown 并自动分章", func() {
+	p.card(c, t, "novel-profile-local", "本地书导入", "导入 TXT / EPUB / Markdown 并自动分章", 1, func() {
 		p.openScreen(screenLocal, svc)
 	})
-	p.card(c, t, "novel-profile-backup", "备份与同步", "预览备份合并计划、逐条冲突选择与本地导出", func() {
+	p.card(c, t, "novel-profile-backup", "备份与同步", "预览备份合并计划、逐条冲突选择与本地导出", 2, func() {
 		p.openScreen(screenBackup, svc)
 	})
-	p.card(c, t, "novel-profile-shelf", "书架设置", "五种书架布局（网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列）", func() {
+	p.card(c, t, "novel-profile-shelf", "书架设置", "五种书架布局（网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列）", 3, func() {
 		p.selectSection(secShelf, svc)
 	})
 	ui.Text(c, "阅读器字号、背景与翻页方式在阅读页底部「设置」中调整，并按书保存差异项。").

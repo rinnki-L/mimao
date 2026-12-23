@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/data"
 	"github.com/rinnki-L/mimao/internal/novel/models"
 )
@@ -98,9 +99,15 @@ func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					"书架布局已切换为「"+label+"」并保存")
 				svc.Invalidate()
 			})
+			bg := ui.Transparent
 			if p.shelfLayout == idx {
-				btn = btn.Background(t.Accent).TextColor(t.AccentText)
+				bg = t.Accent
 			}
+			btn = btn.Background(core.AnimatedColor(btn, "novel-layout-bg", bg))
+			if p.shelfLayout == idx {
+				btn = btn.TextColor(t.AccentText)
+			}
+			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 		}
 	})
 
@@ -150,10 +157,12 @@ func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	})
 }
 
-func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, row data.ShelfRow, svc ui.Services, compact bool) {
+func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, idx int, row data.ShelfRow, svc ui.Services, compact bool) {
 	c.Key(key)
-	ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(14).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+	card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(14).
+		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+		Transition(core.RowTransition(idx))
+	card = card.Children(func() {
 		ui.Text(c, row.Book.Title).Bold()
 		meta := row.Book.Author
 		if row.Book.Kind != "" {
@@ -174,11 +183,12 @@ func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, row data.ShelfR
 			ui.Text(c, "分组："+row.GroupName).FontSize(11).TextColor(t.TextMuted)
 		}
 		c.Key(key + "-read")
-		ui.Button(c, "阅读").OnClick(func() {
+		readBtn := ui.Button(c, "阅读").OnClick(func() {
 			p.openBook(row.Book.Ref(), row.Book.Title, svc)
 		})
+		core.ApplyInteraction(readBtn, readBtn.Hovered(), readBtn.Pressed())
 		c.Key(key + "-uncollect")
-		ui.Button(c, "移出书架").OnClick(func() {
+		uncollectBtn := ui.Button(c, "移出书架").OnClick(func() {
 			book := row.Book
 			p.setConfirm(&confirmState{
 				title:  "移出书架？",
@@ -186,7 +196,9 @@ func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, row data.ShelfR
 				action: func() { p.uncollect(book.Ref(), svc) },
 			}, svc)
 		})
+		core.ApplyInteraction(uncollectBtn, uncollectBtn.Hovered(), uncollectBtn.Pressed())
 	})
+	core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 }
 
 func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
@@ -199,7 +211,7 @@ func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc u
 	}
 	ui.Grid(c).Columns(cols).Gap(10).Children(func() {
 		for i, row := range rows {
-			p.shelfCard(c, t, fmt.Sprintf("novel-grid-%d", i), row, svc, false)
+			p.shelfCard(c, t, fmt.Sprintf("novel-grid-%d", i), i, row, svc, false)
 		}
 	})
 }
@@ -207,7 +219,7 @@ func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc u
 func (p *Page) shelfList(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		for i, row := range rows {
-			p.shelfCard(c, t, fmt.Sprintf("novel-list-%d", i), row, svc, false)
+			p.shelfCard(c, t, fmt.Sprintf("novel-list-%d", i), i, row, svc, false)
 		}
 	})
 }
@@ -229,7 +241,7 @@ func (p *Page) shelfWaterfall(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, 
 			cc := col
 			ui.Column(c).FillEqually().Gap(10).Children(func() {
 				for i, row := range buckets[cc] {
-					p.shelfCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, i), row, svc, (cc+i)%3 != 0)
+					p.shelfCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, i), i*cols+cc, row, svc, (cc+i)%3 != 0)
 				}
 			})
 		}
@@ -251,6 +263,7 @@ func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, sv
 	}
 	sortStrings(names)
 	ui.Column(c).FillWidth().Gap(14).Children(func() {
+		idx := 0
 		for _, name := range names {
 			folder := name
 			items := folders[folder]
@@ -258,7 +271,8 @@ func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, sv
 				ui.Text(c, fmt.Sprintf("%s（%d）", folder, len(items))).Bold()
 				ui.Grid(c).Columns(2).Gap(8).Children(func() {
 					for i, row := range items {
-						p.shelfCard(c, t, "novel-folder-"+folder+fmt.Sprint(i), row, svc, true)
+						p.shelfCard(c, t, "novel-folder-"+folder+fmt.Sprint(i), idx, row, svc, true)
+						idx++
 					}
 				})
 			})
@@ -273,7 +287,11 @@ func (p *Page) shelfTablet(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc
 			cc := col
 			ui.Column(c).FillEqually().Gap(10).Children(func() {
 				for i, row := range part {
-					p.shelfCard(c, t, fmt.Sprintf("novel-tablet-%d-%d", cc, i), row, svc, false)
+					idx := i
+					if cc == 1 {
+						idx = half + i
+					}
+					p.shelfCard(c, t, fmt.Sprintf("novel-tablet-%d-%d", cc, i), idx, row, svc, false)
 				}
 			})
 		}

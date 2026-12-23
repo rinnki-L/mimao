@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/backup"
 	"github.com/rinnki-L/mimao/internal/novel/data"
 	"github.com/rinnki-L/mimao/internal/novel/engine"
@@ -716,10 +717,28 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 	})
 }
 
+func (p *Page) mainContentKey() string {
+	switch p.screen {
+	case screenDetail:
+		return "novel-screen-detail"
+	case screenReader:
+		return "novel-screen-reader"
+	case screenSources:
+		return "novel-screen-sources"
+	case screenLocal:
+		return "novel-screen-local"
+	case screenBackup:
+		return "novel-screen-backup"
+	default:
+		return fmt.Sprintf("novel-section-%d", p.section)
+	}
+}
+
 func (p *Page) main(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).Fill().Children(func() {
 		p.feedbackBar(c, t)
-		ui.Column(c).Fill().Padding(20, 24).Gap(12).Children(func() {
+		c.Key(p.mainContentKey())
+		ui.Column(c).Fill().Padding(20, 24).Gap(12).Transition(core.PageTransition()).Children(func() {
 			switch p.screen {
 			case screenDetail:
 				p.detailView(c, t, svc)
@@ -743,19 +762,20 @@ func (p *Page) feedbackBar(c *ui.Context, t *ui.Theme) {
 		cf := p.confirm
 		c.Key("novel-confirm")
 		ui.Row(c).FillWidth().Padding(10, 18).Gap(12).Background(t.Surface).
-			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Transition(core.PanelTransition()).Children(func() {
 			ui.Column(c).Gap(4).Grow(1).Children(func() {
 				ui.Text(c, cf.title).Bold()
 				ui.Text(c, cf.detail).TextColor(t.TextMuted)
 			})
 			c.Key("novel-confirm-cancel")
-			ui.Button(c, "取消").OnClick(func() {
+			cancel := ui.Button(c, "取消").OnClick(func() {
 				p.mu.Lock()
 				p.confirm = nil
 				p.mu.Unlock()
 			})
+			core.ApplyInteraction(cancel, cancel.Hovered(), cancel.Pressed())
 			c.Key("novel-confirm-ok")
-			ui.PrimaryButton(c, "确认").OnClick(func() {
+			ok := ui.PrimaryButton(c, "确认").OnClick(func() {
 				p.mu.Lock()
 				cf := p.confirm
 				p.confirm = nil
@@ -764,25 +784,27 @@ func (p *Page) feedbackBar(c *ui.Context, t *ui.Theme) {
 					cf.action()
 				}
 			})
+			core.ApplyInteraction(ok, ok.Hovered(), ok.Pressed())
 		})
 	}
 	if p.errMsg != "" {
 		msg := p.errMsg
 		c.Key("novel-error")
 		ui.Row(c).FillWidth().Padding(10, 18).Gap(12).Background(t.Surface).
-			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "错误："+msg+" · 下一步：检查网络或书源后重试").TextColor(t.Danger).Grow(1)
 			c.Key("novel-error-dismiss")
-			ui.Button(c, "知道了").OnClick(func() {
+			dismiss := ui.Button(c, "知道了").OnClick(func() {
 				p.mu.Lock()
 				p.errMsg = ""
 				p.mu.Unlock()
 			})
+			core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
 		})
 	}
 	if p.status != "" {
 		c.Key("novel-status")
-		ui.Row(c).FillWidth().Padding(6, 18).Background(t.Surface).Children(func() {
+		ui.Row(c).FillWidth().Padding(6, 18).Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, p.status).FontSize(12).TextColor(t.TextMuted)
 		})
 	}
@@ -840,33 +862,37 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			item := it
 			selected := p.navSelected(item)
 			c.Key("novel-nav-" + item.key)
-			ui.Button(c, "").FillWidth().Height(48).BorderWidth(0).Radius(14).
-				PaddingX(10).OnClick(func() { p.selectSection(item.id, svc) }).
-				Children(func() {
-					pill := ui.Column(c).Width(44).Height(32).Center().Radius(16)
-					if selected {
-						pill = pill.Background(t.Accent)
-					}
-					pill.Children(func() {
-						fg := t.TextMuted
-						if selected {
-							fg = t.AccentText
-						}
-						ui.Text(c, item.glyph).Bold().TextColor(fg)
-					})
-					ui.Spacer(c).Width(12)
+			btn := ui.Button(c, "").FillWidth().Height(48).BorderWidth(0).Radius(14).
+				PaddingX(10).OnClick(func() { p.selectSection(item.id, svc) })
+			btn = btn.Children(func() {
+				pill := ui.Column(c).Width(44).Height(32).Center().Radius(16)
+				pillBG := ui.Transparent
+				if selected {
+					pillBG = t.Accent
+				}
+				pill = pill.Background(core.AnimatedColor(pill, "nav-pill-bg", pillBG))
+				pill.Children(func() {
 					fg := t.TextMuted
 					if selected {
-						fg = t.Text
+						fg = t.AccentText
 					}
-					ui.Text(c, item.label).Bold().TextColor(fg)
+					ui.Text(c, item.glyph).Bold().TextColor(fg)
 				})
+				ui.Spacer(c).Width(12)
+				fg := t.TextMuted
+				if selected {
+					fg = t.Text
+				}
+				ui.Text(c, item.label).Bold().TextColor(fg)
+			})
+			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 		}
 		ui.Spacer(c).FillEqually()
 		ui.Divider(c).BorderColor(t.Border)
 		c.Key("novel-nav-sources")
-		ui.Button(c, "书源管理").FillWidth().Height(44).BorderWidth(0).Radius(12).
+		sourcesBtn := ui.Button(c, "书源管理").FillWidth().Height(44).BorderWidth(0).Radius(12).
 			OnClick(func() { p.openScreen(screenSources, svc) })
+		core.ApplyInteraction(sourcesBtn, sourcesBtn.Hovered(), sourcesBtn.Pressed())
 	})
 }
 
@@ -881,10 +907,12 @@ func (p *Page) bottomNav(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			c.Key("novel-bottom-" + item.key)
 			btn := ui.Button(c, "").FillEqually().Height(48).BorderWidth(0).Radius(12).
 				OnClick(func() { p.selectSection(item.id, svc) })
+			bg := ui.Transparent
 			if selected {
-				btn = btn.Background(t.Accent)
+				bg = t.Accent
 			}
-			btn.Children(func() {
+			btn = btn.Background(core.AnimatedColor(btn, "novel-bottom-bg", bg))
+			btn = btn.Children(func() {
 				fg := t.TextMuted
 				if selected {
 					fg = t.AccentText
@@ -894,6 +922,7 @@ func (p *Page) bottomNav(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					ui.Text(c, item.label).FontSize(11).Bold().TextColor(fg)
 				})
 			})
+			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 		}
 	})
 }
@@ -958,7 +987,8 @@ func (p *Page) header(c *ui.Context, t *ui.Theme, title, subtitle string) {
 
 func (p *Page) emptyState(c *ui.Context, t *ui.Theme, why, next string) {
 	ui.Column(c).FillWidth().Padding(28).Gap(8).Radius(14).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+		Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, why).Bold()
 		ui.Text(c, "下一步："+next).TextColor(t.TextMuted)
 	})
@@ -966,20 +996,23 @@ func (p *Page) emptyState(c *ui.Context, t *ui.Theme, why, next string) {
 
 func (p *Page) emptyStateAction(c *ui.Context, t *ui.Theme, why, next, label string, action func()) {
 	ui.Column(c).FillWidth().Padding(28).Gap(8).Radius(14).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+		Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, why).Bold()
 		ui.Text(c, "下一步："+next).TextColor(t.TextMuted)
 		if label != "" && action != nil {
 			c.Key("novel-empty-action-" + label)
-			ui.Button(c, label).OnClick(action)
+			btn := ui.Button(c, label).OnClick(action)
+			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 		}
 	})
 }
 
-func (p *Page) card(c *ui.Context, t *ui.Theme, key, title, subtitle string, action func()) {
+func (p *Page) card(c *ui.Context, t *ui.Theme, key, title, subtitle string, idx int, action func()) {
 	c.Key(key)
-	ui.Button(c, "").FillWidth().BorderWidth(1).BorderColor(t.Border).Radius(12).
-		Padding(12, 14).OnClick(action).Children(func() {
+	card := ui.Button(c, "").FillWidth().BorderWidth(1).BorderColor(t.Border).Radius(12).
+		Padding(12, 14).OnClick(action).Transition(core.RowTransition(idx))
+	card = card.Children(func() {
 		ui.Column(c).Gap(4).Children(func() {
 			ui.Text(c, title).Bold()
 			if subtitle != "" {
@@ -987,6 +1020,21 @@ func (p *Page) card(c *ui.Context, t *ui.Theme, key, title, subtitle string, act
 			}
 		})
 	})
+	core.ApplyInteraction(card, card.Hovered(), card.Pressed())
+}
+
+// busyIndicator renders a transient loading row with a spinning glyph and
+// a breathing opacity, driven by the shared core motion tokens.
+func busyIndicator(c *ui.Context, t *ui.Theme, key, label string) {
+	c.Key(key)
+	row := ui.Row(c).Gap(8).AlignItems(ui.Center).Transition(core.PanelTransition())
+	row = row.Children(func() {
+		c.Key(key + "-glyph")
+		glyph := ui.Text(c, "⟳").TextColor(t.TextMuted)
+		glyph.Rotate(core.Spin(glyph, key+"-spin"))
+		ui.Text(c, label).TextColor(t.TextMuted)
+	})
+	core.PulseOpacity(row, key+"-pulse", 0.55, 1)
 }
 
 func (p *Page) sourceFor(ctx context.Context, key string) (source.BookSource, bool, error) {

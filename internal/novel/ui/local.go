@@ -8,6 +8,7 @@ import (
 	mygo "github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/engine"
 	"github.com/rinnki-L/mimao/internal/novel/local"
 )
@@ -160,23 +161,26 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		c.Key("novel-local-top")
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			c.Key("novel-local-back")
-			ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
+			back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
+			core.ApplyInteraction(back, back.Hovered(), back.Pressed())
 			ui.Text(c, fmt.Sprintf("本地书导入（%d）", len(p.locals))).FontSize(20).Bold()
 			ui.Spacer(c).FillEqually()
 			c.Key("novel-local-reload")
-			ui.Button(c, "刷新").OnClick(func() { p.loadLocal(svc) })
+			reload := ui.Button(c, "刷新").OnClick(func() { p.loadLocal(svc) })
+			core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
 		})
 
 		c.Key("novel-local-import-box")
 		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "导入本地书（TXT / EPUB / Markdown）").Bold()
 			ui.Text(c, "导入时会自动嗅探编码并按内置 TXT 规则分章；同一个路径重复导入会更新目录并保留阅读进度。").FontSize(12).TextColor(t.TextMuted)
 			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 				pick := func(format, label string) {
 					f := format
 					c.Key("novel-local-pick-" + f)
-					ui.Button(c, label).OnClick(func() {
+					btn := ui.Button(c, label).OnClick(func() {
 						fn := p.openFiles
 						if fn == nil {
 							fn = defaultPickFiles
@@ -192,6 +196,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						}
 						p.importLocalPaths(paths, svc)
 					})
+					core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 				}
 				pick("txt", "选择 TXT…")
 				pick("epub", "选择 EPUB…")
@@ -201,26 +206,31 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				c.Key("novel-local-path")
 				ui.TextInput(c, &p.localPath).Label("本地文件路径").Placeholder("例如 /home/me/books/example.txt").FillEqually()
 				c.Key("novel-local-import-btn")
-				ui.PrimaryButton(c, "导入").OnClick(func() { p.importLocalPaths([]string{p.localPath}, svc) })
+				importBtn := ui.PrimaryButton(c, "导入").OnClick(func() { p.importLocalPaths([]string{p.localPath}, svc) })
+				core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
 			})
 		})
 
 		if p.localErr != "" {
 			c.Key("novel-local-error")
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(10, 12).Radius(10).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).Children(func() {
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).
+				Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "导入失败："+p.localErr).TextColor(t.Danger).Grow(1)
 				c.Key("novel-local-error-dismiss")
-				ui.Button(c, "知道了").OnClick(func() {
+				dismiss := ui.Button(c, "知道了").OnClick(func() {
 					p.mu.Lock()
 					p.localErr = ""
 					p.mu.Unlock()
 					svc.Invalidate()
 				})
+				core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
 			})
 		}
 		if p.localStatus != "" {
-			ui.Text(c, p.localStatus).FontSize(12).TextColor(t.TextMuted)
+			c.Key("novel-local-status")
+			ui.Text(c, p.localStatus).FontSize(12).TextColor(t.TextMuted).
+				Transition(core.PanelTransition())
 		}
 
 		if len(p.locals) == 0 {
@@ -233,8 +243,10 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			idx := i
 			b := book
 			c.Key(fmt.Sprintf("novel-local-%d", idx))
-			ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			card := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+				Transition(core.RowTransition(idx))
+			card = card.Children(func() {
 				ui.Text(c, b.Title).Bold()
 				meta := joinDot(b.Author, b.Format.Label())
 				meta = joinDot(meta, fmt.Sprintf("%d 章", b.ChapterCount))
@@ -242,19 +254,22 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Text(c, b.Path).FontSize(11).TextColor(t.TextMuted)
 				ui.Row(c).Wrap().Gap(8).Children(func() {
 					c.Key(fmt.Sprintf("novel-local-%d-read", idx))
-					ui.Button(c, "阅读").OnClick(func() {
+					readBtn := ui.Button(c, "阅读").OnClick(func() {
 						p.openBook(engine.LocalRefOf(&b), b.Title, svc)
 					})
+					core.ApplyInteraction(readBtn, readBtn.Hovered(), readBtn.Pressed())
 					c.Key(fmt.Sprintf("novel-local-%d-delete", idx))
-					ui.Button(c, "删除记录").OnClick(func() {
+					deleteBtn := ui.Button(c, "删除记录").OnClick(func() {
 						p.setConfirm(&confirmState{
 							title:  "删除本地书记录？",
 							detail: "只会从 mimao 移除《" + b.Title + "》的导入记录与书架条目，磁盘上的原文件不会被删除。",
 							action: func() { p.deleteLocalBook(b, svc) },
 						}, svc)
 					})
+					core.ApplyInteraction(deleteBtn, deleteBtn.Hovered(), deleteBtn.Pressed())
 				})
 			})
+			core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 		}
 	})
 }

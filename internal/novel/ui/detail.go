@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/models"
 )
 
@@ -103,24 +104,23 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	})
 
 	if p.detailLoading {
-		c.Key("novel-detail-loading")
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Spinner(c)
-			ui.Text(c, "正在加载详情与目录…").TextColor(t.TextMuted)
-		})
+		busyIndicator(c, t, "novel-detail-loading", "正在加载详情与目录…")
 		return
 	}
 	if p.detailErr != "" {
 		c.Key("novel-detail-error")
 		ui.Column(c).FillWidth().Gap(8).Padding(20).Radius(14).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "加载详情失败："+p.detailErr).TextColor(t.Danger)
 			ui.Text(c, "下一步：确认书源已启用且网络可访问；本地书请确认文件仍存在。").TextColor(t.TextMuted)
 			ui.Row(c).Gap(8).Children(func() {
 				c.Key("novel-detail-retry")
-				ui.PrimaryButton(c, "重试").OnClick(func() { p.openDetail(p.detailRef, p.detailTitle, svc) })
+				retry := ui.PrimaryButton(c, "重试").OnClick(func() { p.openDetail(p.detailRef, p.detailTitle, svc) })
+				core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
 				c.Key("novel-detail-error-sources")
-				ui.Button(c, "打开书源管理").OnClick(func() { p.openScreen(screenSources, svc) })
+				sourcesBtn := ui.Button(c, "打开书源管理").OnClick(func() { p.openScreen(screenSources, svc) })
+				core.ApplyInteraction(sourcesBtn, sourcesBtn.Hovered(), sourcesBtn.Pressed())
 			})
 		})
 		return
@@ -151,13 +151,16 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	if d.Intro != "" {
 		c.Key("novel-detail-intro")
 		ui.Column(c).FillWidth().Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, d.Intro)
 		})
 	}
 	if p.detailProgress != nil {
+		c.Key("novel-detail-progress")
 		ui.Text(c, "阅读进度："+models.ProgressText(p.detailProgress.ChapterIndex, p.detailProgress.ChapterCount)).
-			FontSize(12).TextColor(t.TextMuted)
+			FontSize(12).TextColor(t.TextMuted).
+			ContentTransition(ui.ContentTransition{Numeric: true})
 	}
 
 	c.Key("novel-detail-actions")
@@ -168,7 +171,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			readLabel = fmt.Sprintf("继续阅读（第 %d 章）", idx+1)
 		}
 		c.Key("novel-detail-read")
-		ui.PrimaryButton(c, readLabel).Disabled(len(d.Chapters) == 0).OnClick(func() {
+		readBtn := ui.PrimaryButton(c, readLabel).Disabled(len(d.Chapters) == 0).OnClick(func() {
 			if len(d.Chapters) == 0 {
 				p.setError("这本书没有可阅读的章节：请刷新详情或检查书源目录规则", svc)
 				return
@@ -179,9 +182,10 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 			p.startReading(idx, svc)
 		})
+		core.ApplyInteraction(readBtn, readBtn.Hovered(), readBtn.Pressed())
 		if p.detailCollected {
 			c.Key("novel-detail-uncollect")
-			ui.Button(c, "移出书架").OnClick(func() {
+			uncollectBtn := ui.Button(c, "移出书架").OnClick(func() {
 				ref := d.Ref
 				bookTitle := d.Title
 				p.setConfirm(&confirmState{
@@ -190,9 +194,11 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					action: func() { p.uncollect(ref, svc) },
 				}, svc)
 			})
+			core.ApplyInteraction(uncollectBtn, uncollectBtn.Hovered(), uncollectBtn.Pressed())
 		} else {
 			c.Key("novel-detail-collect")
-			ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(d.Summary(), svc) })
+			collectBtn := ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(d.Summary(), svc) })
+			core.ApplyInteraction(collectBtn, collectBtn.Hovered(), collectBtn.Pressed())
 		}
 	})
 
@@ -208,11 +214,17 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				idx := i
 				chapter := ch
 				c.Key(fmt.Sprintf("novel-chapter-%d", idx))
-				btn := ui.Button(c, chapter.Title).FillWidth()
+				btn := ui.Button(c, chapter.Title).FillWidth().Transition(core.RowTransition(idx))
+				bg := ui.Transparent
 				if p.detailProgress != nil && p.detailProgress.ChapterIndex == idx+1 {
-					btn = btn.Background(t.Accent).TextColor(t.AccentText)
+					bg = t.Accent
 				}
-				btn.OnClick(func() { p.startReading(idx, svc) })
+				btn = btn.Background(core.AnimatedColor(btn, "novel-chapter-bg", bg))
+				if p.detailProgress != nil && p.detailProgress.ChapterIndex == idx+1 {
+					btn = btn.TextColor(t.AccentText)
+				}
+				btn = btn.OnClick(func() { p.startReading(idx, svc) })
+				core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 			}
 		})
 	})
