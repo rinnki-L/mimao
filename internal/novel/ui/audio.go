@@ -36,74 +36,78 @@ func audioSourceByID(srcs []audio.Source, id string) audio.Source {
 }
 
 func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	p.header(c, t, "听书", "飞鸟听书源 · 搜索、章节与音频播放")
-
 	srcs := p.m.audioSources()
-	if len(srcs) == 0 {
-		p.emptyState(c, t,
-			"听书源没有加载，所以这里空着。",
-			"检查小说模块是否初始化成功；听书源随模块一起创建，不需要额外配置。")
-		return
-	}
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		p.header(c, t, "听书", "飞鸟听书源 · 搜索、章节与音频播放")
+		if len(srcs) == 0 {
+			p.emptyState(c, t,
+				"听书源没有加载，所以这里空着。",
+				"检查小说模块是否初始化成功；听书源随模块一起创建，不需要额外配置。")
+			return
+		}
 
-	c.Key("novel-audio-search-row")
-	ui.Row(c).FillWidth().Gap(8).Children(func() {
-		c.Key("novel-audio-input")
-		ui.TextInput(c, &p.audioQuery).Label("搜索书名").Placeholder("输入书名或主播").
-			FillEqually().OnSubmit(func() { p.runAudioSearch(svc) })
-		c.Key("novel-audio-search")
-		btn := ui.PrimaryButton(c, "搜索").OnClick(func() { p.runAudioSearch(svc) })
-		core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+		// Search page row: filled r10 field + 10 gap + filled search button.
+		c.Key("novel-audio-search-row")
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+			c.Key("novel-audio-input")
+			novelInput(c, &p.audioQuery, "搜索书名", "输入书名或主播").
+				FillEqually().OnSubmit(func() { p.runAudioSearch(svc) })
+			c.Key("novel-audio-search")
+			core.FilledButton(c, "搜索", func() { p.runAudioSearch(svc) })
+		})
+
+		if len(srcs) > 1 {
+			vSpace(c, 10)
+			c.Key("novel-audio-sources")
+			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+				for i, src := range srcs {
+					idx := i
+					s := src
+					selected := p.audioSource == idx
+					label := s.Name()
+					if selected {
+						label = "● " + label
+					}
+					btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(8, 16)
+					bg := t.SurfacePressed
+					if selected {
+						bg = t.Accent
+					}
+					btn = btn.Background(core.AnimatedColor(btn, "novel-audio-source-bg", bg))
+					if selected {
+						btn = btn.TextColor(t.AccentText)
+					}
+					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+					btn.OnClick(func() {
+						p.mu.Lock()
+						p.audioSource = idx
+						p.audioStage = 0
+						p.audioErr = ""
+						p.mu.Unlock()
+						svc.Invalidate()
+					})
+				}
+			})
+		}
+		vSpace(c, 12)
+
+		if p.audioBusy {
+			busyIndicator(c, t, "novel-audio-busy", "正在请求听书源…")
+		}
+		if p.audioErr != "" {
+			novelErrorPanel(c, t, "novel-audio-error", "听书失败："+p.audioErr,
+				"下一步：换一个关键词或换一个听书源后重试。", nil)
+			vSpace(c, 12)
+		}
+
+		if p.audioStage == 0 {
+			p.audioResults(c, t, svc)
+		} else {
+			p.audioChaptersView(c, t, svc)
+		}
+
+		p.audioPlayerBar(c, t, svc)
 	})
-
-	if len(srcs) > 1 {
-		c.Key("novel-audio-sources")
-		ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-			for i, src := range srcs {
-				idx := i
-				s := src
-				selected := p.audioSource == idx
-				label := s.Name()
-				if selected {
-					label = "● " + label
-				}
-				b := ui.Button(c, label)
-				if selected {
-					b = b.Background(t.Accent).TextColor(t.AccentText)
-				}
-				b = core.ApplyInteraction(b, b.Hovered(), b.Pressed())
-				b.OnClick(func() {
-					p.mu.Lock()
-					p.audioSource = idx
-					p.audioStage = 0
-					p.audioErr = ""
-					p.mu.Unlock()
-					svc.Invalidate()
-				})
-			}
-		})
-	}
-
-	if p.audioBusy {
-		busyIndicator(c, t, "novel-audio-busy", "正在请求听书源…")
-	}
-	if p.audioErr != "" {
-		c.Key("novel-audio-error")
-		ui.Column(c).FillWidth().Gap(6).Padding(14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "听书失败："+p.audioErr).TextColor(t.Danger)
-			ui.Text(c, "下一步：换一个关键词或换一个听书源后重试。").TextColor(t.TextMuted)
-		})
-	}
-
-	if p.audioStage == 0 {
-		p.audioResults(c, t, svc)
-	} else {
-		p.audioChaptersView(c, t, svc)
-	}
-
-	p.audioPlayerBar(c, t, svc)
 }
 
 func (p *Page) audioResults(c *ui.Context, t *ui.Theme, svc ui.Services) {
@@ -115,37 +119,42 @@ func (p *Page) audioResults(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		return
 	}
-	ui.Text(c, fmt.Sprintf("共 %d 个结果", len(p.audioBooks))).TextColor(t.TextMuted)
+	novelText(c, fmt.Sprintf("共 %d 个结果", len(p.audioBooks)), core.TitleSmall).TextColor(t.Text)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
+		ui.Column(c).FillWidth().Gap(8).PaddingBottom(12).Children(func() {
 			for i, book := range p.audioBooks {
 				b := book
 				idx := i
 				key := fmt.Sprintf("novel-audio-book-%d", idx)
-				c.Key(key)
-				card := ui.Column(c).Gap(4).Padding(12, 14).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition()).OnClick(func() {
+				// Result row mirrors merged-book row: card padding
+				// (12,10,8,10), cover 44x64, 12 gap, titleSmall + tags.
+				card := novelCard(c, key).Padding(10, 8, 10, 12).OnClick(func() {
 					p.loadAudioDetail(b, svc)
 				})
 				card.Children(func() {
-					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, b.Title).Bold().Grow(1)
-						if b.SourceName != "" {
-							ui.Badge(c, b.SourceName)
-						}
+					ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(12).Children(func() {
+						novelCover(c, t, b.Title, 44, 64, core.RadiusMD)
+						ui.Column(c).Grow(1).Gap(0).Children(func() {
+							ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+								novelText(c, b.Title, core.TitleSmall).TextColor(t.Text).Grow(1).MaxLines(1)
+								if b.SourceName != "" {
+									novelTag(c, t, b.SourceName, false)
+								}
+							})
+							vSpace(c, 2)
+							sub := b.Author
+							if sub == "" {
+								sub = "未知主播"
+							}
+							novelText(c, sub, core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
+							if b.ChapterCount > 0 {
+								vSpace(c, 4)
+								novelTag(c, t, fmt.Sprintf("%d 集", b.ChapterCount), false)
+							}
+						})
 					})
-					sub := b.Author
-					if sub == "" {
-						sub = "未知主播"
-					}
-					if b.ChapterCount > 0 {
-						sub = fmt.Sprintf("%s · %d 集", sub, b.ChapterCount)
-					}
-					ui.Text(c, sub).FontSize(12).TextColor(t.TextMuted)
 				})
 				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
-				ui.Spacer(c).Height(2)
 			}
 		})
 	})
@@ -157,16 +166,15 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	}
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		c.Key("novel-audio-back")
-		b := ui.Button(c, "← 返回搜索").OnClick(func() {
+		core.TextButton(c, "← 返回搜索", func() {
 			p.mu.Lock()
 			p.audioStage = 0
 			p.audioErr = ""
 			p.mu.Unlock()
 			svc.Invalidate()
 		})
-		core.ApplyInteraction(b, b.Hovered(), b.Pressed())
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
-			ui.Text(c, p.audioBook.Title).FontSize(18).Bold()
+			novelText(c, p.audioBook.Title, core.TitleLarge).TextColor(t.Text)
 			author := p.audioBook.Author
 			if author == "" {
 				author = "未知主播"
@@ -174,11 +182,12 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			if p.audioBook.SourceName != "" {
 				author += " · " + p.audioBook.SourceName
 			}
-			ui.Text(c, author).FontSize(12).TextColor(t.TextMuted)
+			novelText(c, author, core.BodySmall).TextColor(t.TextMuted)
 		})
 	})
 	if p.audioBook.Intro != "" {
-		ui.Text(c, p.audioBook.Intro).FontSize(12).TextColor(t.TextMuted)
+		vSpace(c, 6)
+		novelText(c, p.audioBook.Intro, core.BodySmall).TextColor(t.TextMuted)
 	}
 	if len(p.audioChapters) == 0 {
 		if !p.audioBusy {
@@ -186,19 +195,24 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		return
 	}
-	ui.Text(c, fmt.Sprintf("共 %d 集", len(p.audioChapters))).TextColor(t.TextMuted)
+	vSpace(c, 10)
+	novelText(c, fmt.Sprintf("共 %d 集", len(p.audioChapters)), core.TitleSmall).TextColor(t.Text)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(6).Children(func() {
+		ui.Column(c).FillWidth().Gap(2).PaddingBottom(12).Children(func() {
 			for i, ch := range p.audioChapters {
 				chapter := ch
 				idx := i
 				selected := p.audioSnap.Book.ID == p.audioBook.ID && p.audioSnap.ChapterIndex == idx
 				key := fmt.Sprintf("novel-audio-chapter-%d", idx)
 				c.Key(key)
-				btn := ui.Button(c, fmt.Sprintf("%d. %s", chapter.Index, chapter.Title)).FillWidth().
-					Transition(core.RowTransition())
+				// Catalog-style dense row: h8 v10, r10, selected tint.
+				label := fmt.Sprintf("%d. %s", chapter.Index, chapter.Title)
+				btn := ui.Button(c, label).FillWidth().BorderWidth(0).Radius(core.RadiusSM).
+					Padding(10, 8).Transition(core.RowTransition())
 				if selected {
-					btn = btn.Background(t.Accent).TextColor(t.AccentText)
+					btn = btn.Background(t.Accent.Mix(t.Surface, 0.86)).TextColor(t.Accent)
+				} else {
+					btn = btn.TextColor(t.Text)
 				}
 				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 				btn.OnClick(func() {
@@ -221,41 +235,38 @@ func (p *Page) audioPlayerBar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	if title == "" {
 		title = snap.Book.Title
 	}
-	c.Key("novel-audio-player")
-	ui.Column(c).FillWidth().Gap(6).Padding(12, 14).Radius(12).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-		Transition(core.PanelTransition()).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+	// Mini-player bar: card r20 padding (12,16), 10 gap.
+	bar := novelCard(c, "novel-audio-player").Padding(12, 16)
+	bar.Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {
-				ui.Text(c, "正在播放："+title).Bold()
-				ui.Text(c, fmt.Sprintf("%s / %s", formatDuration(snap.Position), formatDuration(snap.Duration))).
-					FontSize(12).TextColor(t.TextMuted)
+				novelText(c, "正在播放："+title, core.TitleSmall).TextColor(t.Text).MaxLines(1)
+				novelText(c, fmt.Sprintf("%s / %s", formatDuration(snap.Position), formatDuration(snap.Duration)),
+					core.BodySmall).TextColor(t.TextMuted)
 			})
 			c.Key("novel-audio-prev")
-			prev := ui.Button(c, "上一集").OnClick(func() {
+			core.TextButton(c, "上一集", func() {
 				p.playAudioChapter(p.audioBook, p.audioChapters, p.audioSnap.ChapterIndex-1, svc)
 			})
-			core.ApplyInteraction(prev, prev.Hovered(), prev.Pressed())
 			c.Key("novel-audio-toggle")
 			label := "播放"
 			if snap.Playing {
 				label = "暂停"
 			}
-			toggle := ui.PrimaryButton(c, label).OnClick(func() {
+			core.FilledButton(c, label, func() {
 				go func() {
 					if pl := p.m.audioPlayer(); pl != nil {
 						_ = pl.Toggle(context.Background())
 					}
 				}()
 			})
-			core.ApplyInteraction(toggle, toggle.Hovered(), toggle.Pressed())
 			c.Key("novel-audio-next")
-			next := ui.Button(c, "下一集").OnClick(func() {
+			core.TextButton(c, "下一集", func() {
 				p.playAudioChapter(p.audioBook, p.audioChapters, p.audioSnap.ChapterIndex+1, svc)
 			})
-			core.ApplyInteraction(next, next.Hovered(), next.Pressed())
 			c.Key("novel-audio-speed")
-			speed := ui.Button(c, fmt.Sprintf("%.1fx", p.audioSpeed)).OnClick(func() {
+			speed := ui.Button(c, fmt.Sprintf("%.1fx", p.audioSpeed)).BorderWidth(1).
+				BorderColor(t.Border).Radius(core.RadiusPill).Padding(6, 12).OnClick(func() {
 				p.audioSpeed = nextSpeed(p.audioSpeed)
 				go func(s float64) {
 					if pl := p.m.audioPlayer(); pl != nil {
@@ -273,7 +284,7 @@ func (p *Page) audioPlayerBar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			if frac > 1 {
 				frac = 1
 			}
-			ui.Progress(c, frac)
+			ui.Progress(c, frac).FillWidth()
 		}
 	})
 }

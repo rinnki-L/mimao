@@ -193,226 +193,244 @@ func orEmptyText(s string) string {
 	return s
 }
 
-func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	ui.Scroll(c).Fill().Padding(4, 2).Gap(12).Children(func() {
-		c.Key("novel-backup-top")
+func backupErrorCard(c *ui.Context, t *ui.Theme, key, text string, dismiss func()) {
+	card := ui.Column(c).FillWidth().Gap(0).Padding(12, 16).Radius(core.RadiusMD).
+		Background(t.Danger.Mix(t.Surface, 0.88)).Key(key)
+	card.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+			novelText(c, text, core.BodySmall).TextColor(t.Danger).Grow(1)
+			core.TextButton(c, "知道了", dismiss)
+		})
+	})
+}
+
+func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		c.Key("novel-backup-top")
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(6).Children(func() {
 			c.Key("novel-backup-back")
-			back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
-			core.ApplyInteraction(back, back.Hovered(), back.Pressed())
-			ui.Text(c, "备份与同步").FontSize(20).Bold()
-			ui.Spacer(c).FillEqually()
+			core.TextButton(c, "← 返回", func() { p.backToSection(svc) })
+			novelText(c, "备份与同步", core.TitleLarge).TextColor(t.Text).Grow(1).MaxLines(1)
 			c.Key("novel-backup-reload")
-			reload := ui.Button(c, "刷新本地快照").OnClick(func() { p.loadBackup(svc) })
-			core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
+			core.TextButton(c, "刷新本地快照", func() { p.loadBackup(svc) })
 		})
-		ui.Text(c, "本地快照来自当前书架、阅读进度、书源与阅读偏好；远端 JSON 来自其他设备导出的完整备份。").
-			FontSize(12).TextColor(t.TextMuted)
+		ui.Column(c).FillWidth().PaddingBottom(12).Children(func() {
+			novelText(c, "本地快照来自当前书架、阅读进度、书源与阅读偏好；远端 JSON 来自其他设备导出的完整备份。",
+				core.BodySmall).TextColor(t.TextMuted)
+		})
 
-		c.Key("novel-backup-export-box")
-		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "导出本地完整备份").Bold()
-			ui.Row(c).Wrap().Gap(8).Children(func() {
-				c.Key("novel-backup-export-btn")
-				exportBtn := ui.PrimaryButton(c, "生成完整备份 JSON").OnClick(func() { p.exportBackup(svc) })
-				core.ApplyInteraction(exportBtn, exportBtn.Hovered(), exportBtn.Pressed())
-				if p.backupExportText != "" {
-					c.Key("novel-backup-export-copy")
-					copyBtn := ui.Button(c, "复制到剪贴板").OnClick(func() {
-						svc.WriteClipboard(p.backupExportText)
-						p.setStatus("备份 JSON 已复制到剪贴板", svc)
+		ui.Scroll(c).Fill().Children(func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(32).Children(func() {
+				// Export card.
+				exportBox := novelCard(c, "novel-backup-export-box")
+				exportBox.Children(func() {
+					novelSectionHeader(c, t, "⤓", "", "导出本地完整备份", nil)
+					vSpace(c, 10)
+					ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+						c.Key("novel-backup-export-btn")
+						core.FilledButton(c, "生成完整备份 JSON", func() { p.exportBackup(svc) })
+						if p.backupExportText != "" {
+							c.Key("novel-backup-export-copy")
+							core.TonalButton(c, "复制到剪贴板", func() {
+								svc.WriteClipboard(p.backupExportText)
+								p.setStatus("备份 JSON 已复制到剪贴板", svc)
+							})
+						}
 					})
-					core.ApplyInteraction(copyBtn, copyBtn.Hovered(), copyBtn.Pressed())
-				}
-			})
-			if p.backupExportText != "" {
-				c.Key("novel-backup-export-text")
-				ui.TextArea(c, &p.backupExportText).Label("本地备份 JSON").Height(160).FillWidth().ReadOnly(true)
-			}
-		})
-
-		c.Key("novel-backup-remote-box")
-		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "远端备份合并预览").Bold()
-			c.Key("novel-backup-remote")
-			ui.TextArea(c, &p.backupRemoteJSON).Label("远端备份 JSON").
-				Placeholder("粘贴其他设备导出的 mimao 小说备份 JSON").Height(140).FillWidth()
-			ui.Row(c).Wrap().Gap(8).Children(func() {
-				c.Key("novel-backup-preview-btn")
-				previewBtn := ui.PrimaryButton(c, "预览合并").OnClick(func() { p.previewBackup(svc) })
-				core.ApplyInteraction(previewBtn, previewBtn.Hovered(), previewBtn.Pressed())
-				c.Key("novel-backup-clear-btn")
-				clearBtn := ui.Button(c, "清空").OnClick(func() {
-					p.mu.Lock()
-					p.backupRemoteJSON = ""
-					p.backupPlan = nil
-					p.backupChoices = nil
-					p.backupErr = ""
-					p.mu.Unlock()
-					svc.Invalidate()
+					if p.backupExportText != "" {
+						vSpace(c, 10)
+						c.Key("novel-backup-export-text")
+						novelTextArea(c, t, &p.backupExportText, "本地备份 JSON", "", 160).
+							FillWidth().ReadOnly(true)
+					}
 				})
-				core.ApplyInteraction(clearBtn, clearBtn.Hovered(), clearBtn.Pressed())
-			})
-			ui.Text(c, "当前支持本地导出与粘贴远端 JSON 预览合并；WebDAV 传输与加密包已在 backup 包实现，账号接线属后续批次。").
-				FontSize(12).TextColor(t.TextMuted)
-		})
 
-		if p.backupErr != "" {
-			c.Key("novel-backup-error")
-			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(10, 12).Radius(10).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).
-				Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, "备份预览失败："+p.backupErr+"。下一步：确认粘贴的是完整 mimao 备份 JSON（未加密），或重新导出远端备份。").
-					TextColor(t.Danger).Grow(1)
-				c.Key("novel-backup-error-dismiss")
-				dismiss := ui.Button(c, "知道了").OnClick(func() {
-					p.mu.Lock()
-					p.backupErr = ""
-					p.mu.Unlock()
-					svc.Invalidate()
-				})
-				core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
-			})
-		}
-
-		c.Key("novel-backup-exec-box")
-		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "备份执行").Bold()
-			if p.backupJournal == nil {
-				ui.Text(c, "预览与冲突选择已就绪；执行会把计划写入数据库并记录 journal，可撤销回滚。").
-					FontSize(12).TextColor(t.TextMuted)
-			} else {
-				ui.Text(c, "已执行一次恢复；可点「撤销」回滚本次写入。").
-					FontSize(12).TextColor(t.Success)
-			}
-			ui.Row(c).Wrap().Gap(8).Children(func() {
-				c.Key("novel-backup-execute")
-				execBtn := ui.Button(c, "执行恢复").OnClick(func() {
-					p.setConfirm(&confirmState{
-						title:  "执行恢复？",
-						detail: "将按当前合并计划写入小说数据库；写前会记录快照，执行后可撤销回滚本次写入。",
-						action: func() {
-							p.executeBackup(svc)
-						},
-					}, svc)
-				})
-				core.ApplyInteraction(execBtn, execBtn.Hovered(), execBtn.Pressed())
-				c.Key("novel-backup-undo")
-				undo := ui.Button(c, "撤销（回滚）")
-				if p.backupJournal == nil {
-					undo = undo.Disabled(true)
-				}
-				undo = undo.OnClick(func() {
-					p.setConfirm(&confirmState{
-						title:  "撤销本次恢复？",
-						detail: "只回滚本次恢复写入且当前值仍未被外部改动的行。",
-						action: func() {
-							p.undoBackup(svc)
-						},
-					}, svc)
-				})
-				core.ApplyInteraction(undo, undo.Hovered(), undo.Pressed())
-			})
-		})
-
-		if p.backupStatus != "" {
-			c.Key("novel-backup-status")
-			ui.Text(c, p.backupStatus).FontSize(12).TextColor(t.TextMuted).
-				Transition(core.PanelTransition())
-		}
-
-		plan := p.backupPlan
-		if plan == nil {
-			p.emptyState(c, t,
-				"还没有合并预览，所以这里没有差异可看。",
-				"粘贴远端备份 JSON 后点「预览合并」；也可以先点「生成完整备份 JSON」保存本地快照。")
-			return
-		}
-
-		counts := plan.Counts()
-		c.Key("novel-backup-counts")
-		ui.Row(c).FillWidth().Wrap().Gap(10).Children(func() {
-			stat := func(idx int, key, label string, n int) {
-				c.Key(key)
-				card := ui.Column(c).Padding(12, 14).Gap(2).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition())
-				card.Children(func() {
-					c.Key(key + "-value")
-					ui.Text(c, fmt.Sprintf("%d", n)).FontSize(20).Bold().
-						ContentTransition(ui.ContentTransition{Numeric: true})
-					ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
-				})
-			}
-			stat(0, "novel-backup-added", "新增", counts.Added)
-			stat(1, "novel-backup-updated", "更新", counts.Updated)
-			stat(2, "novel-backup-removed", "删除", counts.Removed)
-			stat(3, "novel-backup-conflicts", "冲突", counts.Conflicts)
-			stat(4, "novel-backup-unchanged", "未变", counts.Unchanged)
-			stat(5, "novel-backup-skipped", "跳过", counts.Skipped)
-		})
-
-		if len(p.backupChoices) == 0 {
-			ui.Text(c, "没有冲突：所有远端条目都能直接合并。").FontSize(12).TextColor(t.Success)
-		} else {
-			ui.Text(c, fmt.Sprintf("冲突（%d 条）· 逐条选择保留本地或使用远端", len(p.backupChoices))).Bold()
-			for i := range p.backupChoices {
-				idx := i
-				ch := p.backupChoices[idx]
-				c.Key(fmt.Sprintf("novel-conflict-%d", idx))
-				card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition())
-				card = card.Children(func() {
-					ui.Text(c, ch.title).Bold()
-					ui.Text(c, ch.detail).FontSize(12).TextColor(t.Warning)
-					ui.Text(c, "本地："+orEmptyText(ch.localText)).FontSize(12).TextColor(t.TextMuted)
-					ui.Text(c, "远端："+orEmptyText(ch.remoteText)).FontSize(12).TextColor(t.TextMuted)
-					ui.Row(c).Wrap().Gap(8).Children(func() {
-						c.Key(fmt.Sprintf("novel-conflict-%d-local", idx))
-						localBtn := ui.Button(c, "保留本地")
-						localTarget := ui.Transparent
-						if !ch.useRemote {
-							localTarget = t.Accent
-						}
-						localBtn = localBtn.Background(core.AnimatedColor(localBtn, "novel-conflict-local-bg", localTarget))
-						if !ch.useRemote {
-							localBtn = localBtn.TextColor(t.AccentText)
-						}
-						localBtn = localBtn.OnClick(func() {
+				// Remote merge preview card.
+				remoteBox := novelCard(c, "novel-backup-remote-box")
+				remoteBox.Children(func() {
+					novelSectionHeader(c, t, "⇄", "", "远端备份合并预览", nil)
+					vSpace(c, 10)
+					c.Key("novel-backup-remote")
+					novelTextArea(c, t, &p.backupRemoteJSON, "远端备份 JSON",
+						"粘贴其他设备导出的 mimao 小说备份 JSON", 140).FillWidth()
+					vSpace(c, 10)
+					ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+						c.Key("novel-backup-preview-btn")
+						core.FilledButton(c, "预览合并", func() { p.previewBackup(svc) })
+						c.Key("novel-backup-clear-btn")
+						core.TextButton(c, "清空", func() {
 							p.mu.Lock()
-							p.backupChoices[idx].useRemote = false
+							p.backupRemoteJSON = ""
+							p.backupPlan = nil
+							p.backupChoices = nil
+							p.backupErr = ""
 							p.mu.Unlock()
 							svc.Invalidate()
 						})
-						core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
-						c.Key(fmt.Sprintf("novel-conflict-%d-remote", idx))
-						remoteBtn := ui.Button(c, "使用远端")
-						remoteTarget := ui.Transparent
-						if ch.useRemote {
-							remoteTarget = t.Accent
-						}
-						remoteBtn = remoteBtn.Background(core.AnimatedColor(remoteBtn, "novel-conflict-remote-bg", remoteTarget))
-						if ch.useRemote {
-							remoteBtn = remoteBtn.TextColor(t.AccentText)
-						}
-						remoteBtn = remoteBtn.OnClick(func() {
+					})
+					vSpace(c, 8)
+					novelText(c, "当前支持本地导出与粘贴远端 JSON 预览合并；WebDAV 传输与加密包已在 backup 包实现，账号接线属后续批次。",
+						core.BodySmall).TextColor(t.TextMuted)
+				})
+
+				if p.backupErr != "" {
+					backupErrorCard(c, t, "novel-backup-error",
+						"备份预览失败："+p.backupErr+"。下一步：确认粘贴的是完整 mimao 备份 JSON（未加密），或重新导出远端备份。",
+						func() {
 							p.mu.Lock()
-							p.backupChoices[idx].useRemote = true
+							p.backupErr = ""
 							p.mu.Unlock()
 							svc.Invalidate()
 						})
-						core.ApplyInteraction(remoteBtn, remoteBtn.Hovered(), remoteBtn.Pressed())
+				}
+
+				// Execute / undo card.
+				execBox := novelCard(c, "novel-backup-exec-box")
+				execBox.Children(func() {
+					novelSectionHeader(c, t, "⇧", "", "备份执行", nil)
+					vSpace(c, 8)
+					if p.backupJournal == nil {
+						novelText(c, "预览与冲突选择已就绪；执行会把计划写入数据库并记录 journal，可撤销回滚。",
+							core.BodySmall).TextColor(t.TextMuted)
+					} else {
+						novelText(c, "已执行一次恢复；可点「撤销」回滚本次写入。",
+							core.BodySmall).TextColor(t.Success)
+					}
+					vSpace(c, 12)
+					ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+						c.Key("novel-backup-execute")
+						core.TonalButton(c, "执行恢复", func() {
+							p.setConfirm(&confirmState{
+								title:  "执行恢复？",
+								detail: "将按当前合并计划写入小说数据库；写前会记录快照，执行后可撤销回滚本次写入。",
+								action: func() {
+									p.executeBackup(svc)
+								},
+							}, svc)
+						})
+						c.Key("novel-backup-undo")
+						undo := ui.Button(c, "撤销（回滚）").BorderWidth(1).BorderColor(t.Border).
+							Radius(core.RadiusPill).Padding(10, 20).
+							Disabled(p.backupJournal == nil).OnClick(func() {
+							p.setConfirm(&confirmState{
+								title:  "撤销本次恢复？",
+								detail: "只回滚本次恢复写入且当前值仍未被外部改动的行。",
+								action: func() {
+									p.undoBackup(svc)
+								},
+							}, svc)
+						})
+						core.ApplyInteraction(undo, undo.Hovered(), undo.Pressed())
 					})
 				})
-				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
-			}
-		}
+
+				if p.backupStatus != "" {
+					row := ui.Column(c).FillWidth().Key("novel-backup-status").
+						Transition(core.PanelTransition())
+					row.Children(func() {
+						novelText(c, p.backupStatus, core.BodySmall).TextColor(t.TextMuted)
+					})
+				}
+
+				plan := p.backupPlan
+				if plan == nil {
+					p.emptyState(c, t,
+						"还没有合并预览，所以这里没有差异可看。",
+						"粘贴远端备份 JSON 后点「预览合并」；也可以先点「生成完整备份 JSON」保存本地快照。")
+					return
+				}
+
+				counts := plan.Counts()
+				c.Key("novel-backup-counts")
+				ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+					stat := func(idx int, key, label string, n int) {
+						pill := ui.Row(c).AlignItems(ui.Center).Gap(4).Radius(core.RadiusPill).
+							Background(t.SurfacePressed).Padding(6, 12).Key(key)
+						pill.Children(func() {
+							novelText(c, label, core.BodySmall).TextColor(t.TextMuted)
+							c.Key(key + "-value")
+							novelText(c, fmt.Sprintf("%d", n), core.LabelLarge).TextColor(t.Text).
+								ContentTransition(ui.ContentTransition{Numeric: true})
+						})
+						_ = idx
+					}
+					stat(0, "novel-backup-added", "新增", counts.Added)
+					stat(1, "novel-backup-updated", "更新", counts.Updated)
+					stat(2, "novel-backup-removed", "删除", counts.Removed)
+					stat(3, "novel-backup-conflicts", "冲突", counts.Conflicts)
+					stat(4, "novel-backup-unchanged", "未变", counts.Unchanged)
+					stat(5, "novel-backup-skipped", "跳过", counts.Skipped)
+				})
+				vSpace(c, 12)
+
+				if len(p.backupChoices) == 0 {
+					novelText(c, "没有冲突：所有远端条目都能直接合并。", core.BodySmall).TextColor(t.Success)
+				} else {
+					novelText(c, fmt.Sprintf("冲突（%d 条）· 逐条选择保留本地或使用远端", len(p.backupChoices)),
+						core.TitleSmall).TextColor(t.Text)
+					vSpace(c, 8)
+					for i := range p.backupChoices {
+						idx := i
+						ch := p.backupChoices[idx]
+						key := fmt.Sprintf("novel-conflict-%d", idx)
+						// Restore preview conflict card: Card padding
+						// (12,10,10,10), titleSmall title, bodySmall detail,
+						// local/remote bodySmall, segmented bool toggle.
+						card := novelCard(c, key).Padding(10, 10, 10, 12)
+						card.Children(func() {
+							novelText(c, ch.title, core.TitleSmall).TextColor(t.Text)
+							vSpace(c, 2)
+							novelText(c, ch.detail, core.BodySmall).TextColor(t.Warning)
+							vSpace(c, 4)
+							novelText(c, "本地："+orEmptyText(ch.localText), core.BodySmall).TextColor(t.TextMuted)
+							novelText(c, "远端："+orEmptyText(ch.remoteText), core.BodySmall).TextColor(t.TextMuted)
+							vSpace(c, 6)
+							ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+								c.Key(fmt.Sprintf("novel-conflict-%d-local", idx))
+								localBtn := ui.Button(c, "保留本地").BorderWidth(1).BorderColor(t.Border).
+									Radius(core.RadiusPill).Padding(8, 16)
+								localTarget := t.Surface
+								if !ch.useRemote {
+									localTarget = t.Accent
+								}
+								localBtn = localBtn.Background(core.AnimatedColor(localBtn, "novel-conflict-local-bg", localTarget))
+								if !ch.useRemote {
+									localBtn = localBtn.TextColor(t.AccentText)
+								} else {
+									localBtn = localBtn.TextColor(t.Text)
+								}
+								localBtn = localBtn.OnClick(func() {
+									p.mu.Lock()
+									p.backupChoices[idx].useRemote = false
+									p.mu.Unlock()
+									svc.Invalidate()
+								})
+								core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
+								c.Key(fmt.Sprintf("novel-conflict-%d-remote", idx))
+								remoteBtn := ui.Button(c, "使用远端").BorderWidth(1).BorderColor(t.Border).
+									Radius(core.RadiusPill).Padding(8, 16)
+								remoteTarget := t.Surface
+								if ch.useRemote {
+									remoteTarget = t.Accent
+								}
+								remoteBtn = remoteBtn.Background(core.AnimatedColor(remoteBtn, "novel-conflict-remote-bg", remoteTarget))
+								if ch.useRemote {
+									remoteBtn = remoteBtn.TextColor(t.AccentText)
+								} else {
+									remoteBtn = remoteBtn.TextColor(t.Text)
+								}
+								remoteBtn = remoteBtn.OnClick(func() {
+									p.mu.Lock()
+									p.backupChoices[idx].useRemote = true
+									p.mu.Unlock()
+									svc.Invalidate()
+								})
+								core.ApplyInteraction(remoteBtn, remoteBtn.Hovered(), remoteBtn.Pressed())
+							})
+						})
+					}
+				}
+			})
+		})
 	})
 }

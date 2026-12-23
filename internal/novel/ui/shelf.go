@@ -81,167 +81,259 @@ func sortStrings(s []string) {
 	}
 }
 
-func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	p.header(c, t, "书架", fmt.Sprintf("共 %d 本 · 网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列", p.shelfCount))
-
-	c.Key("novel-shelf-layout")
-	ui.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
-		for i, name := range shelfLayoutNames {
-			idx := shelfLayout(i)
-			label := name
-			key := shelfLayoutKeys[i]
-			c.Key(fmt.Sprintf("novel-layout-%d", i))
-			btn := ui.Button(c, label).OnClick(func() {
-				p.mu.Lock()
-				p.shelfLayout = idx
-				p.mu.Unlock()
-				p.saveSetting(svc, settingShelfView, key,
-					"书架布局已切换为「"+label+"」并保存")
-				svc.Invalidate()
-			})
-			bg := ui.Transparent
-			if p.shelfLayout == idx {
-				bg = t.Accent
-			}
-			btn = btn.Background(core.AnimatedColor(btn, "novel-layout-bg", bg))
-			if p.shelfLayout == idx {
-				btn = btn.TextColor(t.AccentText)
-			}
-			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-		}
-	})
-
-	c.Key("novel-shelf-tools")
-	ui.Row(c).FillWidth().Gap(8).Children(func() {
-		c.Key("novel-shelf-search")
-		ui.SearchField(c, &p.shelfQuery).Label("筛选书架").Placeholder("按书名或作者筛选").FillEqually()
-		groups := p.shelfGroups()
-		if p.shelfGroup == "" {
-			p.shelfGroup = "全部"
-		}
-		c.Key("novel-shelf-group")
-		ui.Select(c, &p.shelfGroup, groups)
-		c.Key("novel-shelf-local-import")
-		ui.Button(c, "导入本地书").OnClick(func() {
-			p.openScreen(screenLocal, svc)
-		})
-	})
-
-	rows := p.filteredShelf()
-	if len(rows) == 0 {
-		if p.shelfQuery != "" || (p.shelfGroup != "" && p.shelfGroup != "全部") {
-			p.emptyState(c, t,
-				"当前筛选条件下没有匹配的书。",
-				"清空搜索词或把分组切回「全部」；也可以到「发现」搜索新书加入书架。")
-		} else {
-			p.emptyState(c, t,
-				"书架还是空的，因为还没有收藏任何小说。",
-				"到「发现」输入书名跨源搜索并点「加入书架」，或点上方「导入本地书」导入 TXT / EPUB / Markdown。")
-		}
-		return
+func shelfAutoColumns(width float32) int {
+	if width <= 0 {
+		width = 142
 	}
+	cols := int(width / 142)
+	if cols < 3 {
+		cols = 3
+	}
+	if cols > 10 {
+		cols = 10
+	}
+	return cols
+}
 
-	ui.Scroll(c).Fill().Children(func() {
-		switch p.shelfLayout {
-		case layoutList:
-			p.shelfList(c, t, rows, svc)
-		case layoutWaterfall:
-			p.shelfWaterfall(c, t, rows, svc)
-		case layoutFolder:
-			p.shelfFolders(c, t, rows, svc)
-		case layoutTablet:
-			p.shelfTablet(c, t, rows, svc)
-		default:
-			p.shelfGrid(c, t, rows, svc)
+func (p *Page) shelfContentWidth(c *ui.Context) float32 {
+	return novelContentWidth(c, 1240)
+}
+
+func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		p.header(c, t, "书架",
+			fmt.Sprintf("共 %d 本 · 网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列", p.shelfCount))
+
+		// Filter chips row: NovelFilterChip padding (8,16), pill, labelLarge.
+		c.Key("novel-shelf-layout")
+		ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+			for i, name := range shelfLayoutNames {
+				idx := shelfLayout(i)
+				label := name
+				key := shelfLayoutKeys[i]
+				c.Key(fmt.Sprintf("novel-layout-%d", i))
+				btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(8, 16).
+					OnClick(func() {
+						p.mu.Lock()
+						p.shelfLayout = idx
+						p.mu.Unlock()
+						p.saveSetting(svc, settingShelfView, key,
+							"书架布局已切换为「"+label+"」并保存")
+						svc.Invalidate()
+					})
+				bg := t.SurfacePressed.Mix(t.Background, 0.40)
+				if p.shelfLayout == idx {
+					bg = t.Accent
+				}
+				btn = btn.Background(core.AnimatedColor(btn, "novel-layout-bg", bg))
+				if p.shelfLayout == idx {
+					btn = btn.TextColor(t.AccentText)
+				} else {
+					btn = btn.TextColor(t.TextMuted)
+				}
+				core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+			}
+		})
+		vSpace(c, 10)
+		// Tools row: search field width 300 on wide, group popup, local import.
+		w, _ := c.Size()
+		wide := w >= 900
+		c.Key("novel-shelf-tools")
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+			c.Key("novel-shelf-search")
+			search := novelInput(c, &p.shelfQuery, "筛选书架", "搜索书名 / 作者 / 备注")
+			if wide {
+				search = search.Width(300)
+			} else {
+				search = search.FillEqually()
+			}
+			_ = search
+			groups := p.shelfGroups()
+			if p.shelfGroup == "" {
+				p.shelfGroup = "全部"
+			}
+			c.Key("novel-shelf-group")
+			ui.Select(c, &p.shelfGroup, groups)
+			c.Key("novel-shelf-local-import")
+			core.TonalButton(c, "导入本地书", func() {
+				p.openScreen(screenLocal, svc)
+			})
+		})
+		vSpace(c, 12)
+
+		rows := p.filteredShelf()
+		if len(rows) == 0 {
+			if p.shelfQuery != "" || (p.shelfGroup != "" && p.shelfGroup != "全部") {
+				p.emptyState(c, t,
+					"当前筛选条件下没有匹配的书。",
+					"清空搜索词或把分组切回「全部」；也可以到「发现」搜索新书加入书架。")
+			} else {
+				p.emptyState(c, t,
+					"书架还是空的，因为还没有收藏任何小说。",
+					"到「发现」输入书名跨源搜索并点「加入书架」，或点上方「导入本地书」导入 TXT / EPUB / Markdown。")
+			}
+			return
 		}
+
+		ui.Scroll(c).Fill().Children(func() {
+			switch p.shelfLayout {
+			case layoutList:
+				p.shelfList(c, t, rows, svc)
+			case layoutWaterfall:
+				p.shelfWaterfall(c, t, rows, svc)
+			case layoutFolder:
+				p.shelfFolders(c, t, rows, svc)
+			case layoutTablet:
+				p.shelfTablet(c, t, rows, svc)
+			default:
+				p.shelfGrid(c, t, rows, svc)
+			}
+		})
 	})
 }
 
-func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, idx int, row data.ShelfRow, svc ui.Services, compact bool) {
-	c.Key(key)
-	card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(14).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-		Transition(core.RowTransition())
-	card = card.Children(func() {
-		ui.Text(c, row.Book.Title).Bold()
-		meta := row.Book.Author
-		if row.Book.Kind != "" {
-			meta = joinDot(meta, row.Book.Kind)
-		}
-		if meta != "" {
-			ui.Text(c, meta).FontSize(12).TextColor(t.TextMuted)
-		}
-		if !compact {
-			text := models.UnreadText
-			progKey := row.Book.ID + "|" + row.Book.SourceKey
-			if h, ok := p.progress[progKey]; ok {
-				text = models.ProgressText(h.ChapterIndex, h.ChapterCount)
-			}
-			ui.Text(c, text).FontSize(12).TextColor(t.TextMuted)
-		}
+func miniTextButton(c *ui.Context, label string, fg ui.Color, key string, action func()) {
+	if key != "" {
+		c.Key(key)
+	}
+	btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(4, 10).
+		TextColor(fg).OnClick(action)
+	core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+}
+
+func (p *Page) shelfSubtitle(row data.ShelfRow) string {
+	progKey := row.Book.ID + "|" + row.Book.SourceKey
+	if h, ok := p.progress[progKey]; ok {
+		return models.ProgressText(h.ChapterIndex, h.ChapterCount)
+	}
+	if row.Book.Author != "" {
+		return row.Book.Author
+	}
+	return models.UnreadText
+}
+
+// shelfBookCard mirrors ShelfGridCard / ShelfWaterfallCard: cover (2:3,
+// r14), 8 gap, bodyMedium title, 2 gap, bodySmall subtitle, optional group
+// tag; action buttons stay for the existing shelf actions.
+func (p *Page) shelfBookCard(c *ui.Context, t *ui.Theme, key string, row data.ShelfRow, svc ui.Services, coverH float32, cardBg bool) {
+	var card ui.Element
+	if cardBg {
+		card = novelCard(c, key).Radius(core.RadiusMD).Padding(8, 10, 10, 10).Gap(0)
+	} else {
+		card = ui.Column(c).FillWidth().Gap(0).Key(key)
+	}
+	card.Children(func() {
+		cover := novelCover(c, t, row.Book.Title, 0, coverH, core.RadiusMD).FillWidth()
+		_ = cover
+		vSpace(c, 8)
+		novelText(c, row.Book.Title, core.BodyMedium).TextColor(t.Text).MaxLines(2)
+		vSpace(c, 2)
+		novelText(c, p.shelfSubtitle(row), core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
 		if row.GroupName != "" {
-			ui.Text(c, "分组："+row.GroupName).FontSize(11).TextColor(t.TextMuted)
+			vSpace(c, 6)
+			novelTag(c, t, row.GroupName, false)
 		}
-		c.Key(key + "-read")
-		readBtn := ui.Button(c, "阅读").OnClick(func() {
-			p.openBook(row.Book.Ref(), row.Book.Title, svc)
+		vSpace(c, 6)
+		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+			miniTextButton(c, "阅读", t.Accent, key+"-read", func() {
+				p.openBook(row.Book.Ref(), row.Book.Title, svc)
+			})
+			miniTextButton(c, "移出书架", t.TextMuted, key+"-uncollect", func() {
+				book := row.Book
+				p.setConfirm(&confirmState{
+					title:  "移出书架？",
+					detail: "《" + book.Title + "》会从书架移除，阅读记录仍保留。",
+					action: func() { p.uncollect(book.Ref(), svc) },
+				}, svc)
+			})
 		})
-		core.ApplyInteraction(readBtn, readBtn.Hovered(), readBtn.Pressed())
-		c.Key(key + "-uncollect")
-		uncollectBtn := ui.Button(c, "移出书架").OnClick(func() {
-			book := row.Book
-			p.setConfirm(&confirmState{
-				title:  "移出书架？",
-				detail: "《" + book.Title + "》会从书架移除，阅读记录仍保留。",
-				action: func() { p.uncollect(book.Ref(), svc) },
-			}, svc)
-		})
-		core.ApplyInteraction(uncollectBtn, uncollectBtn.Hovered(), uncollectBtn.Pressed())
 	})
-	core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 }
 
 func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	cols := 3
-	w, _ := c.Size()
-	if w < 560 {
-		cols = 1
-	} else if w < 960 {
-		cols = 2
-	}
-	ui.Grid(c).Columns(cols).Gap(10).Children(func() {
+	width := p.shelfContentWidth(c)
+	cols := shelfAutoColumns(width)
+	itemW := (width - 16*float32(cols-1)) / float32(cols)
+	coverH := itemW * 1.5
+	ui.Grid(c).Columns(cols).Gap(16).Children(func() {
 		for i, row := range rows {
-			p.shelfCard(c, t, fmt.Sprintf("novel-grid-%d", i), i, row, svc, false)
+			p.shelfBookCard(c, t, fmt.Sprintf("novel-grid-%d", i), row, svc, coverH, false)
 		}
 	})
 }
 
 func (p *Page) shelfList(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	ui.Column(c).FillWidth().Gap(8).Children(func() {
+	ui.Column(c).FillWidth().Gap(8).PaddingBottom(24).Children(func() {
 		for i, row := range rows {
-			p.shelfCard(c, t, fmt.Sprintf("novel-list-%d", i), i, row, svc, false)
+			key := fmt.Sprintf("novel-list-%d", i)
+			// ShelfListRow: r14 card, padding 10, cover 56x81, 14 gap.
+			card := novelCard(c, key).Radius(core.RadiusMD).Padding(10).Gap(0)
+			card.Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(14).Children(func() {
+					novelCover(c, t, row.Book.Title, 56, 81, core.RadiusMD)
+					ui.Column(c).Grow(1).Gap(0).Children(func() {
+						novelText(c, row.Book.Title, core.TitleSmall).TextColor(t.Text).MaxLines(1)
+						vSpace(c, 4)
+						author := row.Book.Author
+						if author == "" {
+							author = "作者未知"
+						}
+						novelText(c, author, core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
+						vSpace(c, 6)
+						novelText(c, p.shelfSubtitle(row), core.BodySmall).TextColor(t.Text).MaxLines(1)
+						if row.GroupName != "" {
+							vSpace(c, 6)
+							novelTag(c, t, row.GroupName, false)
+						}
+						vSpace(c, 6)
+						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+							miniTextButton(c, "阅读", t.Accent, key+"-read", func() {
+								p.openBook(row.Book.Ref(), row.Book.Title, svc)
+							})
+							miniTextButton(c, "移出书架", t.TextMuted, key+"-uncollect", func() {
+								book := row.Book
+								p.setConfirm(&confirmState{
+									title:  "移出书架？",
+									detail: "《" + book.Title + "》会从书架移除，阅读记录仍保留。",
+									action: func() { p.uncollect(book.Ref(), svc) },
+								}, svc)
+							})
+						})
+					})
+					ui.Text(c, "›").FontSize(18).TextColor(t.TextMuted).LineHeight(1)
+				})
+			})
 		}
 	})
 }
 
 func (p *Page) shelfWaterfall(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	cols := 3
-	w, _ := c.Size()
-	if w < 560 {
-		cols = 1
-	} else if w < 960 {
-		cols = 2
-	}
-	ui.Row(c).FillWidth().Gap(10).Children(func() {
-		buckets := make([][]data.ShelfRow, cols)
-		for i, row := range rows {
-			buckets[i%cols] = append(buckets[i%cols], row)
+	width := p.shelfContentWidth(c)
+	cols := shelfAutoColumns(width)
+	itemW := (width - 16*float32(cols-1)) / float32(cols)
+	buckets := make([][]int, cols)
+	heights := make([]float32, cols)
+	for i := range rows {
+		target := 0
+		for col := 1; col < cols; col++ {
+			if heights[col] < heights[target] {
+				target = col
+			}
 		}
+		variance := float32(1.2 + float64((i*37)%8)*0.05)
+		coverH := itemW * variance
+		buckets[target] = append(buckets[target], i)
+		heights[target] += coverH + 96 + 16
+	}
+	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(16).Children(func() {
 		for col := 0; col < cols; col++ {
 			cc := col
-			ui.Column(c).FillEqually().Gap(10).Children(func() {
-				for i, row := range buckets[cc] {
-					p.shelfCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, i), i*cols+cc, row, svc, (cc+i)%3 != 0)
+			ui.Column(c).FillEqually().Gap(16).Children(func() {
+				for pos, idx := range buckets[cc] {
+					variance := float32(1.2 + float64((idx*37)%8)*0.05)
+					coverH := itemW * variance
+					p.shelfBookCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, pos),
+						rows[idx], svc, coverH, true)
 				}
 			})
 		}
@@ -250,49 +342,78 @@ func (p *Page) shelfWaterfall(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, 
 
 func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
 	folders := map[string][]data.ShelfRow{}
+	var folderOrder []string
 	for _, row := range rows {
 		g := row.GroupName
 		if g == "" {
 			g = "未分组"
 		}
+		if _, ok := folders[g]; !ok {
+			folderOrder = append(folderOrder, g)
+		}
 		folders[g] = append(folders[g], row)
 	}
-	var names []string
-	for name := range folders {
-		names = append(names, name)
+	// Ordered groups first, 未分组 last (groupShelfByFolder).
+	sortStrings(folderOrder)
+	for i, name := range folderOrder {
+		if name == "未分组" && i != len(folderOrder)-1 {
+			folderOrder = append(append(folderOrder[:i], folderOrder[i+1:]...), name)
+			break
+		}
 	}
-	sortStrings(names)
-	ui.Column(c).FillWidth().Gap(14).Children(func() {
-		idx := 0
-		for _, name := range names {
+	width := p.shelfContentWidth(c)
+	cols := shelfAutoColumns(width)
+	itemW := (width - 16*float32(cols-1)) / float32(cols)
+	coverH := itemW * 1.5
+	ui.Column(c).FillWidth().Gap(0).PaddingBottom(24).Children(func() {
+		for _, name := range folderOrder {
 			folder := name
 			items := folders[folder]
-			ui.Column(c).FillWidth().Gap(8).Children(func() {
-				ui.Text(c, fmt.Sprintf("%s（%d）", folder, len(items))).Bold()
-				ui.Grid(c).Columns(2).Gap(8).Children(func() {
-					for i, row := range items {
-						p.shelfCard(c, t, "novel-folder-"+folder+fmt.Sprint(i), idx, row, svc, true)
-						idx++
-					}
-				})
+			// ShelfSectionHeader: folder icon 18, titleSmall, count, chevron.
+			header := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(6, 2)
+			header.Children(func() {
+				ui.Text(c, "▱").FontSize(18).TextColor(t.TextMuted).LineHeight(1)
+				novelText(c, fmt.Sprintf("%s（%d）", folder, len(items)), core.TitleSmall).
+					TextColor(t.Text)
 			})
+			vSpace(c, 8)
+			ui.Grid(c).Columns(cols).Gap(16).Children(func() {
+				for i, row := range items {
+					p.shelfBookCard(c, t, "novel-folder-"+folder+fmt.Sprint(i), row, svc, coverH, false)
+				}
+			})
+			vSpace(c, 16)
 		}
 	})
 }
 
 func (p *Page) shelfTablet(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
 	half := (len(rows) + 1) / 2
-	ui.Row(c).FillWidth().Gap(16).Children(func() {
+	width := p.shelfContentWidth(c)
+	paneW := (width - 20) / 2
+	paneCols := shelfAutoColumns(paneW)
+	if paneCols < 2 {
+		paneCols = 2
+	}
+	if paneCols > 4 {
+		paneCols = 4
+	}
+	itemW := (paneW - 16*float32(paneCols-1)) / float32(paneCols)
+	coverH := itemW * 1.5
+	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(20).Children(func() {
 		for col, part := range [][]data.ShelfRow{rows[:half], rows[half:]} {
 			cc := col
-			ui.Column(c).FillEqually().Gap(10).Children(func() {
-				for i, row := range part {
-					idx := i
-					if cc == 1 {
-						idx = half + i
+			ui.Column(c).FillEqually().Gap(0).Children(func() {
+				ui.Grid(c).Columns(paneCols).Gap(16).Children(func() {
+					for i, row := range part {
+						idx := i
+						if cc == 1 {
+							idx = half + i
+						}
+						p.shelfBookCard(c, t, fmt.Sprintf("novel-tablet-%d-%d", cc, idx),
+							row, svc, coverH, false)
 					}
-					p.shelfCard(c, t, fmt.Sprintf("novel-tablet-%d-%d", cc, i), idx, row, svc, false)
-				}
+				})
 			})
 		}
 	})

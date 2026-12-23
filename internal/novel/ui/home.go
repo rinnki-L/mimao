@@ -41,96 +41,156 @@ func (p *Page) loadHome(svc ui.Services) {
 }
 
 func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	p.header(c, t, "小说", "最近阅读 · 书架统计 · 快捷入口")
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		p.header(c, t, "小说", "最近阅读 · 书架统计 · 快捷入口")
 
-	c.Key("novel-home-stats")
-	ui.Row(c).FillWidth().Gap(10).Children(func() {
-		stat := func(idx int, key, label, value string) {
-			c.Key(key)
-			card := ui.Column(c).FillEqually().Padding(14).Gap(4).Radius(14).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.RowTransition())
-			card.Children(func() {
-				c.Key(key + "-value")
-				ui.Text(c, value).FontSize(22).Bold().
-					ContentTransition(ui.ContentTransition{Numeric: true})
-				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
-			})
+		// _StatsRow: two-per-row cards with 16 gap, icon tile 42x42 r14,
+		// label bodySmall, value titleLarge + unit bodySmall.
+		c.Key("novel-home-stats")
+		ui.Row(c).FillWidth().Gap(16).Children(func() {
+			stat := func(idx int, key, glyph, label, value, unit string) {
+				card := novelCard(c, key).Padding(16, 18).FillEqually()
+				card.Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(14).Children(func() {
+						tile := ui.Column(c).Size(42, 42).Radius(core.RadiusMD).
+							Background(t.Accent.Mix(t.Background, 0.80)).Center()
+						tile.Children(func() {
+							ui.Text(c, glyph).FontSize(22).TextColor(t.Text).LineHeight(1)
+						})
+						ui.Column(c).Grow(1).Gap(2).Children(func() {
+							novelText(c, label, core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
+							ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
+								c.Key(key + "-value")
+								novelText(c, value, core.TitleLarge).TextColor(t.Text).
+									ContentTransition(ui.ContentTransition{Numeric: true})
+								novelText(c, unit, core.BodySmall).TextColor(t.TextMuted)
+							})
+						})
+					})
+				})
+			}
+			stat(0, "novel-stat-shelf", "▤", "书架藏书", fmt.Sprintf("%d", p.shelfCount), "本")
+			stat(1, "novel-stat-sources", "◎", "已导入书源", fmt.Sprintf("%d", p.srcCount), "个")
+			stat(2, "novel-stat-local", "◫", "本地书", fmt.Sprintf("%d", p.localCount), "本")
+		})
+
+		// Quick entry row: Flutter tonal/outlined pill actions (wrap 8/8).
+		c.Key("novel-home-quick")
+		ui.Row(c).FillWidth().Wrap().Gap(8).PaddingTop(12).Children(func() {
+			c.Key("novel-quick-shelf")
+			core.TonalButton(c, "打开书架", func() { p.selectSection(secShelf, svc) })
+			c.Key("novel-quick-discover")
+			core.TonalButton(c, "跨源搜索", func() { p.selectSection(secDiscover, svc) })
+			c.Key("novel-quick-local")
+			core.OutlinedButton(c, "导入本地书", func() { p.openScreen(screenLocal, svc) })
+			c.Key("novel-quick-backup")
+			core.OutlinedButton(c, "备份中心", func() { p.openScreen(screenBackup, svc) })
+		})
+
+		vSpace(c, 16)
+		novelSectionHeader(c, t, "🔖", "", "最近阅读", nil)
+		vSpace(c, 12)
+
+		if len(p.recent) == 0 {
+			p.emptyState(c, t,
+				"还没有阅读记录，所以这里空着。",
+				"去「书架」选一本书开始阅读，或在「发现」里搜索并加入书架；阅读进度会自动出现在这里。")
+			return
 		}
-		stat(0, "novel-stat-shelf", "书架藏书", fmt.Sprintf("%d", p.shelfCount))
-		stat(1, "novel-stat-sources", "已导入书源", fmt.Sprintf("%d", p.srcCount))
-		stat(2, "novel-stat-local", "本地书", fmt.Sprintf("%d", p.localCount))
-	})
-
-	c.Key("novel-home-quick")
-	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-		quick := func(key, label string, id sectionID) {
-			c.Key(key)
-			btn := ui.Button(c, label).OnClick(func() { p.selectSection(id, svc) })
-			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-		}
-		quick("novel-quick-shelf", "打开书架", secShelf)
-		quick("novel-quick-discover", "跨源搜索", secDiscover)
-		c.Key("novel-quick-local")
-		localBtn := ui.Button(c, "导入本地书").OnClick(func() { p.openScreen(screenLocal, svc) })
-		core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
-		c.Key("novel-quick-backup")
-		backupBtn := ui.Button(c, "备份中心").OnClick(func() { p.openScreen(screenBackup, svc) })
-		core.ApplyInteraction(backupBtn, backupBtn.Hovered(), backupBtn.Pressed())
-	})
-
-	ui.Text(c, "最近阅读").Bold().PaddingTop(8)
-	if len(p.recent) == 0 {
-		p.emptyState(c, t,
-			"还没有阅读记录，所以这里空着。",
-			"去「书架」选一本书开始阅读，或在「发现」里搜索并加入书架；阅读进度会自动出现在这里。")
-		return
-	}
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
-			for i, h := range p.recent {
-				row := h
-				idx := i
-				p.card(c, t, fmt.Sprintf("novel-recent-%d", idx), row.Title,
-					fmt.Sprintf("%s · 第 %d/%d 章", models.ProgressText(row.ChapterIndex, row.ChapterCount), row.ChapterIndex, row.ChapterCount),
-					idx, func() {
+		ui.Scroll(c).Fill().Children(func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(24).Children(func() {
+				for i, h := range p.recent {
+					row := h
+					idx := i
+					key := fmt.Sprintf("novel-recent-%d", idx)
+					sub := fmt.Sprintf("%s · 第 %d/%d 章",
+						models.ProgressText(row.ChapterIndex, row.ChapterCount),
+						row.ChapterIndex, row.ChapterCount)
+					card := novelCard(c, key).Padding(20).OnClick(func() {
 						p.openBook(models.Ref{ID: row.BookID, SourceKey: row.SourceKey}, row.Title, svc)
 					})
-			}
+					card.Children(func() {
+						// _RecentBody: 92px cover 2:3 + 18 gap + title/progress.
+						ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(18).Children(func() {
+							novelCover(c, t, row.Title, 92, 138, core.RadiusMD)
+							ui.Column(c).Grow(1).Gap(0).Children(func() {
+								novelText(c, row.Title, core.TitleLarge).TextColor(t.Text).MaxLines(1)
+								vSpace(c, 4)
+								novelText(c, sub, core.BodyMedium).TextColor(t.TextMuted).MaxLines(2)
+								vSpace(c, 10)
+								frac := float64(row.ChapterIndex) / float64(maxInt(row.ChapterCount, 1))
+								if frac < 0 {
+									frac = 0
+								}
+								if frac > 1 {
+									frac = 1
+								}
+								ui.Progress(c, frac).FillWidth()
+							})
+						})
+					})
+					core.ApplyInteraction(card, card.Hovered(), card.Pressed())
+				}
+			})
 		})
 	})
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 // subscribeView groups imported sources by their Legado group labels, giving
 // the "订阅" entry a concrete purpose without inventing a separate backend.
 func (p *Page) subscribeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	p.header(c, t, "订阅", "按书源分组快速定位 · 分组来自书源 JSON 的 bookSourceGroup")
 	groups := map[string][]string{}
+	enabledCount := 0
 	for _, src := range p.sources {
 		if !src.Enabled {
 			continue
 		}
+		enabledCount++
 		groups[src.GroupLabel()] = append(groups[src.GroupLabel()], src.Name)
 	}
-	if len(groups) == 0 {
-		p.emptyState(c, t,
-			"还没有可用的书源分组，订阅页因此没有内容。",
-			"先到「我的 → 书源管理」导入书源并填写分组，再回到「发现」按分组筛选搜索范围。")
-		return
-	}
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(10).Children(func() {
+	subtitle := "按书源分组快速定位 · 分组来自书源 JSON 的 bookSourceGroup"
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		p.headerWith(c, t, "订阅", subtitle, func() {
+			c.Key("novel-subscribe-refresh")
+			core.TextButton(c, "刷新", func() { p.loadHome(svc) })
+		}, func() {
+			// Actions row mirrors FilledButton.tonalIcon + OutlinedButton.icon.
+			ui.Row(c).Wrap().Gap(10).Children(func() {
+				c.Key("novel-subscribe-import-rule")
+				core.TonalButton(c, "导入规则", func() { p.openScreen(screenSources, svc) })
+				c.Key("novel-subscribe-manage-rules")
+				core.OutlinedButton(c, "规则管理", func() { p.openScreen(screenSources, svc) })
+			})
+		})
+		_ = enabledCount
+
+		if len(groups) == 0 {
+			p.emptyState(c, t,
+				"还没有可用的书源分组，订阅页因此没有内容。",
+				"先到「我的 → 书源管理」导入书源并填写分组，再回到「发现」按分组筛选搜索范围。")
+			return
+		}
+		ui.Scroll(c).Fill().Children(func() {
 			var groupNames []string
 			for g := range groups {
 				groupNames = append(groupNames, g)
 			}
 			sortStrings(groupNames)
-			for idx, g := range groupNames {
-				group := g
-				list := groups[group]
-				p.card(c, t, "novel-sub-"+group, group,
-					fmt.Sprintf("%d 个源：%s", len(list), joinLimited(list, 5)),
-					idx, func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(24).Children(func() {
+				for idx, g := range groupNames {
+					group := g
+					list := groups[group]
+					key := "novel-sub-" + group
+					// _SubscriptionCard: padding (16,14,12,16), badge 44,
+					// titleMedium title, bodySmall subtitle, chevron right.
+					card := novelCard(c, key).Padding(14, 12, 16, 16).OnClick(func() {
 						p.mu.Lock()
 						p.scope = search.DefaultScope().WithMode(search.ScopeGroup).ToggleGroup(group)
 						p.section = secDiscover
@@ -139,7 +199,21 @@ func (p *Page) subscribeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						p.mu.Unlock()
 						svc.Invalidate()
 					})
-			}
+					card.Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(14).Children(func() {
+							novelSourceBadge(c, t, group, 44)
+							ui.Column(c).Grow(1).Gap(4).Children(func() {
+								novelText(c, group, core.TitleMedium).TextColor(t.Text).MaxLines(1)
+								novelText(c, fmt.Sprintf("%d 个源 · %s", len(list), joinLimited(list, 5)),
+									core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
+							})
+							ui.Text(c, "›").FontSize(22).TextColor(t.TextMuted).LineHeight(1)
+						})
+					})
+					core.ApplyInteraction(card, card.Hovered(), card.Pressed())
+					_ = idx
+				}
+			})
 		})
 	})
 }
@@ -163,21 +237,89 @@ func joinStrings(items []string) string {
 }
 
 func (p *Page) profileView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	p.header(c, t, "我的", "书源、本地书与备份同步")
-	p.card(c, t, "novel-profile-sources", "书源管理", "导入 Legado 原始 JSON，启用/禁用、校验与导出", 0, func() {
-		p.openScreen(screenSources, svc)
+	enabled := 0
+	for _, src := range p.sources {
+		if src.Enabled {
+			enabled++
+		}
+	}
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		p.header(c, t, "我的", "书源、本地书与备份同步")
+		ui.Scroll(c).Fill().Children(func() {
+			ui.Column(c).FillWidth().Gap(0).PaddingBottom(24).Children(func() {
+				// _ProfileHero: primaryContainer r28, padding (24,22,24,22).
+				hero := ui.Column(c).FillWidth().Gap(0).Padding(22, 24).
+					Radius(core.RadiusXL).Background(t.Accent.Mix(t.Background, 0.80))
+				hero.Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(14).Children(func() {
+						tile := ui.Column(c).Size(52, 52).Radius(core.RadiusMD).
+							Background(t.Accent.Mix(t.Background, 0.72)).Center()
+						tile.Children(func() {
+							ui.Text(c, "▤").FontSize(24).TextColor(t.Text).LineHeight(1)
+						})
+						ui.Column(c).Grow(1).Gap(2).Children(func() {
+							novelText(c, "mimao · 小说", core.TitleLarge).TextColor(t.Text)
+							novelText(c, fmt.Sprintf("书源 %d 个（%d 启用）", len(p.sources), enabled),
+								core.BodySmall).TextColor(t.TextMuted)
+						})
+					})
+					vSpace(c, 20)
+					ui.Row(c).Wrap().Gap(32).Children(func() {
+						heroStat := func(value, unit string) {
+							ui.Column(c).Gap(0).Children(func() {
+								novelText(c, value, core.HeadlineSmall).TextColor(t.Text)
+								novelText(c, unit, core.BodySmall).TextColor(t.TextMuted)
+							})
+						}
+						heroStat(fmt.Sprintf("%d", p.shelfCount), "本收藏")
+						heroStat(fmt.Sprintf("%d", p.localCount), "本本地")
+						heroStat(fmt.Sprintf("%d", p.srcCount), "个书源")
+					})
+				})
+				vSpace(c, 24)
+
+				// _SectionLabel: labelLarge primary, padding (4,0,4,8).
+				ui.Row(c).Padding(0, 4).PaddingBottom(8).Children(func() {
+					novelText(c, "规则", core.LabelLarge).TextColor(t.Accent)
+				})
+				section := novelCard(c, "novel-profile-section-rules").Padding(4, 6).Gap(0)
+				section.Children(func() {
+					row := func(key, glyph, title, subtitle string, action func()) {
+						item := ui.Row(c).FillWidth().Padding(11, 10).Gap(14).AlignItems(ui.Center).
+							Radius(core.RadiusMD).OnClick(action).Key(key)
+						item.Children(func() {
+							ui.Text(c, glyph).FontSize(20).TextColor(t.TextMuted).LineHeight(1)
+							ui.Column(c).Grow(1).Gap(0).Children(func() {
+								novelText(c, title, core.BodyLarge).TextColor(t.Text).MaxLines(1)
+								if subtitle != "" {
+									novelText(c, subtitle, core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
+								}
+							})
+							ui.Text(c, "›").FontSize(18).TextColor(t.TextMuted).LineHeight(1)
+						})
+						core.ApplyInteraction(item, item.Hovered(), item.Pressed())
+					}
+					row("novel-profile-sources", "◎", "书源管理",
+						"导入 Legado 原始 JSON，启用/禁用、校验与导出", func() { p.openScreen(screenSources, svc) })
+					row("novel-profile-local", "◫", "本地书导入",
+						"导入 TXT / EPUB / Markdown 并自动分章", func() { p.openScreen(screenLocal, svc) })
+					row("novel-profile-backup", "☁", "备份与同步",
+						"预览备份合并计划、逐条冲突选择与本地导出", func() { p.openScreen(screenBackup, svc) })
+					row("novel-profile-shelf", "▤", "书架设置",
+						"五种书架布局（网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列）", func() { p.selectSection(secShelf, svc) })
+				})
+				vSpace(c, 22)
+				ui.Row(c).Padding(0, 4).PaddingBottom(8).Children(func() {
+					novelText(c, "其它", core.LabelLarge).TextColor(t.Accent)
+				})
+				info := novelCard(c, "novel-profile-section-other").Padding(4, 6).Gap(0)
+				info.Children(func() {
+					novelText(c, "阅读器字号、背景与翻页方式在阅读页底部「设置」中调整，并按书保存差异项。",
+						core.BodySmall).TextColor(t.TextMuted).Padding(11, 10)
+				})
+			})
+		})
 	})
-	p.card(c, t, "novel-profile-local", "本地书导入", "导入 TXT / EPUB / Markdown 并自动分章", 1, func() {
-		p.openScreen(screenLocal, svc)
-	})
-	p.card(c, t, "novel-profile-backup", "备份与同步", "预览备份合并计划、逐条冲突选择与本地导出", 2, func() {
-		p.openScreen(screenBackup, svc)
-	})
-	p.card(c, t, "novel-profile-shelf", "书架设置", "五种书架布局（网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列）", 3, func() {
-		p.selectSection(secShelf, svc)
-	})
-	ui.Text(c, "阅读器字号、背景与翻页方式在阅读页底部「设置」中调整，并按书保存差异项。").
-		FontSize(12).TextColor(t.TextMuted)
 }
 
 // saveSetting persists a setting without blocking the UI.

@@ -264,174 +264,192 @@ func (p *Page) exportSources(svc ui.Services) {
 }
 
 func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	ui.Scroll(c).Fill().Padding(4, 2).Gap(12).Children(func() {
+	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
+		// AppBar-style top row: back + title + refresh/export actions.
 		c.Key("novel-sources-top")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(12).Children(func() {
 			c.Key("novel-sources-back")
-			back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
-			core.ApplyInteraction(back, back.Hovered(), back.Pressed())
-			ui.Text(c, fmt.Sprintf("书源管理（%d）", len(p.sources))).FontSize(20).Bold()
-			ui.Spacer(c).FillEqually()
+			core.TextButton(c, "← 返回", func() { p.backToSection(svc) })
+			novelText(c, fmt.Sprintf("书源管理（%d）", len(p.sources)), core.TitleLarge).
+				TextColor(t.Text).Grow(1).MaxLines(1)
 			c.Key("novel-sources-reload")
-			reload := ui.Button(c, "刷新").OnClick(func() { p.loadSources(svc) })
-			core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
+			core.TextButton(c, "刷新", func() { p.loadSources(svc) })
 			c.Key("novel-sources-export")
-			export := ui.Button(c, "导出 JSON").OnClick(func() { p.exportSources(svc) })
-			core.ApplyInteraction(export, export.Hovered(), export.Pressed())
+			core.OutlinedButton(c, "导出 JSON", func() { p.exportSources(svc) })
 		})
 
-		c.Key("novel-sources-import-box")
-		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "导入 Legado 书源 JSON（数组或单个对象）").Bold()
-			c.Key("novel-sources-import-input")
-			ui.TextArea(c, &p.sourceImportText).Label("书源 JSON").Height(120).FillWidth()
-			c.Key("novel-sources-import-btn")
-			importBtn := ui.PrimaryButton(c, "导入书源").OnClick(func() { p.importSources(svc) })
-			core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
-		})
-
-		if p.sourceErr != "" {
-			c.Key("novel-sources-error")
-			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(10, 12).Radius(10).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).
-				Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, "书源操作失败："+p.sourceErr+"。下一步：修正 JSON 后重试，或检查下方校验结果。").TextColor(t.Danger).Grow(1)
-				c.Key("novel-sources-error-dismiss")
-				dismiss := ui.Button(c, "知道了").OnClick(func() {
-					p.mu.Lock()
-					p.sourceErr = ""
-					p.mu.Unlock()
-					svc.Invalidate()
+		ui.Scroll(c).Fill().Children(func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(24).Children(func() {
+				// Import card: NovelCard padding 20 + filled r10 textarea.
+				importBox := novelCard(c, "novel-sources-import-box")
+				importBox.Children(func() {
+					novelText(c, "导入 Legado 书源 JSON（数组或单个对象）", core.TitleSmall).TextColor(t.Text)
+					vSpace(c, 8)
+					c.Key("novel-sources-import-input")
+					novelTextArea(c, t, &p.sourceImportText, "书源 JSON", "", 120).FillWidth()
+					vSpace(c, 10)
+					c.Key("novel-sources-import-btn")
+					core.FilledButton(c, "导入书源", func() { p.importSources(svc) })
 				})
-				core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
-			})
-		}
 
-		if len(p.sourceIssues) > 0 {
-			c.Key("novel-source-issues")
-			ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, fmt.Sprintf("校验结果（%d 条）", len(p.sourceIssues))).Bold()
-				for i, is := range p.sourceIssues {
-					iss := is
-					color := t.Warning
-					if iss.IsError() {
-						color = t.Danger
-					}
-					ui.Text(c, fmt.Sprintf("%d. %s", i+1, iss.String())).FontSize(12).TextColor(color)
+				if p.sourceErr != "" {
+					card := ui.Column(c).FillWidth().Gap(0).Padding(12, 16).Radius(core.RadiusMD).
+						Background(t.Danger.Mix(t.Surface, 0.88)).Key("novel-sources-error")
+					card.Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+							novelText(c, "书源操作失败："+p.sourceErr+"。下一步：修正 JSON 后重试，或检查下方校验结果。",
+								core.BodySmall).TextColor(t.Danger).Grow(1)
+							c.Key("novel-sources-error-dismiss")
+							b := ui.Button(c, "知道了").BorderWidth(0).Radius(core.RadiusPill).
+								Padding(6, 12).TextColor(t.Text)
+							b = core.ApplyInteraction(b, b.Hovered(), b.Pressed()).OnClick(func() {
+								p.mu.Lock()
+								p.sourceErr = ""
+								p.mu.Unlock()
+								svc.Invalidate()
+							})
+							_ = b
+						})
+					})
+				}
+
+				if len(p.sourceIssues) > 0 {
+					issues := novelCard(c, "novel-source-issues").Padding(16)
+					issues.Children(func() {
+						novelText(c, fmt.Sprintf("校验结果（%d 条）", len(p.sourceIssues)),
+							core.TitleSmall).TextColor(t.Text)
+						vSpace(c, 6)
+						for i, is := range p.sourceIssues {
+							iss := is
+							color := t.Warning
+							if iss.IsError() {
+								color = t.Danger
+							}
+							novelText(c, fmt.Sprintf("%d. %s", i+1, iss.String()), core.BodySmall).
+								TextColor(color)
+						}
+					})
+				}
+
+				if len(p.sources) == 0 {
+					p.emptyState(c, t,
+						"还没有导入任何书源，所以书源列表是空的。",
+						"在上方粘贴 Legado 书源 JSON 并点「导入书源」；导入并启用后，「发现」页才能跨源搜索。")
+					return
+				}
+				for i, src := range p.sources {
+					idx := i
+					s := src
+					key := fmt.Sprintf("novel-source-%d", idx)
+					// NovelSourceCard: padding (16,14,10,14), badge 44,
+					// 14 gap, titleSmall name + tags, bodySmall url.
+					card := novelCard(c, key).Padding(14, 10, 14, 16)
+					card.Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(14).Children(func() {
+							novelSourceBadge(c, t, s.Name, 44)
+							ui.Column(c).Grow(1).Gap(0).Children(func() {
+								ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+									novelText(c, s.Name, core.TitleSmall).TextColor(t.Text).Grow(1).MaxLines(1)
+									novelTag(c, t, func() string {
+										if s.Enabled {
+											return "已启用"
+										}
+										return "已禁用"
+									}(), s.Enabled)
+								})
+								vSpace(c, 3)
+								novelText(c, s.URL, core.BodySmall).TextColor(t.TextMuted).MaxLines(1)
+								vSpace(c, 6)
+								ui.Row(c).Wrap().Gap(6).Children(func() {
+									group := s.GroupLabel()
+									if group == "" || group == "未分组" {
+										novelTag(c, t, "未分组", false)
+									} else {
+										novelTag(c, t, group, false)
+									}
+								})
+							})
+						})
+						vSpace(c, 8)
+						ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+							c.Key(fmt.Sprintf("novel-source-%d-edit", idx))
+							core.TextButton(c, "编辑 JSON", func() { p.editSource(s, svc) })
+							toggleLabel := "禁用"
+							if !s.Enabled {
+								toggleLabel = "启用"
+							}
+							c.Key(fmt.Sprintf("novel-source-%d-toggle", idx))
+							core.TextButton(c, toggleLabel, func() {
+								p.setSourceEnabled(s, !s.Enabled, svc)
+							})
+							c.Key(fmt.Sprintf("novel-source-%d-delete", idx))
+							del := ui.Button(c, "删除").BorderWidth(0).Radius(core.RadiusPill).
+								Padding(10, 16).TextColor(t.Danger).OnClick(func() {
+								p.setConfirm(&confirmState{
+									title:  "删除书源？",
+									detail: "将删除书源「" + s.Name + "」及其解析规则；已收藏的书仍保留在书架。",
+									action: func() { p.deleteSource(s, svc) },
+								}, svc)
+							})
+							core.ApplyInteraction(del, del.Hovered(), del.Pressed())
+						})
+					})
+					core.ApplyInteraction(card, card.Hovered(), card.Pressed())
+				}
+
+				if p.sourceEditKey != "" {
+					editor := novelCard(c, "novel-source-editor")
+					editor.Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+							title := "编辑书源原始 JSON"
+							if p.sourceEditName != "" {
+								title += "：" + p.sourceEditName
+							}
+							novelText(c, title, core.TitleMedium).TextColor(t.Text).Grow(1).MaxLines(1)
+							c.Key("novel-source-editor-close")
+							core.TextButton(c, "关闭编辑", func() { p.closeSourceEditor(svc) })
+						})
+						vSpace(c, 4)
+						novelText(c, "直接编辑 Legado 原始 JSON；修改 bookSourceUrl 会生成新的书源 key。保存前建议先点「校验」。",
+							core.BodySmall).TextColor(t.TextMuted)
+						vSpace(c, 8)
+						c.Key("novel-source-editor-json")
+						novelTextArea(c, t, &p.sourceEditJSON, "书源原始 JSON", "", 260).FillWidth()
+						vSpace(c, 10)
+						ui.Row(c).Wrap().Gap(8).Children(func() {
+							c.Key("novel-source-editor-validate")
+							core.OutlinedButton(c, "校验", func() { p.validateSourceEdit(svc) })
+							c.Key("novel-source-editor-save")
+							core.FilledButton(c, "保存", func() { p.saveSourceEdit(svc) })
+						})
+					})
+				}
+
+				if p.sourceExportText != "" {
+					exportBox := novelCard(c, "novel-source-export-box")
+					exportBox.Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+							novelText(c, "导出结果（可复制保存）", core.TitleSmall).TextColor(t.Text).Grow(1)
+							c.Key("novel-source-export-copy")
+							core.TonalButton(c, "复制到剪贴板", func() {
+								svc.WriteClipboard(p.sourceExportText)
+								p.setStatus("书源 JSON 已复制到剪贴板", svc)
+							})
+							c.Key("novel-source-export-clear")
+							core.TextButton(c, "清空", func() {
+								p.mu.Lock()
+								p.sourceExportText = ""
+								p.mu.Unlock()
+								svc.Invalidate()
+							})
+						})
+						vSpace(c, 8)
+						c.Key("novel-source-export-text")
+						novelTextArea(c, t, &p.sourceExportText, "导出 JSON", "", 180).
+							FillWidth().ReadOnly(true)
+					})
 				}
 			})
-		}
-
-		if len(p.sources) == 0 {
-			p.emptyState(c, t,
-				"还没有导入任何书源，所以书源列表是空的。",
-				"在上方粘贴 Legado 书源 JSON 并点「导入书源」；导入并启用后，「发现」页才能跨源搜索。")
-		} else {
-			for i, src := range p.sources {
-				idx := i
-				s := src
-				c.Key(fmt.Sprintf("novel-source-%d", idx))
-				card := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
-					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition())
-				card = card.Children(func() {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-						ui.Column(c).Grow(1).Gap(2).Children(func() {
-							ui.Text(c, s.Name).Bold()
-							ui.Text(c, joinDot(s.URL, s.GroupLabel())).FontSize(12).TextColor(t.TextMuted)
-						})
-						status := "已启用"
-						if !s.Enabled {
-							status = "已禁用"
-						}
-						ui.Text(c, status).FontSize(12).TextColor(t.TextMuted)
-					})
-					ui.Row(c).Wrap().Gap(8).Children(func() {
-						c.Key(fmt.Sprintf("novel-source-%d-edit", idx))
-						editBtn := ui.Button(c, "编辑 JSON").OnClick(func() { p.editSource(s, svc) })
-						core.ApplyInteraction(editBtn, editBtn.Hovered(), editBtn.Pressed())
-						toggleLabel := "禁用"
-						if !s.Enabled {
-							toggleLabel = "启用"
-						}
-						c.Key(fmt.Sprintf("novel-source-%d-toggle", idx))
-						toggleBtn := ui.Button(c, toggleLabel).OnClick(func() {
-							p.setSourceEnabled(s, !s.Enabled, svc)
-						})
-						core.ApplyInteraction(toggleBtn, toggleBtn.Hovered(), toggleBtn.Pressed())
-						c.Key(fmt.Sprintf("novel-source-%d-delete", idx))
-						deleteBtn := ui.Button(c, "删除").OnClick(func() {
-							p.setConfirm(&confirmState{
-								title:  "删除书源？",
-								detail: "将删除书源「" + s.Name + "」及其解析规则；已收藏的书仍保留在书架。",
-								action: func() { p.deleteSource(s, svc) },
-							}, svc)
-						})
-						core.ApplyInteraction(deleteBtn, deleteBtn.Hovered(), deleteBtn.Pressed())
-					})
-				})
-				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
-			}
-		}
-
-		if p.sourceEditKey != "" {
-			c.Key("novel-source-editor")
-			ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.PanelTransition()).Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-					title := "编辑书源原始 JSON"
-					if p.sourceEditName != "" {
-						title += "：" + p.sourceEditName
-					}
-					ui.Text(c, title).Bold().Grow(1)
-					c.Key("novel-source-editor-close")
-					closeBtn := ui.Button(c, "关闭编辑").OnClick(func() { p.closeSourceEditor(svc) })
-					core.ApplyInteraction(closeBtn, closeBtn.Hovered(), closeBtn.Pressed())
-				})
-				ui.Text(c, "直接编辑 Legado 原始 JSON；修改 bookSourceUrl 会生成新的书源 key。保存前建议先点「校验」。").FontSize(12).TextColor(t.TextMuted)
-				c.Key("novel-source-editor-json")
-				ui.TextArea(c, &p.sourceEditJSON).Label("书源原始 JSON").Height(260).FillWidth()
-				ui.Row(c).Wrap().Gap(8).Children(func() {
-					c.Key("novel-source-editor-validate")
-					validateBtn := ui.Button(c, "校验").OnClick(func() { p.validateSourceEdit(svc) })
-					core.ApplyInteraction(validateBtn, validateBtn.Hovered(), validateBtn.Pressed())
-					c.Key("novel-source-editor-save")
-					saveBtn := ui.PrimaryButton(c, "保存").OnClick(func() { p.saveSourceEdit(svc) })
-					core.ApplyInteraction(saveBtn, saveBtn.Hovered(), saveBtn.Pressed())
-				})
-			})
-		}
-
-		if p.sourceExportText != "" {
-			c.Key("novel-source-export-box")
-			ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.PanelTransition()).Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Text(c, "导出结果（可复制保存）").Bold().Grow(1)
-					c.Key("novel-source-export-copy")
-					copyBtn := ui.Button(c, "复制到剪贴板").OnClick(func() {
-						svc.WriteClipboard(p.sourceExportText)
-						p.setStatus("书源 JSON 已复制到剪贴板", svc)
-					})
-					core.ApplyInteraction(copyBtn, copyBtn.Hovered(), copyBtn.Pressed())
-					c.Key("novel-source-export-clear")
-					clearBtn := ui.Button(c, "清空").OnClick(func() {
-						p.mu.Lock()
-						p.sourceExportText = ""
-						p.mu.Unlock()
-						svc.Invalidate()
-					})
-					core.ApplyInteraction(clearBtn, clearBtn.Hovered(), clearBtn.Pressed())
-				})
-				c.Key("novel-source-export-text")
-				ui.TextArea(c, &p.sourceExportText).Label("导出 JSON").Height(180).FillWidth().ReadOnly(true)
-			})
-		}
+		})
 	})
 }
