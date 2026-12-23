@@ -342,27 +342,32 @@ func (p *Page) resetBookReaderPrefs(svc ui.Services) {
 func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	r := p.reader
 	if r == nil {
-		p.emptyState(c, t, "还没有打开任何章节，所以阅读页是空的。",
+		w, _ := c.Size()
+		p.emptyState(c, t, "novel-reader-empty-screen", w, 0,
+			"还没有打开任何章节，所以阅读页是空的。",
 			"回到详情页点「开始阅读」，或在书架点一本书的「阅读」。")
 		return
 	}
 	eff := p.effectiveReaderPrefs(r.ref)
+	w, _ := c.Size()
 
-	c.Key("novel-reader-menubar")
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-		ui.Text(c, r.title).Bold().Grow(1)
-		for _, act := range readerMenuActions {
-			if act.available != nil && !act.available(p, r) {
-				continue
+	menubar := core.BentoCard(c, "novel-reader-menubar", w, 0).FillWidth()
+	menubar.Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+			ui.Text(c, r.title).Bold().Grow(1)
+			for _, act := range readerMenuActions {
+				if act.available != nil && !act.available(p, r) {
+					continue
+				}
+				action := act
+				c.Key("novel-reader-action-" + action.id)
+				btn := ui.Button(c, action.label).OnClick(func() { action.run(p, svc) })
+				core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 			}
-			action := act
-			c.Key("novel-reader-action-" + action.id)
-			btn := ui.Button(c, action.label).OnClick(func() { action.run(p, svc) })
-			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-		}
+		})
 	})
 
-	ui.Row(c).Fill().Gap(12).Children(func() {
+	ui.Row(c).Fill().Gap(core.BentoGap).Children(func() {
 		if r.tocOpen {
 			p.readerTOC(c, t, r, svc)
 		}
@@ -388,19 +393,20 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 }
 
 func (p *Page) readerTOC(c *ui.Context, t *ui.Theme, r *readerState, svc ui.Services) {
-	c.Key("novel-reader-toc")
-	ui.Column(c).Width(240).FillHeight().Gap(4).Padding(10).Radius(12).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-		Transition(core.DrawerTransition()).Children(func() {
+	w, _ := c.Size()
+	card := core.BentoCard(c, "novel-reader-toc", w, 0).Width(240).FillHeight().
+		Transition(core.DrawerTransition())
+	card.Children(func() {
 		ui.Text(c, fmt.Sprintf("目录（%d 章）", len(r.chapters))).Bold()
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(2).Children(func() {
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				for i, ch := range r.chapters {
 					idx := i
 					chapter := ch
 					c.Key(fmt.Sprintf("novel-toc-%d", idx))
-					btn := ui.Button(c, chapter.Title).FillWidth().Transition(core.RowTransition())
-					bg := ui.Transparent
+					btn := ui.Button(c, chapter.Title).FillWidth().BorderWidth(1).BorderColor(t.Border).
+						Radius(core.RadiusMD).Transition(core.RowTransition())
+					bg := t.Background
 					if idx == r.chapterIdx {
 						bg = t.Accent
 					}
@@ -424,10 +430,10 @@ func (p *Page) readerTOC(c *ui.Context, t *ui.Theme, r *readerState, svc ui.Serv
 }
 
 func (p *Page) readerSettings(c *ui.Context, t *ui.Theme, r *readerState, eff readerPrefs, svc ui.Services) {
-	c.Key("novel-reader-settings")
-	ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-		Transition(core.PanelTransition()).Children(func() {
+	w, _ := c.Size()
+	card := core.BentoCard(c, "novel-reader-settings", w, 0).FillWidth().
+		Transition(core.PanelTransition())
+	card.Children(func() {
 		ui.Text(c, "阅读设置（字号 / 背景 / 翻页）").Bold()
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, fmt.Sprintf("字号：%d", int(eff.fontSize))).TextColor(t.TextMuted)
@@ -500,49 +506,53 @@ func (p *Page) readerBody(c *ui.Context, t *ui.Theme, r *readerState, eff reader
 		busyIndicator(c, t, "novel-reader-loading", "正在加载章节…")
 		return
 	}
+	w, _ := c.Size()
 	if r.missingPath != "" {
-		c.Key("novel-reader-missing")
-		ui.Column(c).FillWidth().Gap(8).Padding(20).Radius(14).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "本地文件已缺失或无法读取："+r.missingPath).Bold().TextColor(t.Danger)
-			ui.Text(c, "下一步：把文件放回原路径后点「重试本章」；或到「我的 → 本地书导入」用新路径重新导入（同一路径会保留阅读进度）。").
-				TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).Wrap().Children(func() {
-				c.Key("novel-reader-missing-retry")
-				retry := ui.PrimaryButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
-				core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
-				c.Key("novel-reader-missing-import")
-				importBtn := ui.Button(c, "打开本地书导入").OnClick(func() { p.openScreen(screenLocal, svc) })
-				core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
-				c.Key("novel-reader-missing-back")
-				back := ui.Button(c, "返回详情").OnClick(func() { p.closeReader(svc) })
-				core.ApplyInteraction(back, back.Hovered(), back.Pressed())
+		card := core.BentoCard(c, "novel-reader-missing", w, 0).FillWidth().BorderColor(t.Danger).
+			Transition(core.PanelTransition())
+		card.Children(func() {
+			ui.Column(c).FillWidth().Gap(8).Children(func() {
+				ui.Text(c, "本地文件已缺失或无法读取："+r.missingPath).Bold().TextColor(t.Danger)
+				ui.Text(c, "下一步：把文件放回原路径后点「重试本章」；或到「我的 → 本地书导入」用新路径重新导入（同一路径会保留阅读进度）。").
+					TextColor(t.TextMuted)
+				ui.Row(c).Gap(8).Wrap().Children(func() {
+					c.Key("novel-reader-missing-retry")
+					retry := ui.PrimaryButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
+					core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
+					c.Key("novel-reader-missing-import")
+					importBtn := ui.Button(c, "打开本地书导入").OnClick(func() { p.openScreen(screenLocal, svc) })
+					core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
+					c.Key("novel-reader-missing-back")
+					back := ui.Button(c, "返回详情").OnClick(func() { p.closeReader(svc) })
+					core.ApplyInteraction(back, back.Hovered(), back.Pressed())
+				})
 			})
 		})
 		return
 	}
 	if r.err != "" {
-		c.Key("novel-reader-error")
-		ui.Column(c).FillWidth().Gap(8).Padding(20).Radius(14).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
-			ui.Text(c, "加载正文失败："+r.err).TextColor(t.Danger)
-			ui.Text(c, "下一步：确认网络可用、书源未失效后重试；也可以在「我的 → 书源管理」校验书源规则。").
-				TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).Wrap().Children(func() {
-				c.Key("novel-reader-retry")
-				retry := ui.PrimaryButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
-				core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
-				c.Key("novel-reader-error-sources")
-				sourcesBtn := ui.Button(c, "打开书源管理").OnClick(func() { p.openScreen(screenSources, svc) })
-				core.ApplyInteraction(sourcesBtn, sourcesBtn.Hovered(), sourcesBtn.Pressed())
+		card := core.BentoCard(c, "novel-reader-error", w, 0).FillWidth().BorderColor(t.Danger).
+			Transition(core.PanelTransition())
+		card.Children(func() {
+			ui.Column(c).FillWidth().Gap(8).Children(func() {
+				ui.Text(c, "加载正文失败："+r.err).TextColor(t.Danger)
+				ui.Text(c, "下一步：确认网络可用、书源未失效后重试；也可以在「我的 → 书源管理」校验书源规则。").
+					TextColor(t.TextMuted)
+				ui.Row(c).Gap(8).Wrap().Children(func() {
+					c.Key("novel-reader-retry")
+					retry := ui.PrimaryButton(c, "重试本章").OnClick(func() { p.loadChapter(r.chapterIdx, svc) })
+					core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
+					c.Key("novel-reader-error-sources")
+					sourcesBtn := ui.Button(c, "打开书源管理").OnClick(func() { p.openScreen(screenSources, svc) })
+					core.ApplyInteraction(sourcesBtn, sourcesBtn.Hovered(), sourcesBtn.Pressed())
+				})
 			})
 		})
 		return
 	}
 	if r.content == nil {
-		p.emptyState(c, t, "这一章还没有加载正文。", "点菜单里的「重试本章」，或切到其他章节再回来。")
+		p.emptyState(c, t, "novel-reader-empty", w, 0,
+			"这一章还没有加载正文。", "点菜单里的「重试本章」，或切到其他章节再回来。")
 		return
 	}
 	bgIdx := clampInt(eff.background, 0, len(readerBackgrounds)-1)
@@ -559,7 +569,8 @@ func (p *Page) readerBody(c *ui.Context, t *ui.Theme, r *readerState, eff reader
 		pageIdx := clampInt(r.pageIdx, 0, len(pages)-1)
 		span := pages[pageIdx]
 		c.Key("novel-reader-page-nav")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).
+		ui.Row(c).FillWidth().Padding(8, 12).AlignItems(ui.Center).Gap(8).
+			Radius(core.RadiusMD).Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
 			Transition(core.PanelTransition()).Children(func() {
 			c.Key("novel-reader-prev-page")
 			prev := ui.Button(c, "上一页").Disabled(pageIdx == 0).OnClick(func() {
@@ -586,7 +597,7 @@ func (p *Page) readerParagraphs(c *ui.Context, key string, paras []string, bg, f
 	c.Key(key)
 	ui.Column(c).Fill().Transition(core.PageTransition()).Children(func() {
 		ui.Scroll(c).Fill().Children(func() {
-			col := ui.Column(c).FillWidth().Gap(12).Padding(20).Radius(14)
+			col := ui.Column(c).FillWidth().Gap(12).Padding(24).Radius(core.RadiusLG)
 			col = col.Background(core.AnimatedColor(col, "reader-bg", bg))
 			col.Children(func() {
 				if len(paras) == 0 {

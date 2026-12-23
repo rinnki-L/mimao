@@ -82,87 +82,88 @@ func sortStrings(s []string) {
 }
 
 func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	p.header(c, t, "书架", fmt.Sprintf("共 %d 本 · 网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列", p.shelfCount))
+	bentoScroll(c, func(w float32) {
+		p.header(c, t, "novel-header-shelf", "书架", fmt.Sprintf("共 %d 本 · 网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列", p.shelfCount))
 
-	c.Key("novel-shelf-layout")
-	ui.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
-		for i, name := range shelfLayoutNames {
-			idx := shelfLayout(i)
-			label := name
-			key := shelfLayoutKeys[i]
-			c.Key(fmt.Sprintf("novel-layout-%d", i))
-			btn := ui.Button(c, label).OnClick(func() {
-				p.mu.Lock()
-				p.shelfLayout = idx
-				p.mu.Unlock()
-				p.saveSetting(svc, settingShelfView, key,
-					"书架布局已切换为「"+label+"」并保存")
-				svc.Invalidate()
+		layoutCard := core.BentoCard(c, "novel-shelf-layout", w, 12)
+		layoutCard.Children(func() {
+			ui.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
+				for i, name := range shelfLayoutNames {
+					idx := shelfLayout(i)
+					label := name
+					key := shelfLayoutKeys[i]
+					c.Key(fmt.Sprintf("novel-layout-%d", i))
+					btn := ui.Button(c, label).OnClick(func() {
+						p.mu.Lock()
+						p.shelfLayout = idx
+						p.mu.Unlock()
+						p.saveSetting(svc, settingShelfView, key,
+							"书架布局已切换为「"+label+"」并保存")
+						svc.Invalidate()
+					})
+					bg := ui.Transparent
+					if p.shelfLayout == idx {
+						bg = t.Accent
+					}
+					btn = btn.Background(core.AnimatedColor(btn, "novel-layout-bg", bg))
+					if p.shelfLayout == idx {
+						btn = btn.TextColor(t.AccentText)
+					}
+					core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				}
 			})
-			bg := ui.Transparent
-			if p.shelfLayout == idx {
-				bg = t.Accent
-			}
-			btn = btn.Background(core.AnimatedColor(btn, "novel-layout-bg", bg))
-			if p.shelfLayout == idx {
-				btn = btn.TextColor(t.AccentText)
-			}
-			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-		}
-	})
-
-	c.Key("novel-shelf-tools")
-	ui.Row(c).FillWidth().Gap(8).Children(func() {
-		c.Key("novel-shelf-search")
-		ui.SearchField(c, &p.shelfQuery).Label("筛选书架").Placeholder("按书名或作者筛选").FillEqually()
-		groups := p.shelfGroups()
-		if p.shelfGroup == "" {
-			p.shelfGroup = "全部"
-		}
-		c.Key("novel-shelf-group")
-		ui.Select(c, &p.shelfGroup, groups)
-		c.Key("novel-shelf-local-import")
-		ui.Button(c, "导入本地书").OnClick(func() {
-			p.openScreen(screenLocal, svc)
 		})
-	})
 
-	rows := p.filteredShelf()
-	if len(rows) == 0 {
-		if p.shelfQuery != "" || (p.shelfGroup != "" && p.shelfGroup != "全部") {
-			p.emptyState(c, t,
-				"当前筛选条件下没有匹配的书。",
-				"清空搜索词或把分组切回「全部」；也可以到「发现」搜索新书加入书架。")
-		} else {
-			p.emptyState(c, t,
-				"书架还是空的，因为还没有收藏任何小说。",
-				"到「发现」输入书名跨源搜索并点「加入书架」，或点上方「导入本地书」导入 TXT / EPUB / Markdown。")
+		toolsCard := core.BentoCard(c, "novel-shelf-tools", w, 12)
+		toolsCard.Children(func() {
+			ui.Row(c).FillWidth().Gap(8).Children(func() {
+				c.Key("novel-shelf-search")
+				ui.SearchField(c, &p.shelfQuery).Label("筛选书架").Placeholder("按书名或作者筛选").FillEqually()
+				groups := p.shelfGroups()
+				if p.shelfGroup == "" {
+					p.shelfGroup = "全部"
+				}
+				c.Key("novel-shelf-group")
+				ui.Select(c, &p.shelfGroup, groups)
+				c.Key("novel-shelf-local-import")
+				ui.Button(c, "导入本地书").OnClick(func() {
+					p.openScreen(screenLocal, svc)
+				})
+			})
+		})
+
+		rows := p.filteredShelf()
+		if len(rows) == 0 {
+			if p.shelfQuery != "" || (p.shelfGroup != "" && p.shelfGroup != "全部") {
+				p.emptyState(c, t, "novel-shelf-empty-filter", w, 8,
+					"当前筛选条件下没有匹配的书。",
+					"清空搜索词或把分组切回「全部」；也可以到「发现」搜索新书加入书架。")
+			} else {
+				p.emptyState(c, t, "novel-shelf-empty", w, 8,
+					"书架还是空的，因为还没有收藏任何小说。",
+					"到「发现」输入书名跨源搜索并点「加入书架」，或点上方「导入本地书」导入 TXT / EPUB / Markdown。")
+			}
+			return
 		}
-		return
-	}
 
-	ui.Scroll(c).Fill().Children(func() {
 		switch p.shelfLayout {
 		case layoutList:
-			p.shelfList(c, t, rows, svc)
+			p.shelfList(c, t, w, rows, svc)
 		case layoutWaterfall:
-			p.shelfWaterfall(c, t, rows, svc)
+			p.shelfWaterfall(c, t, w, rows, svc)
 		case layoutFolder:
-			p.shelfFolders(c, t, rows, svc)
+			p.shelfFolders(c, t, w, rows, svc)
 		case layoutTablet:
-			p.shelfTablet(c, t, rows, svc)
+			p.shelfTablet(c, t, w, rows, svc)
 		default:
-			p.shelfGrid(c, t, rows, svc)
+			p.shelfGrid(c, t, w, rows, svc)
 		}
 	})
 }
 
-func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, idx int, row data.ShelfRow, svc ui.Services, compact bool) {
-	c.Key(key)
-	card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(14).
-		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-		Transition(core.RowTransition())
-	card = card.Children(func() {
+func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, w float32, span int, idx int, row data.ShelfRow, svc ui.Services, compact bool) {
+	card := core.BentoAccentCard(c, key, w, span, core.BentoModuleColor(idx+1, t.Accent))
+	card.Children(func() {
 		ui.Text(c, row.Book.Title).Bold()
 		meta := row.Book.Author
 		if row.Book.Kind != "" {
@@ -201,54 +202,42 @@ func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, idx int, row da
 	core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 }
 
-func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
+func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, w float32, rows []data.ShelfRow, svc ui.Services) {
+	for i, row := range rows {
+		p.shelfCard(c, t, fmt.Sprintf("novel-grid-%d", i), w, 4, i, row, svc, false)
+	}
+}
+
+func (p *Page) shelfList(c *ui.Context, t *ui.Theme, w float32, rows []data.ShelfRow, svc ui.Services) {
+	for i, row := range rows {
+		p.shelfCard(c, t, fmt.Sprintf("novel-list-%d", i), w, 12, i, row, svc, false)
+	}
+}
+
+func (p *Page) shelfWaterfall(c *ui.Context, t *ui.Theme, w float32, rows []data.ShelfRow, svc ui.Services) {
 	cols := 3
-	w, _ := c.Size()
 	if w < 560 {
 		cols = 1
 	} else if w < 960 {
 		cols = 2
 	}
-	ui.Grid(c).Columns(cols).Gap(10).Children(func() {
-		for i, row := range rows {
-			p.shelfCard(c, t, fmt.Sprintf("novel-grid-%d", i), i, row, svc, false)
-		}
-	})
-}
-
-func (p *Page) shelfList(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	ui.Column(c).FillWidth().Gap(8).Children(func() {
-		for i, row := range rows {
-			p.shelfCard(c, t, fmt.Sprintf("novel-list-%d", i), i, row, svc, false)
-		}
-	})
-}
-
-func (p *Page) shelfWaterfall(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	cols := 3
-	w, _ := c.Size()
-	if w < 560 {
-		cols = 1
-	} else if w < 960 {
-		cols = 2
-	}
-	ui.Row(c).FillWidth().Gap(10).Children(func() {
+	ui.Row(c).FillWidth().Gap(core.BentoGap).ColumnSpan(core.BentoSpan(w, 12)).Children(func() {
 		buckets := make([][]data.ShelfRow, cols)
 		for i, row := range rows {
 			buckets[i%cols] = append(buckets[i%cols], row)
 		}
 		for col := 0; col < cols; col++ {
 			cc := col
-			ui.Column(c).FillEqually().Gap(10).Children(func() {
+			ui.Column(c).FillEqually().Gap(core.BentoGap).Children(func() {
 				for i, row := range buckets[cc] {
-					p.shelfCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, i), i*cols+cc, row, svc, (cc+i)%3 != 0)
+					p.shelfCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, i), w, 0, i*cols+cc, row, svc, (cc+i)%3 != 0)
 				}
 			})
 		}
 	})
 }
 
-func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
+func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, w float32, rows []data.ShelfRow, svc ui.Services) {
 	folders := map[string][]data.ShelfRow{}
 	for _, row := range rows {
 		g := row.GroupName
@@ -262,40 +251,32 @@ func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, sv
 		names = append(names, name)
 	}
 	sortStrings(names)
-	ui.Column(c).FillWidth().Gap(14).Children(func() {
-		idx := 0
-		for _, name := range names {
-			folder := name
-			items := folders[folder]
-			ui.Column(c).FillWidth().Gap(8).Children(func() {
-				ui.Text(c, fmt.Sprintf("%s（%d）", folder, len(items))).Bold()
-				ui.Grid(c).Columns(2).Gap(8).Children(func() {
-					for i, row := range items {
-						p.shelfCard(c, t, "novel-folder-"+folder+fmt.Sprint(i), idx, row, svc, true)
-						idx++
-					}
-				})
-			})
-		}
-	})
-}
-
-func (p *Page) shelfTablet(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	half := (len(rows) + 1) / 2
-	ui.Row(c).FillWidth().Gap(16).Children(func() {
-		for col, part := range [][]data.ShelfRow{rows[:half], rows[half:]} {
-			cc := col
-			ui.Column(c).FillEqually().Gap(10).Children(func() {
-				for i, row := range part {
-					idx := i
-					if cc == 1 {
-						idx = half + i
-					}
-					p.shelfCard(c, t, fmt.Sprintf("novel-tablet-%d-%d", cc, i), idx, row, svc, false)
+	idx := 0
+	for _, name := range names {
+		folder := name
+		items := folders[folder]
+		card := core.BentoCard(c, "novel-folder-group-"+folder, w, 12)
+		card.Children(func() {
+			ui.Text(c, fmt.Sprintf("%s（%d）", folder, len(items))).Bold()
+			ui.Grid(c).Columns(2).Gap(10).Children(func() {
+				for i, row := range items {
+					p.shelfCard(c, t, "novel-folder-"+folder+fmt.Sprint(i), w, 0, idx, row, svc, true)
+					idx++
 				}
 			})
+		})
+	}
+}
+
+func (p *Page) shelfTablet(c *ui.Context, t *ui.Theme, w float32, rows []data.ShelfRow, svc ui.Services) {
+	half := (len(rows) + 1) / 2
+	for i, row := range rows {
+		key := fmt.Sprintf("novel-tablet-0-%d", i)
+		if i >= half {
+			key = fmt.Sprintf("novel-tablet-1-%d", i-half)
 		}
-	})
+		p.shelfCard(c, t, key, w, 6, i, row, svc, false)
+	}
 }
 
 func (p *Page) uncollect(ref models.Ref, svc ui.Services) {

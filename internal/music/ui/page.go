@@ -231,26 +231,31 @@ func (p *Page) View(c *ui.Context) {
 	p.drain()
 	p.ensureInitialLoads(c.Services())
 	t := c.Theme()
-	ui.Row(c).Fill().Children(func() {
-		p.sidebar(c)
-		ui.Column(c).Fill().Children(func() {
-			p.header(c)
-			ui.Scroll(c).Fill().Padding(16, 20).Children(func() {
-				if p.statusNote != "" {
-					ui.Row(c).Key("music-status-note").FillWidth().Gap(10).Padding(10, 14).MarginBottom(12).
-						Radius(core.RadiusSM).Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-						ui.Text(c, p.statusNote).TextColor(t.TextMuted)
-						ui.Spacer(c).FillEqually()
-						if ui.Button(c, "知道了").Clicked() {
-							p.statusNote = ""
-						}
-					})
-				}
-				ui.Column(c).Key(p.contentKey()).FillWidth().Transition(core.PageTransition()).Children(func() {
+	w, _ := c.Size()
+	ui.Row(c).Fill().Gap(core.BentoGap).Padding(4).Children(func() {
+		p.sidebar(c, w)
+		ui.Column(c).Fill().Grow(1).Gap(core.BentoGap).Children(func() {
+			p.header(c, w)
+			ui.Scroll(c).Fill().Padding(2).Children(func() {
+				ui.Column(c).Key(p.contentKey()).FillWidth().Gap(core.BentoGap).
+					Transition(core.PageTransition()).Children(func() {
+					if p.statusNote != "" {
+						note := core.BentoAccentCard(c, "music-status-note", w, 0, t.Accent).
+							FillWidth().Padding(10, 14).Transition(core.PanelTransition())
+						note.Children(func() {
+							ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+								ui.Text(c, p.statusNote).TextColor(t.TextMuted)
+								ui.Spacer(c).FillEqually()
+								if ui.Button(c, "知道了").Clicked() {
+									p.statusNote = ""
+								}
+							})
+						})
+					}
 					p.content(c)
 				})
 			})
-			p.miniBar(c)
+			p.miniBar(c, w)
 		})
 	})
 	p.confirmations(c)
@@ -296,17 +301,14 @@ func (p *Page) reloadIdentity() {
 	p.identityLoaded = true
 }
 
-func (p *Page) sidebar(c *ui.Context) {
+func (p *Page) sidebar(c *ui.Context, w float32) {
 	t := c.Theme()
-	ui.Column(c).Width(232).FillHeight().Padding(14, 12).Gap(8).
-		Background(t.Surface).Children(func() {
-		accountBg := t.Background
-		if p.section == secAccount {
-			accountBg = t.Accent
-		}
-		card := ui.Column(c).Key("account-card").FillWidth().Gap(4).Padding(12, 12).
-			Radius(core.RadiusMD)
-		card = card.Background(core.AnimatedColor(card, "account-card-bg", accountBg))
+	side := ui.Column(c).Key("music-sidebar").Width(232).FillHeight().Padding(12, 14).Gap(10).
+		Radius(core.RadiusLG).Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+		Transition(core.RowTransition())
+	side.Children(func() {
+		card := core.BentoAccentCard(c, "account-card", w, 0, t.Accent).FillWidth().
+			Padding(12, 12).Gap(4)
 		card.Children(func() {
 			ui.Text(c, "音乐账号").Bold()
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
@@ -316,7 +318,7 @@ func (p *Page) sidebar(c *ui.Context) {
 				p.selectSection(secAccount)
 			}
 		})
-		ui.Spacer(c).Height(4)
+		ui.Spacer(c).Height(2)
 		p.navRow(c, "discover", "发现", secDiscover)
 		p.navRow(c, "favorites", "我喜欢", secFavorites)
 		p.navRow(c, "history", "播放历史", secHistory)
@@ -346,7 +348,8 @@ func (p *Page) sidebar(c *ui.Context) {
 					}
 					btn := ui.Button(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).
 						Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID)).
-						FillWidth().Transition(core.RowTransition())
+						FillWidth().Radius(core.RadiusMD).BorderWidth(1).BorderColor(t.Border).
+						Transition(core.RowTransition())
 					btn = btn.Background(core.AnimatedColor(btn, "sidebar-playlist-bg", bg))
 					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 					if btn.Clicked() {
@@ -400,27 +403,30 @@ func (p *Page) selectSection(s section) {
 	}
 }
 
-func (p *Page) header(c *ui.Context) {
-	ui.Row(c).FillWidth().Padding(10, 20).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, p.sectionTitle()).FontSize(17).Bold()
-		ui.Spacer(c).FillEqually()
-		if ui.Button(c, "去搜索").Clicked() {
-			p.selectSection(secSearch)
-		}
-		if ui.Button(c, "播放页").Clicked() {
-			p.section = secPlayer
-		}
-		if ui.Button(c, "歌词").Clicked() {
-			p.openLyrics()
-		}
-		if p.section != secDiscover {
-			if ui.Button(c, "返回发现").Clicked() {
-				p.selectSection(secDiscover)
+func (p *Page) header(c *ui.Context, w float32) {
+	bar := core.BentoCard(c, "music-header", w, 0).FillWidth().Padding(10, 14)
+	bar.Children(func() {
+		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+			ui.Text(c, p.sectionTitle()).FontSize(17).Bold()
+			ui.Spacer(c).FillEqually()
+			if ui.Button(c, "去搜索").Clicked() {
+				p.selectSection(secSearch)
 			}
-		}
-		if ui.Button(c, "刷新").Clicked() {
-			p.refreshCurrent(svcOf(c))
-		}
+			if ui.Button(c, "播放页").Clicked() {
+				p.section = secPlayer
+			}
+			if ui.Button(c, "歌词").Clicked() {
+				p.openLyrics()
+			}
+			if p.section != secDiscover {
+				if ui.Button(c, "返回发现").Clicked() {
+					p.selectSection(secDiscover)
+				}
+			}
+			if ui.Button(c, "刷新").Clicked() {
+				p.refreshCurrent(svcOf(c))
+			}
+		})
 	})
 }
 
@@ -540,31 +546,47 @@ func (p *Page) confirmations(c *ui.Context) {
 	}
 }
 
-func (p *Page) emptyState(c *ui.Context, title, next string) {
-	ui.Column(c).Key(fmt.Sprintf("empty-%d-%s", p.section, title)).Gap(8).Padding(24).Radius(core.RadiusLG).
-		Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
+func (p *Page) emptyState(c *ui.Context, w float32, span int, title, next string, extra ...func()) {
+	card := core.BentoCard(c, fmt.Sprintf("empty-%d-%s", p.section, title), w, span)
+	card.Children(func() {
 		ui.Text(c, title).FontSize(17).Bold()
 		ui.Text(c, next).TextColor(c.Theme().TextMuted)
+		if len(extra) > 0 {
+			ui.Row(c).Gap(8).Wrap().Children(func() {
+				for _, fn := range extra {
+					fn()
+				}
+			})
+		}
 	})
 }
 
-func (p *Page) errorState(c *ui.Context, err error, retry func()) {
-	ui.Column(c).Key(fmt.Sprintf("error-%d", p.section)).Gap(8).Padding(24).Radius(core.RadiusLG).
-		Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
+func (p *Page) loadingState(c *ui.Context, w float32, span int, key, animKey, text string) {
+	card := core.BentoCard(c, key, w, span)
+	card.Children(func() {
+		core.PulseOpacity(ui.Text(c, text).TextColor(c.Theme().TextMuted), animKey, 0.45, 1)
+	})
+}
+
+func (p *Page) errorState(c *ui.Context, w float32, span int, err error, retry func()) {
+	card := core.BentoAccentCard(c, fmt.Sprintf("error-%d", p.section), w, span, c.Theme().Danger)
+	card.Children(func() {
 		ui.Text(c, "加载失败").FontSize(17).Bold()
 		ui.Text(c, actionableError(err))
-		if retry != nil {
-			btn := ui.Button(c, "重试")
+		ui.Row(c).Gap(8).Wrap().Children(func() {
+			if retry != nil {
+				btn := ui.Button(c, "重试")
+				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				if btn.Clicked() {
+					retry()
+				}
+			}
+			btn := ui.Button(c, "切换到发现页")
 			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 			if btn.Clicked() {
-				retry()
+				p.selectSection(secDiscover)
 			}
-		}
-		btn := ui.Button(c, "切换到发现页")
-		btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-		if btn.Clicked() {
-			p.selectSection(secDiscover)
-		}
+		})
 	})
 }
 
@@ -587,20 +609,18 @@ func actionableError(err error) string {
 	return err.Error() + "。请点「重试」，失败持续时切换到其他分区。"
 }
 
-// songRow renders a track with quality badge and per-row actions.
-func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, extra ...func()) {
+// songRow renders a track as a bento card tile with quality badge and
+// per-card actions. span is given on the desktop 12-column scale.
+func (p *Page) songRow(c *ui.Context, w float32, span int, key string, song models.Song, extra ...func()) {
 	ref, err := models.MusicRefOf(song)
 	id := ""
 	if err == nil {
 		id = ref.ID
 	}
 	isCollected := id != "" && p.collected[id]
-	c.Key(key)
-	row := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).MarginBottom(8).
-		Radius(core.RadiusMD).Background(c.Theme().Surface).
-		Transition(core.RowTransition())
-	row.Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+	card := core.BentoCard(c, key, w, span).Padding(12, 14).Gap(6)
+	card.Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
 			ui.Text(c, song.Title).Bold()
 			ui.Badge(c, qualityTag(song))
 			ui.Spacer(c).FillEqually()
@@ -652,7 +672,7 @@ func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, e
 			}
 		})
 	})
-	core.ApplyInteraction(row, row.Hovered(), row.Pressed())
+	core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 }
 
 // qualityTag shows the highest quality available among the song's resources.

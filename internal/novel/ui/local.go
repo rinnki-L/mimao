@@ -157,23 +157,23 @@ func (p *Page) deleteLocalBook(book local.Book, svc ui.Services) {
 }
 
 func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	ui.Scroll(c).Fill().Padding(4, 2).Gap(12).Children(func() {
-		c.Key("novel-local-top")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-			c.Key("novel-local-back")
-			back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
-			core.ApplyInteraction(back, back.Hovered(), back.Pressed())
-			ui.Text(c, fmt.Sprintf("本地书导入（%d）", len(p.locals))).FontSize(20).Bold()
-			ui.Spacer(c).FillEqually()
-			c.Key("novel-local-reload")
-			reload := ui.Button(c, "刷新").OnClick(func() { p.loadLocal(svc) })
-			core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
+	bentoScroll(c, func(w float32) {
+		top := core.BentoCard(c, "novel-local-top", w, 12)
+		top.Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+				c.Key("novel-local-back")
+				back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
+				core.ApplyInteraction(back, back.Hovered(), back.Pressed())
+				ui.Text(c, fmt.Sprintf("本地书导入（%d）", len(p.locals))).FontSize(20).Bold()
+				ui.Spacer(c).FillEqually()
+				c.Key("novel-local-reload")
+				reload := ui.Button(c, "刷新").OnClick(func() { p.loadLocal(svc) })
+				core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
+			})
 		})
 
-		c.Key("novel-local-import-box")
-		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
-			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-			Transition(core.PanelTransition()).Children(func() {
+		importBox := core.BentoCard(c, "novel-local-import-box", w, 12)
+		importBox.Children(func() {
 			ui.Text(c, "导入本地书（TXT / EPUB / Markdown）").Bold()
 			ui.Text(c, "导入时会自动嗅探编码并按内置 TXT 规则分章；同一个路径重复导入会更新目录并保留阅读进度。").FontSize(12).TextColor(t.TextMuted)
 			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
@@ -212,29 +212,29 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if p.localErr != "" {
-			c.Key("novel-local-error")
-			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(10, 12).Radius(10).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).
-				Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, "导入失败："+p.localErr).TextColor(t.Danger).Grow(1)
-				c.Key("novel-local-error-dismiss")
-				dismiss := ui.Button(c, "知道了").OnClick(func() {
-					p.mu.Lock()
-					p.localErr = ""
-					p.mu.Unlock()
-					svc.Invalidate()
+			errCard := core.BentoCard(c, "novel-local-error", w, 12).BorderColor(t.Danger)
+			errCard.Children(func() {
+				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "导入失败："+p.localErr).TextColor(t.Danger).Grow(1)
+					c.Key("novel-local-error-dismiss")
+					dismiss := ui.Button(c, "知道了").OnClick(func() {
+						p.mu.Lock()
+						p.localErr = ""
+						p.mu.Unlock()
+						svc.Invalidate()
+					})
+					core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
 				})
-				core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
 			})
 		}
 		if p.localStatus != "" {
 			c.Key("novel-local-status")
-			ui.Text(c, p.localStatus).FontSize(12).TextColor(t.TextMuted).
+			bentoPlainText(c, w, p.localStatus).FontSize(12).TextColor(t.TextMuted).
 				Transition(core.PanelTransition())
 		}
 
 		if len(p.locals) == 0 {
-			p.emptyState(c, t,
+			p.emptyState(c, t, "novel-local-empty", w, 8,
 				"还没有导入本地书，所以这里空着。",
 				"点上方 TXT / EPUB / Markdown 按钮选择文件；若文件选择器不可用，在路径输入框里填完整路径后点「导入」。")
 			return
@@ -242,11 +242,9 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for i, book := range p.locals {
 			idx := i
 			b := book
-			c.Key(fmt.Sprintf("novel-local-%d", idx))
-			card := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
-				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.RowTransition())
-			card = card.Children(func() {
+			card := core.BentoAccentCard(c, fmt.Sprintf("novel-local-%d", idx), w, 6,
+				core.BentoModuleColor(idx+1, t.Accent))
+			card.Children(func() {
 				ui.Text(c, b.Title).Bold()
 				meta := joinDot(b.Author, b.Format.Label())
 				meta = joinDot(meta, fmt.Sprintf("%d 章", b.ChapterCount))

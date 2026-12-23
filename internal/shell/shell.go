@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/rinnki-L/mimao/internal/core"
@@ -133,7 +132,7 @@ func (s *Shell) themeFor(c *ui.Context) *ui.Theme {
 	return t
 }
 
-// navButton renders a button with motion-driven hover/press feedback.
+// navButton renders a button with the shared motion feedback.
 func navButton(c *ui.Context, label string, primary bool, onClick func()) {
 	var e ui.Element
 	if primary {
@@ -147,37 +146,55 @@ func navButton(c *ui.Context, label string, primary bool, onClick func()) {
 	}
 }
 
+func moduleBlurb(id string) string {
+	switch id {
+	case "comic":
+		return "Venera JS 源 · 章节阅读 · 本地缓存"
+	case "music":
+		return "酷狗概念版 · 多档音质 · 原生播放"
+	case "novel":
+		return "Legado 书源 · 本地书 · 听书"
+	default:
+		return "打开模块"
+	}
+}
+
 // View builds one frame of the shell on the UI thread.
 func (s *Shell) View(c *ui.Context) {
 	theme := s.themeFor(c)
 	ui.Themed(c, theme).Fill().Children(func() {
-		// A hairline accent bar that glides between seed colors.
-		strip := ui.Box(c).FillWidth().Height(3)
-		strip.Background(core.AnimatedColor(strip, "shell-accent", theme.Accent))
-
-		ui.Row(c).FillWidth().Padding(14, 20).Gap(16).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "mimao").FontSize(22).Bold()
-			navButton(c, "入口", false, func() { s.state = StateHome })
-			navButton(c, "书架", false, func() {
-				s.refreshEntries()
-				s.state = StateLibrary
-			})
-			navButton(c, "模块", false, func() {
-				if s.activeID == "" && len(s.modules) > 0 {
-					s.activeID = s.modules[0].ID()
+		ui.Column(c).Fill().Padding(12, 16).Gap(core.BentoGap).Children(func() {
+			s.topBar(c, theme)
+			ui.Row(c).Fill().Gap(core.BentoGap).Children(func() {
+				s.bodyWithTransition(c)
+				if s.settings {
+					s.settingsPanel(c)
 				}
-				s.state = StateModule
 			})
-			ui.Spacer(c).FillEqually()
-			navButton(c, "设置", false, func() { s.settings = !s.settings })
 		})
+	})
+}
 
-		ui.Row(c).Fill().Children(func() {
-			s.bodyWithTransition(c)
-			if s.settings {
-				s.settingsPanel(c)
-			}
+func (s *Shell) topBar(c *ui.Context, theme *ui.Theme) {
+	bar := ui.Row(c).Key("shell-topbar").FillWidth().Padding(10, 14).Gap(10).
+		Radius(core.RadiusLG).Background(theme.Surface).BorderWidth(1).BorderColor(theme.Border).
+		AlignItems(ui.Center)
+	bar.Children(func() {
+		ui.Text(c, "mimao").FontSize(22).Bold()
+		ui.Spacer(c).Width(8)
+		navButton(c, "入口", false, func() { s.state = StateHome })
+		navButton(c, "书架", false, func() {
+			s.refreshEntries()
+			s.state = StateLibrary
 		})
+		navButton(c, "模块", false, func() {
+			if s.activeID == "" && len(s.modules) > 0 {
+				s.activeID = s.modules[0].ID()
+			}
+			s.state = StateModule
+		})
+		ui.Spacer(c).FillEqually()
+		navButton(c, "设置", false, func() { s.settings = !s.settings })
 	})
 }
 
@@ -189,7 +206,7 @@ func (s *Shell) bodyWithTransition(c *ui.Context) {
 	case StateLibrary:
 		key = "shell-body-library"
 	}
-	ui.Column(c).Key(key).Fill().Transition(core.PageTransition()).Children(func() {
+	ui.Column(c).Key(key).Grow(1).FillHeight().Transition(core.PageTransition()).Children(func() {
 		s.body(c)
 	})
 }
@@ -206,42 +223,58 @@ func (s *Shell) body(c *ui.Context) {
 }
 
 func (s *Shell) homeView(c *ui.Context) {
-	ui.Scroll(c).Fill().Padding(24).Children(func() {
-		ui.Text(c, "本地媒体聚合").FontSize(20).Bold()
-		ui.Text(c, "漫画 · 音乐 · 小说，全部本地运行").TextColor(c.Theme().TextMuted)
-		ui.Spacer(c).Height(12)
-		tiles := make([]core.Module, 0, len(s.modules)+1)
-		tiles = append(tiles, s.modules...)
-		// A final tile opens the unified timeline.
-		for i := 0; i < len(tiles)+1; i += 3 {
-			ui.Row(c).FillWidth().Gap(14).MarginBottom(14).Children(func() {
-				for j := i; j < i+3 && j <= len(tiles); j++ {
-					idx := j
-					card := ui.Column(c).Key(fmt.Sprintf("home-tile-%d", idx)).
-						FillEqually().Gap(8).Padding(18).Radius(core.RadiusLG).
-						Background(c.Theme().Surface).
-						Transition(core.RowTransition()).Children(func() {
-						if idx == len(tiles) {
-							ui.Text(c, "统一书架").FontSize(18).Bold()
-							ui.Text(c, "跨模块进度与收藏").TextColor(c.Theme().TextMuted)
-							navButton(c, "打开书架", false, func() {
-								s.refreshEntries()
-								s.state = StateLibrary
-							})
-							return
+	t := c.Theme()
+	w, _ := c.Size()
+	ui.Scroll(c).Fill().Padding(2).Children(func() {
+		grid := core.BentoGrid(c, w)
+		grid.Children(func() {
+			hero := core.BentoAccentCard(c, "home-hero", w, 8, t.Accent)
+			hero.Children(func() {
+				ui.Badge(c, "BENTO · 本地优先")
+				ui.Text(c, "本地媒体聚合").FontSize(28).Bold()
+				ui.Text(c, "漫画 · 音乐 · 小说，全部本地运行；进度与收藏汇入同一张书架。").
+					TextColor(t.TextMuted)
+				ui.Row(c).Wrap().Gap(8).Children(func() {
+					navButton(c, "模块", false, func() {
+						if s.activeID == "" && len(s.modules) > 0 {
+							s.activeID = s.modules[0].ID()
 						}
-						m := tiles[idx]
-						ui.Text(c, m.Name()).FontSize(18).Bold()
-						navButton(c, "进入", true, func() {
-							s.activeID = m.ID()
-							_ = s.store.SetSetting("active_module", m.ID())
-							s.state = StateModule
-						})
+						s.state = StateModule
 					})
-					core.ApplyInteraction(card, card.Hovered(), card.Pressed())
-				}
+					ui.Text(c, fmt.Sprintf("已注册 %d 个模块 · 书架 %d 条记录", len(s.modules), len(s.entries))).
+						FontSize(12).TextColor(t.TextMuted)
+				})
 			})
-		}
+
+			libColor := core.BentoModuleColor(1, t.Accent)
+			lib := core.BentoAccentCard(c, "home-library", w, 4, libColor)
+			lib.Children(func() {
+				ui.Text(c, "统一书架").FontSize(20).Bold()
+				ui.Text(c, "跨模块进度与收藏，按最近打开排序").TextColor(t.TextMuted)
+				ui.Text(c, fmt.Sprintf("%d", len(s.entries))).FontSize(30).Bold()
+				navButton(c, "打开书架", false, func() {
+					s.refreshEntries()
+					s.state = StateLibrary
+				})
+			})
+
+			for i, m := range s.modules {
+				mod := m
+				idx := i
+				card := core.BentoAccentCard(c, fmt.Sprintf("home-tile-%d", idx), w, 4,
+					core.BentoModuleColor(idx+2, t.Accent))
+				card.Children(func() {
+					ui.Text(c, mod.Name()).FontSize(20).Bold()
+					ui.Text(c, moduleBlurb(mod.ID())).TextColor(t.TextMuted)
+					ui.Spacer(c).Height(4)
+					navButton(c, "进入", true, func() {
+						s.activeID = mod.ID()
+						_ = s.store.SetSetting("active_module", mod.ID())
+						s.state = StateModule
+					})
+				})
+			}
+		})
 	})
 }
 
@@ -258,16 +291,18 @@ func (s *Shell) moduleView(c *ui.Context) {
 		active = s.modules[0]
 		s.activeID = active.ID()
 	}
-	ui.Row(c).Fill().Children(func() {
-		ui.Column(c).Width(190).FillHeight().Padding(12, 14).Gap(8).
-			Background(c.Theme().Surface).Children(func() {
+	ui.Row(c).Fill().Gap(core.BentoGap).Children(func() {
+		t := c.Theme()
+		ui.Column(c).Width(200).FillHeight().Padding(10, 12).Gap(8).
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusLG).Children(func() {
+			ui.Text(c, "模块").FontSize(12).TextColor(t.TextMuted).PaddingX(8)
 			for i, m := range s.modules {
 				mod := m
 				selected := mod.ID() == active.ID()
 				btn := ui.Button(c, mod.Name()).Key(fmt.Sprintf("shell-mod-%d", i)).FillWidth()
 				if selected {
-					btn = btn.Background(core.AnimatedColor(btn, "shell-mod-bg-"+mod.ID(), c.Theme().Accent)).
-						TextColor(c.Theme().AccentText)
+					btn = btn.Background(core.AnimatedColor(btn, "shell-mod-bg-"+mod.ID(), t.Accent)).
+						TextColor(t.AccentText)
 				}
 				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 				if btn.Clicked() {
@@ -278,65 +313,81 @@ func (s *Shell) moduleView(c *ui.Context) {
 			ui.Spacer(c).FillEqually()
 			navButton(c, "设置", false, func() { s.settings = !s.settings })
 		})
-		ui.Column(c).Fill().Children(func() {
+		ui.Column(c).Key("shell-module-main").Grow(1).Fill().Transition(core.PageTransition()).Children(func() {
 			active.View(c)
 		})
 	})
 }
 
 func (s *Shell) libraryView(c *ui.Context) {
-	ui.Scroll(c).Fill().Padding(24).Children(func() {
-		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "统一书架").FontSize(20).Bold()
-			ui.Spacer(c).FillEqually()
-			navButton(c, "刷新", false, func() { s.refreshEntries() })
-		})
-		if s.entriesErr != nil {
-			ui.Text(c, "读取书架失败："+s.entriesErr.Error()+"。请检查应用支持目录下的 mimao.db 是否可写。")
-			return
-		}
-		if len(s.entries) == 0 {
-			empty := ui.Column(c).Key("library-empty").Gap(10).Padding(20).Radius(core.RadiusLG).
-				Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, "书架还是空的").FontSize(17).Bold()
-				ui.Text(c, "还没有收藏或阅读记录；进入任意模块收藏作品或打开一次，进度会自动汇总到这里。").
-					TextColor(c.Theme().TextMuted)
-				navButton(c, "返回入口页", false, func() { s.state = StateHome })
-			})
-			_ = empty
-			return
-		}
-		for _, e := range s.entries {
-			entry := e
-			row := ui.Row(c).Key(fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName)).
-				FillWidth().Gap(12).Padding(12, 14).Radius(core.RadiusMD).
-				Background(c.Theme().Surface).AlignItems(ui.Center).
-				Transition(core.RowTransition()).Children(func() {
-				ui.Column(c).Gap(4).Children(func() {
-					ui.Text(c, entry.Title).Bold()
-					ui.Text(c, fmt.Sprintf("%s · %s", entry.MediaType, entry.SourceName)).
-						TextColor(c.Theme().TextMuted)
+	t := c.Theme()
+	w, _ := c.Size()
+	ui.Scroll(c).Fill().Padding(2).Children(func() {
+		grid := core.BentoGrid(c, w)
+		grid.Children(func() {
+			head := core.BentoCard(c, "library-head", w, 12)
+			head.Children(func() {
+				ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+					ui.Column(c).Grow(1).Gap(2).Children(func() {
+						ui.Text(c, "统一书架").FontSize(24).Bold()
+						ui.Text(c, fmt.Sprintf("共 %d 条跨模块记录", len(s.entries))).FontSize(12).TextColor(t.TextMuted)
+					})
+					navButton(c, "刷新", false, func() { s.refreshEntries() })
 				})
-				ui.Spacer(c).FillEqually()
-				if entry.ProgressText != "" {
-					ui.Badge(c, entry.ProgressText)
-				}
-				if entry.Starred {
-					ui.Badge(c, "已收藏")
-				}
-				if !entry.LastOpenedAt.IsZero() {
-					ui.Text(c, entry.LastOpenedAt.Local().Format(time.RFC3339)).TextColor(c.Theme().TextMuted)
-				}
 			})
-			core.ApplyInteraction(row, row.Hovered(), row.Pressed())
-			ui.Spacer(c).Height(8)
-		}
+			if s.entriesErr != nil {
+				card := core.BentoCard(c, "library-error", w, 12)
+				card.Children(func() {
+					ui.Text(c, "读取书架失败："+s.entriesErr.Error()+"。请检查应用支持目录下的 mimao.db 是否可写。").
+						TextColor(t.Danger)
+				})
+				return
+			}
+			if len(s.entries) == 0 {
+				empty := core.BentoCard(c, "library-empty", w, 6)
+				empty.Children(func() {
+					ui.Text(c, "书架还是空的").FontSize(18).Bold()
+					ui.Text(c, "还没有收藏或阅读记录；进入任意模块收藏作品或打开一次，进度会自动汇总到这里。").
+						TextColor(t.TextMuted)
+					navButton(c, "返回入口页", false, func() { s.state = StateHome })
+				})
+				return
+			}
+			for i, e := range s.entries {
+				entry := e
+				card := core.BentoAccentCard(c, fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName),
+					w, 4, core.BentoModuleColor(i+1, t.Accent))
+				card.Children(func() {
+					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, entry.Title).FontSize(17).Bold().Grow(1)
+						if entry.Starred {
+							ui.Badge(c, "已收藏")
+						}
+					})
+					ui.Text(c, fmt.Sprintf("%s · %s", entry.MediaType, entry.SourceName)).
+						FontSize(12).TextColor(t.TextMuted)
+					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+						if entry.ProgressText != "" {
+							ui.Badge(c, entry.ProgressText)
+						}
+						ui.Spacer(c).FillEqually()
+						if !entry.LastOpenedAt.IsZero() {
+							ui.Text(c, entry.LastOpenedAt.Local().Format("2006-01-02 15:04")).
+								FontSize(11).TextColor(t.TextMuted)
+						}
+					})
+				})
+			}
+		})
 	})
 }
 
 func (s *Shell) settingsPanel(c *ui.Context) {
-	ui.Column(c).Key("shell-settings").Width(320).FillHeight().Padding(18, 20).Gap(14).
-		Background(c.Theme().Surface).Transition(core.DrawerTransition()).Children(func() {
+	t := c.Theme()
+	panel := ui.Column(c).Key("shell-settings").Width(340).FillHeight().Padding(16, 18).Gap(12).
+		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusLG).
+		Transition(core.DrawerTransition())
+	panel.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "设置").FontSize(18).Bold()
 			ui.Spacer(c).FillEqually()
@@ -348,43 +399,46 @@ func (s *Shell) settingsPanel(c *ui.Context) {
 			s.persistTheme()
 		}
 		ui.Text(c, "主题色").Bold()
-		for _, seed := range core.SeedColors {
-			key := seed.Key
-			label := seed.Label
-			selected := s.seed == key
-			btn := ui.Button(c, label).Key("seed-" + key).FillWidth()
-			if selected {
-				btn = btn.Background(core.AnimatedColor(btn, "seed-bg-"+key, seed.Color)).
-					TextColor(c.Theme().AccentText)
+		grid := ui.Grid(c).Columns(2).Gap(8)
+		grid.Children(func() {
+			for _, seed := range core.SeedColors {
+				key := seed.Key
+				label := seed.Label
+				selected := s.seed == key
+				btn := ui.Button(c, label).Key("seed-" + key).FillWidth()
+				if selected {
+					btn = btn.Background(core.AnimatedColor(btn, "seed-bg-"+key, seed.Color)).
+						TextColor(t.AccentText)
+				}
+				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				if btn.Clicked() {
+					s.seed = key
+					s.persistTheme()
+				}
 			}
-			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-			if btn.Clicked() {
-				s.seed = key
-				s.persistTheme()
+			{
+				selected := s.seed == "system"
+				btn := ui.Button(c, "跟随系统强调色").Key("seed-system").FillWidth().ColumnSpan(2)
+				if selected {
+					btn = btn.Background(core.AnimatedColor(btn, "seed-bg-system", t.Accent)).
+						TextColor(t.AccentText)
+				}
+				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				if btn.Clicked() {
+					s.seed = "system"
+					s.persistTheme()
+				}
 			}
-		}
-		{
-			selected := s.seed == "system"
-			btn := ui.Button(c, "跟随系统强调色").Key("seed-system").FillWidth()
-			if selected {
-				btn = btn.Background(core.AnimatedColor(btn, "seed-bg-system", c.Theme().Accent)).
-					TextColor(c.Theme().AccentText)
-			}
-			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-			if btn.Clicked() {
-				s.seed = "system"
-				s.persistTheme()
-			}
-		}
+		})
 		ui.Text(c, "已注册模块").Bold()
 		if len(s.modules) == 0 {
-			ui.Text(c, "无").TextColor(c.Theme().TextMuted)
+			ui.Text(c, "无").TextColor(t.TextMuted)
 		}
 		for _, m := range s.modules {
 			ui.Text(c, "• "+m.Name())
 		}
 		ui.Text(c, "存储").Bold()
-		ui.Text(c, "统一书架：mimao.db（模块内部库为权威）").TextColor(c.Theme().TextMuted)
-		ui.Text(c, s.dataDir).TextColor(c.Theme().TextMuted)
+		ui.Text(c, "统一书架：mimao.db（模块内部库为权威）").TextColor(t.TextMuted)
+		ui.Text(c, s.dataDir).TextColor(t.TextMuted)
 	})
 }

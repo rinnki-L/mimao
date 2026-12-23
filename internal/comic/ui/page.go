@@ -421,12 +421,12 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 	w, _ := c.Size()
 	wide := w >= 720
 	t := c.Theme()
-	ui.Row(c).Fill().Children(func() {
+	ui.Row(c).Fill().Padding(12, 16).Gap(core.BentoGap).Children(func() {
 		p.sidebar(c, t, wide, svc)
 		ui.Column(c).Key(fmt.Sprintf("comic-content-%d-%d", p.screen, p.section)).
 			Fill().Transition(core.PageTransition()).Children(func() {
 			if p.confirm != nil {
-				p.confirmBar(c, t)
+				p.confirmBar(c, t, svc)
 			}
 			switch p.screen {
 			case screenDetail:
@@ -468,9 +468,9 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 		width = 240
 	}
 	c.Key("comic-sidebar")
-	ui.Column(c).Width(width).FillHeight().Padding(12, 8).Gap(6).
-		Background(t.Surface).BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
-		ui.Spacer(c).Height(12)
+	ui.Column(c).Width(width).FillHeight().Padding(12, 10).Gap(6).Radius(core.RadiusLG).
+		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
+		ui.Spacer(c).Height(6)
 		for _, item := range sidebarItems {
 			it := item
 			selected := p.screen == screenSection && p.section == it.id
@@ -528,26 +528,55 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 	})
 }
 
-func (p *Page) confirmBar(c *ui.Context, t *ui.Theme) {
+func (p *Page) confirmBar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	cf := p.confirm
-	ui.Column(c).Key("comic-confirm-bar").FillWidth().Padding(12, 16).Gap(8).Background(t.Surface).
-		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Transition(core.PanelTransition()).Children(func() {
+	card := core.BentoAccentCard(c, "comic-confirm-bar", 0, 0, t.Accent)
+	card = card.FillWidth().Margin(12, 12, 0, 12).Padding(12, 16).
+		Transition(core.PanelTransition())
+	card.Children(func() {
 		ui.Text(c, cf.title).Bold()
 		ui.Text(c, cf.detail).TextColor(t.TextMuted)
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row(c).Wrap().Gap(8).Children(func() {
 			c.Key("comic-confirm-yes")
-			if ui.Button(c, "确认").Clicked() {
+			ui.Button(c, "确认").OnClick(p.mutate(svc, func() {
 				action := cf.action
 				p.confirm = nil
-				p.deferAction(action)
-			}
+				if action != nil {
+					p.deferAction(action)
+				}
+			}))
 			c.Key("comic-confirm-no")
-			if ui.Button(c, "取消").Clicked() {
+			ui.Button(c, "取消").OnClick(p.mutate(svc, func() {
 				p.confirm = nil
 				p.status = "已取消操作"
-			}
+			}))
 		})
 	})
+}
+
+// deferClick schedules an action from a rendered control after View has
+// released p.mu, drains deferred actions and requests a redraw.
+func (p *Page) deferClick(svc ui.Services, fn func()) func() {
+	return func() {
+		p.mu.Lock()
+		p.deferAction(fn)
+		p.mu.Unlock()
+		p.flushPending()
+		svc.Invalidate()
+	}
+}
+
+// mutate applies a state change from a rendered control while holding p.mu.
+// fn may schedule deferred work with p.deferAction, but must not call methods
+// that lock p.mu themselves.
+func (p *Page) mutate(svc ui.Services, fn func()) func() {
+	return func() {
+		p.mu.Lock()
+		fn()
+		p.mu.Unlock()
+		p.flushPending()
+		svc.Invalidate()
+	}
 }
 
 func (p *Page) selectSection(id sectionID, svc ui.Services) {
@@ -835,34 +864,37 @@ func (p *Page) runSearch(svc ui.Services) {
 	})
 }
 
-// errorBanner renders an actionable error state with a retry/next step.
-func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func()) {
-	ui.Column(c).Key("comic-error-"+title).FillWidth().Gap(8).Padding(16).Radius(14).
-		Background(t.Surface).BorderWidth(1, 1, 1, 1).BorderColor(t.Danger).
-		Transition(core.PanelTransition()).Children(func() {
+// errorBanner renders an actionable error state as a bento card with a
+// retry/next step. span is given in the desktop 12-column scale; 0 fills the
+// parent width outside a grid.
+func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, svc ui.Services, w float32, span int, title string, retry func()) {
+	card := core.BentoCard(c, "comic-error-"+title, w, span)
+	if span == 0 {
+		card = card.FillWidth()
+	}
+	card = card.Padding(14, 16).BorderColor(t.Danger).Transition(core.PanelTransition())
+	card.Children(func() {
 		ui.Text(c, title).Bold().TextColor(t.Danger)
 		if retry != nil {
-			c.Key("comic-error-" + title)
-			if ui.Button(c, "重试").Clicked() {
-				fn := retry
-				p.deferAction(fn)
-			}
+			c.Key("comic-error-" + title + "-retry")
+			ui.Button(c, "重试").OnClick(p.deferClick(svc, retry))
 		}
 	})
 }
 
-// emptyState renders "why it is empty + what to do next".
-func (p *Page) emptyState(c *ui.Context, t *ui.Theme, title, next string, actionLabel string, action func()) {
-	ui.Column(c).Key("comic-empty-" + title).FillWidth().Gap(10).Padding(24).Radius(14).
-		Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
+// emptyState renders "why it is empty + what to do next" as a bento card.
+func (p *Page) emptyState(c *ui.Context, t *ui.Theme, svc ui.Services, w float32, span int, title, next string, actionLabel string, action func()) {
+	card := core.BentoCard(c, "comic-empty-"+title, w, span)
+	if span == 0 {
+		card = card.FillWidth()
+	}
+	card = card.Padding(20, 22).Transition(core.PanelTransition())
+	card.Children(func() {
 		ui.Text(c, title).FontSize(17).Bold()
 		ui.Text(c, next).TextColor(t.TextMuted)
 		if actionLabel != "" && action != nil {
-			c.Key("comic-empty-" + title)
-			if ui.Button(c, actionLabel).Clicked() {
-				fn := action
-				p.deferAction(fn)
-			}
+			c.Key("comic-empty-" + title + "-action")
+			ui.Button(c, actionLabel).OnClick(p.deferClick(svc, action))
 		}
 	})
 }
