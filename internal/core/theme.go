@@ -2,9 +2,7 @@ package core
 
 import "github.com/egoist/mygo/ui"
 
-// Radii are one Material 3 corner ladder: small 10, medium 14, large 20,
-// extra-large 28, and a pill for buttons / chips / badges / FABs. Cards use a
-// rung of this ladder (never a one-off value) so the app stays consistent.
+// Radii mirrors lib/core/theme.dart's MimaoRadii so MyGo views stay consistent.
 const (
 	RadiusSM   = 10
 	RadiusMD   = 14

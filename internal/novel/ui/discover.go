@@ -34,136 +34,126 @@ func truncateRunes(s string, max int) string {
 }
 
 func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	md3Scroll(c, func(w float32) {
-		p.header(c, t, "novel-header-discover", "发现", "跨源搜索 · 结果合并排序")
+	p.header(c, t, "发现", "跨源搜索 · 结果合并排序")
 
-		searchCard := core.MD3Card(c, "novel-discover-search-row", w, 12)
-		searchCard.Children(func() {
-			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				c.Key("novel-discover-input")
-				core.MD3FilledField(c, &p.discoverQuery).Label("搜索书名").Placeholder("输入书名或作者").
-					FillEqually().OnSubmit(func() { p.runSearch(svc) })
-				c.Key("novel-discover-search")
-				core.MD3FilledButton(c, "搜索").OnClick(func() { p.runSearch(svc) })
+	c.Key("novel-discover-search-row")
+	ui.Row(c).FillWidth().Gap(8).Children(func() {
+		c.Key("novel-discover-input")
+		ui.TextInput(c, &p.discoverQuery).Label("搜索书名").Placeholder("输入书名或作者").
+			FillEqually().OnSubmit(func() { p.runSearch(svc) })
+		c.Key("novel-discover-search")
+		ui.PrimaryButton(c, "搜索").OnClick(func() { p.runSearch(svc) })
+	})
+
+	c.Key("novel-discover-scope-row")
+	ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Text(c, "搜索范围："+p.scope.Describe(len(p.sources))).TextColor(t.TextMuted)
+		if p.scope.IsNarrowed() {
+			c.Key("novel-discover-scope-reset")
+			ui.Button(c, "重置为全部源").OnClick(func() {
+				p.mu.Lock()
+				p.scope = search.DefaultScope()
+				p.mu.Unlock()
+				svc.Invalidate()
 			})
+		}
+		c.Key("novel-discover-sort")
+		ui.Segmented(c, &p.sortChoice, "相关度", "源权重", "字数").OnChange(func() {
+			p.mu.Lock()
+			if s := p.m.search(); s != nil && p.discoverRan {
+				p.merged = s.Merged(search.SortMode(p.sortChoice))
+			}
+			p.mu.Unlock()
+			svc.Invalidate()
 		})
+	})
 
-		scopeCard := core.MD3Card(c, "novel-discover-scope-row", w, 12)
-		scopeCard.Children(func() {
-			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, "搜索范围："+p.scope.Describe(len(p.sources))).TextColor(t.TextMuted)
-				if p.scope.IsNarrowed() {
-					c.Key("novel-discover-scope-reset")
-					ui.Button(c, "重置为全部源").OnClick(func() {
-						p.mu.Lock()
-						p.scope = search.DefaultScope()
-						p.mu.Unlock()
-						svc.Invalidate()
-					})
+	if p.discoverBusy {
+		busyIndicator(c, t, "novel-discover-busy", "正在跨源搜索…")
+	}
+
+	if p.discoverErr != "" {
+		c.Key("novel-discover-error")
+		ui.Column(c).FillWidth().Gap(6).Padding(14).Radius(12).
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
+			ui.Text(c, "搜索失败："+p.discoverErr).TextColor(t.Danger)
+			ui.Text(c, "下一步：检查关键词与书源设置，然后重试。").TextColor(t.TextMuted)
+			c.Key("novel-discover-retry")
+			retry := ui.Button(c, "重试").OnClick(func() { p.runSearch(svc) })
+			core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
+		})
+	}
+
+	var failed []string
+	for _, st := range p.stateViews {
+		if st.Err != "" {
+			failed = append(failed, st.Name+"："+st.Err)
+		}
+	}
+	if len(p.stateViews) > 0 && len(failed) > 0 {
+		ui.Text(c, fmt.Sprintf("源状态：%d 个失败 / 共 %d 个（%s）", len(failed), len(p.stateViews), joinLimited(failed, 2))).
+			FontSize(12).TextColor(t.Warning)
+	}
+
+	if !p.discoverRan {
+		if !p.discoverBusy {
+			p.emptyState(c, t, "还没有开始搜索，所以这里空着。",
+				"在上方输入书名或作者后按回车或点「搜索」；若没有可搜书源，到「我的 → 书源管理」导入并启用书源。")
+		}
+		return
+	}
+	if len(p.merged) == 0 {
+		if !p.discoverBusy {
+			p.emptyState(c, t, "没有找到匹配的书，因为启用的书源都没有返回结果。",
+				"换一个更短的关键词，或到「我的 → 书源管理」检查书源是否启用、搜索地址是否有效，再点「搜索」重试。")
+		}
+		return
+	}
+
+	ui.Text(c, fmt.Sprintf("共 %d 本合并结果（来自 %d 个源）", len(p.merged), len(p.stateViews))).TextColor(t.TextMuted)
+	ui.Scroll(c).Fill().Children(func() {
+		ui.Column(c).FillWidth().Gap(8).Children(func() {
+			for i, mb := range p.merged {
+				idx := i
+				book := mb.DisplayBook()
+				srcInfo := joinStrings(mb.SourceNames())
+				if mb.SourceCount() > 1 {
+					srcInfo = fmt.Sprintf("%d 个源：%s", mb.SourceCount(), joinLimited(mb.SourceNames(), 3))
 				}
-				c.Key("novel-discover-sort")
-				ui.Segmented(c, &p.sortChoice, "相关度", "源权重", "字数").OnChange(func() {
-					p.mu.Lock()
-					if s := p.m.search(); s != nil && p.discoverRan {
-						p.merged = s.Merged(search.SortMode(p.sortChoice))
+				sub := joinDot(book.Author, srcInfo)
+				if book.WordCount != "" {
+					sub = joinDot(sub, book.WordCount)
+				}
+				if book.Intro != "" {
+					sub = joinDot(sub, truncateRunes(book.Intro, 40))
+				}
+				c.Key(fmt.Sprintf("novel-merged-%d", idx))
+				card := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).Radius(12).
+					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+					Transition(core.RowTransition())
+				card = card.Children(func() {
+					ui.Text(c, book.Title).Bold()
+					if sub != "" {
+						ui.Text(c, sub).FontSize(12).TextColor(t.TextMuted)
 					}
-					p.mu.Unlock()
-					svc.Invalidate()
+					ui.Row(c).Gap(8).Children(func() {
+						c.Key(fmt.Sprintf("novel-merged-detail-%d", idx))
+						detailBtn := ui.PrimaryButton(c, "查看详情").OnClick(func() { p.openDetail(book.Ref(), book.Title, svc) })
+						core.ApplyInteraction(detailBtn, detailBtn.Hovered(), detailBtn.Pressed())
+						c.Key(fmt.Sprintf("novel-merged-collect-%d", idx))
+						collectBtn := ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(book, svc) })
+						core.ApplyInteraction(collectBtn, collectBtn.Hovered(), collectBtn.Pressed())
+					})
 				})
-			})
-		})
-
-		if p.discoverBusy {
-			busyCard := core.MD3Card(c, "novel-discover-busy-card", w, 12)
-			busyCard.Children(func() {
-				busyIndicator(c, t, "novel-discover-busy", "正在跨源搜索…")
-			})
-		}
-
-		if p.discoverErr != "" {
-			errCard := core.MD3Card(c, "novel-discover-error", w, 12).BorderColor(t.Danger)
-			errCard.Children(func() {
-				ui.Column(c).FillWidth().Gap(6).Children(func() {
-					ui.Text(c, "搜索失败："+p.discoverErr).TextColor(t.Danger)
-					ui.Text(c, "下一步：检查关键词与书源设置，然后重试。").TextColor(t.TextMuted)
-					c.Key("novel-discover-retry")
-					retry := ui.Button(c, "重试").OnClick(func() { p.runSearch(svc) })
-					core.ApplyInteraction(retry, retry.Hovered(), retry.Pressed())
-				})
-			})
-		}
-
-		var failed []string
-		for _, st := range p.stateViews {
-			if st.Err != "" {
-				failed = append(failed, st.Name+"："+st.Err)
+				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 			}
-		}
-		if len(p.stateViews) > 0 && len(failed) > 0 {
-			statusCard := core.MD3Card(c, "novel-discover-source-status", w, 12)
-			statusCard.Children(func() {
-				ui.Text(c, fmt.Sprintf("源状态：%d 个失败 / 共 %d 个（%s）", len(failed), len(p.stateViews), joinLimited(failed, 2))).
-					FontSize(12).TextColor(t.Warning)
-			})
-		}
-
-		if !p.discoverRan {
-			if !p.discoverBusy {
-				p.emptyState(c, t, "novel-discover-empty", w, 8, "还没有开始搜索，所以这里空着。",
-					"在上方输入书名或作者后按回车或点「搜索」；若没有可搜书源，到「我的 → 书源管理」导入并启用书源。")
-			}
-			return
-		}
-		if len(p.merged) == 0 {
-			if !p.discoverBusy {
-				p.emptyState(c, t, "novel-discover-no-result", w, 8,
-					"没有找到匹配的书，因为启用的书源都没有返回结果。",
-					"换一个更短的关键词，或到「我的 → 书源管理」检查书源是否启用、搜索地址是否有效，再点「搜索」重试。")
-			}
-			return
-		}
-
-		md3PlainText(c, w, fmt.Sprintf("共 %d 本合并结果（来自 %d 个源）", len(p.merged), len(p.stateViews))).TextColor(t.TextMuted)
-		for i, mb := range p.merged {
-			idx := i
-			book := mb.DisplayBook()
-			srcInfo := joinStrings(mb.SourceNames())
-			if mb.SourceCount() > 1 {
-				srcInfo = fmt.Sprintf("%d 个源：%s", mb.SourceCount(), joinLimited(mb.SourceNames(), 3))
-			}
-			sub := joinDot(book.Author, srcInfo)
-			if book.WordCount != "" {
-				sub = joinDot(sub, book.WordCount)
-			}
-			if book.Intro != "" {
-				sub = joinDot(sub, truncateRunes(book.Intro, 40))
-			}
-			card := core.MD3TonalCard(c, fmt.Sprintf("novel-merged-%d", idx), w, 6,
-				core.MD3ModuleColor(idx+1, t.Accent))
-			card.Children(func() {
-				ui.Text(c, book.Title).Bold()
-				if sub != "" {
-					ui.Text(c, sub).FontSize(12).TextColor(t.TextMuted)
-				}
-				ui.Row(c).Wrap().Gap(8).Children(func() {
-					c.Key(fmt.Sprintf("novel-merged-detail-%d", idx))
-					detailBtn := core.MD3FilledButton(c, "查看详情").OnClick(func() { p.openDetail(book.Ref(), book.Title, svc) })
-					core.ApplyInteraction(detailBtn, detailBtn.Hovered(), detailBtn.Pressed())
-					c.Key(fmt.Sprintf("novel-merged-collect-%d", idx))
-					collectBtn := ui.Button(c, "加入书架").OnClick(func() { p.collectSummary(book, svc) })
-					core.ApplyInteraction(collectBtn, collectBtn.Hovered(), collectBtn.Pressed())
-				})
-			})
-			core.ApplyInteraction(card, card.Hovered(), card.Pressed())
-		}
-		if p.canLoadMore && !p.discoverBusy {
-			moreCard := core.MD3Card(c, "novel-discover-more-card", w, 12)
-			moreCard.Children(func() {
+			if p.canLoadMore && !p.discoverBusy {
 				c.Key("novel-discover-more")
 				more := ui.Button(c, "加载更多").OnClick(func() { p.runSearchMore(svc) })
 				core.ApplyInteraction(more, more.Hovered(), more.Pressed())
-			})
-		}
+			}
+		})
 	})
 }
 

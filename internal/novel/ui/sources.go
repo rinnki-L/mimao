@@ -264,54 +264,56 @@ func (p *Page) exportSources(svc ui.Services) {
 }
 
 func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	md3Scroll(c, func(w float32) {
-		top := core.MD3Card(c, "novel-sources-top", w, 12)
-		top.Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-				c.Key("novel-sources-back")
-				back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
-				core.ApplyInteraction(back, back.Hovered(), back.Pressed())
-				ui.Text(c, fmt.Sprintf("书源管理（%d）", len(p.sources))).FontSize(20).Bold()
-				ui.Spacer(c).FillEqually()
-				c.Key("novel-sources-reload")
-				reload := ui.Button(c, "刷新").OnClick(func() { p.loadSources(svc) })
-				core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
-				c.Key("novel-sources-export")
-				export := ui.Button(c, "导出 JSON").OnClick(func() { p.exportSources(svc) })
-				core.ApplyInteraction(export, export.Hovered(), export.Pressed())
-			})
+	ui.Scroll(c).Fill().Padding(4, 2).Gap(12).Children(func() {
+		c.Key("novel-sources-top")
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+			c.Key("novel-sources-back")
+			back := ui.Button(c, "← 返回").OnClick(func() { p.backToSection(svc) })
+			core.ApplyInteraction(back, back.Hovered(), back.Pressed())
+			ui.Text(c, fmt.Sprintf("书源管理（%d）", len(p.sources))).FontSize(20).Bold()
+			ui.Spacer(c).FillEqually()
+			c.Key("novel-sources-reload")
+			reload := ui.Button(c, "刷新").OnClick(func() { p.loadSources(svc) })
+			core.ApplyInteraction(reload, reload.Hovered(), reload.Pressed())
+			c.Key("novel-sources-export")
+			export := ui.Button(c, "导出 JSON").OnClick(func() { p.exportSources(svc) })
+			core.ApplyInteraction(export, export.Hovered(), export.Pressed())
 		})
 
-		importBox := core.MD3Card(c, "novel-sources-import-box", w, 12)
-		importBox.Children(func() {
+		c.Key("novel-sources-import-box")
+		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
+			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+			Transition(core.PanelTransition()).Children(func() {
 			ui.Text(c, "导入 Legado 书源 JSON（数组或单个对象）").Bold()
 			c.Key("novel-sources-import-input")
 			ui.TextArea(c, &p.sourceImportText).Label("书源 JSON").Height(120).FillWidth()
 			c.Key("novel-sources-import-btn")
-			importBtn := core.MD3FilledButton(c, "导入书源").OnClick(func() { p.importSources(svc) })
+			importBtn := ui.PrimaryButton(c, "导入书源").OnClick(func() { p.importSources(svc) })
 			core.ApplyInteraction(importBtn, importBtn.Hovered(), importBtn.Pressed())
 		})
 
 		if p.sourceErr != "" {
-			errCard := core.MD3Card(c, "novel-sources-error", w, 12).BorderColor(t.Danger)
-			errCard.Children(func() {
-				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "书源操作失败："+p.sourceErr+"。下一步：修正 JSON 后重试，或检查下方校验结果。").TextColor(t.Danger).Grow(1)
-					c.Key("novel-sources-error-dismiss")
-					dismiss := ui.Button(c, "知道了").OnClick(func() {
-						p.mu.Lock()
-						p.sourceErr = ""
-						p.mu.Unlock()
-						svc.Invalidate()
-					})
-					core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
+			c.Key("novel-sources-error")
+			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(10, 12).Radius(10).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Danger).
+				Transition(core.PanelTransition()).Children(func() {
+				ui.Text(c, "书源操作失败："+p.sourceErr+"。下一步：修正 JSON 后重试，或检查下方校验结果。").TextColor(t.Danger).Grow(1)
+				c.Key("novel-sources-error-dismiss")
+				dismiss := ui.Button(c, "知道了").OnClick(func() {
+					p.mu.Lock()
+					p.sourceErr = ""
+					p.mu.Unlock()
+					svc.Invalidate()
 				})
+				core.ApplyInteraction(dismiss, dismiss.Hovered(), dismiss.Pressed())
 			})
 		}
 
 		if len(p.sourceIssues) > 0 {
-			issuesCard := core.MD3Card(c, "novel-source-issues", w, 12)
-			issuesCard.Children(func() {
+			c.Key("novel-source-issues")
+			ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+				Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, fmt.Sprintf("校验结果（%d 条）", len(p.sourceIssues))).Bold()
 				for i, is := range p.sourceIssues {
 					iss := is
@@ -325,16 +327,18 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		if len(p.sources) == 0 {
-			p.emptyState(c, t, "novel-sources-empty", w, 8,
+			p.emptyState(c, t,
 				"还没有导入任何书源，所以书源列表是空的。",
 				"在上方粘贴 Legado 书源 JSON 并点「导入书源」；导入并启用后，「发现」页才能跨源搜索。")
 		} else {
 			for i, src := range p.sources {
 				idx := i
 				s := src
-				card := core.MD3TonalCard(c, fmt.Sprintf("novel-source-%d", idx), w, 6,
-					core.MD3ModuleColor(idx+1, t.Accent))
-				card.Children(func() {
+				c.Key(fmt.Sprintf("novel-source-%d", idx))
+				card := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
+					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+					Transition(core.RowTransition())
+				card = card.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 						ui.Column(c).Grow(1).Gap(2).Children(func() {
 							ui.Text(c, s.Name).Bold()
@@ -375,8 +379,10 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		if p.sourceEditKey != "" {
-			editorCard := core.MD3Card(c, "novel-source-editor", w, 12)
-			editorCard.Children(func() {
+			c.Key("novel-source-editor")
+			ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+				Transition(core.PanelTransition()).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					title := "编辑书源原始 JSON"
 					if p.sourceEditName != "" {
@@ -395,15 +401,17 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					validateBtn := ui.Button(c, "校验").OnClick(func() { p.validateSourceEdit(svc) })
 					core.ApplyInteraction(validateBtn, validateBtn.Hovered(), validateBtn.Pressed())
 					c.Key("novel-source-editor-save")
-					saveBtn := core.MD3FilledButton(c, "保存").OnClick(func() { p.saveSourceEdit(svc) })
+					saveBtn := ui.PrimaryButton(c, "保存").OnClick(func() { p.saveSourceEdit(svc) })
 					core.ApplyInteraction(saveBtn, saveBtn.Hovered(), saveBtn.Pressed())
 				})
 			})
 		}
 
 		if p.sourceExportText != "" {
-			exportBox := core.MD3Card(c, "novel-source-export-box", w, 12)
-			exportBox.Children(func() {
+			c.Key("novel-source-export-box")
+			ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+				Transition(core.PanelTransition()).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Text(c, "导出结果（可复制保存）").Bold().Grow(1)
 					c.Key("novel-source-export-copy")

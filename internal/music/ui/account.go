@@ -13,53 +13,45 @@ import (
 
 func (p *Page) accountView(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "account-hero", w, 8, t.Accent)
-		hero.Children(func() {
-			ui.Text(c, "账号与登录").FontSize(22).Bold()
-			ui.Text(c, p.identityStatus())
-			ui.Row(c).Gap(8).Wrap().Children(func() {
-				if ui.Button(c, "生成登录二维码").Clicked() {
-					p.startQrLogin(svcOf(c))
-				}
-				if ui.Button(c, "检查扫码状态").Clicked() {
-					p.pollQrLogin(svcOf(c))
-				}
-				if ui.Button(c, "刷新身份").Clicked() {
-					p.reloadIdentity()
-					p.loadPlaylists(svcOf(c))
-				}
-				if p.identity.HasAccount() {
-					if ui.Button(c, "清除本地登录态").Clicked() {
-						p.clearAccount(svcOf(c))
-					}
-				}
-			})
-		})
+	ui.Column(c).FillWidth().Gap(12).Children(func() {
+		ui.Text(c, "账号与登录").FontSize(18).Bold()
+		ui.Text(c, p.identityStatus())
 		if !p.identity.HasAccount() {
-			warn := core.MD3TonalCard(c, "account-anon-warning", w, 4, core.MD3ModuleColor(1, t.Accent))
-			warn.Children(func() {
+			ui.Column(c).Key("account-anon-warning").FillWidth().Gap(4).Padding(14, 16).Radius(core.RadiusMD).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "请先登录酷狗账号后播放").Bold()
 				ui.Text(c, "匿名设备可以搜索曲目与浏览榜单，但不能播放或管理云歌单。").
 					TextColor(t.TextMuted)
 			})
 		} else {
-			bound := core.MD3Card(c, "account-bound", w, 4)
-			bound.Children(func() {
-				ui.Text(c, "已绑定账号 ID："+itoa(p.identity.UserID)).TextColor(t.TextMuted)
-			})
+			ui.Text(c, "已绑定账号 ID："+itoa(p.identity.UserID)).TextColor(t.TextMuted)
 		}
+		ui.Row(c).Gap(8).Wrap().Children(func() {
+			if ui.Button(c, "生成登录二维码").Clicked() {
+				p.startQrLogin(svcOf(c))
+			}
+			if ui.Button(c, "检查扫码状态").Clicked() {
+				p.pollQrLogin(svcOf(c))
+			}
+			if ui.Button(c, "刷新身份").Clicked() {
+				p.reloadIdentity()
+				p.loadPlaylists(svcOf(c))
+			}
+			if p.identity.HasAccount() {
+				if ui.Button(c, "清除本地登录态").Clicked() {
+					p.clearAccount(svcOf(c))
+				}
+			}
+		})
 		if p.qrErr != "" {
-			errCard := core.MD3TonalCard(c, "account-qr-err", w, 12, t.Danger)
-			errCard.Children(func() {
+			ui.Row(c).Key("account-qr-err").FillWidth().Padding(10, 14).Radius(core.RadiusSM).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, p.qrErr+"。请检查网络后点「生成登录二维码」重试。")
 			})
 		}
 		if p.qr != nil {
-			panel := core.MD3Card(c, "account-qr-panel", w, 8)
-			panel.Children(func() {
+			ui.Column(c).Key("account-qr-panel").Gap(8).Padding(14, 16).Radius(core.RadiusMD).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "扫码登录状态："+p.qrStatus).Bold()
 				if p.qrImage != nil {
 					ui.Image(c, p.qrImage).Size(180, 180)
@@ -188,16 +180,15 @@ func decodeDataURL(raw string) ui.ImageSource {
 
 func (p *Page) settingsView(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
 	canPlay := false
 	if st := p.access.player(); st != nil {
 		canPlay = st.State().CanPlay
 	}
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		playback := core.MD3TonalCard(c, "settings-playback", w, 8, t.Accent)
-		playback.Children(func() {
-			ui.Text(c, "播放与上报").FontSize(20).Bold()
+	ui.Column(c).FillWidth().Gap(12).Children(func() {
+		ui.Text(c, "设置").FontSize(18).Bold()
+		ui.Column(c).Key("settings-playback").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
+			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
+			ui.Text(c, "播放与上报").Bold()
 			if ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）").Changed() {
 				if st := p.access.coreStore(); st != nil {
 					v := "0"
@@ -213,16 +204,16 @@ func (p *Page) settingsView(c *ui.Context) {
 			}
 			ui.Text(c, engineText).TextColor(t.TextMuted)
 		})
-		account := core.MD3Card(c, "settings-account", w, 4)
-		account.Children(func() {
+		ui.Column(c).Key("settings-account").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
+			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
 			ui.Text(c, "账号与同步").Bold()
 			ui.Text(c, p.identityStatus()).TextColor(t.TextMuted)
 			if ui.Button(c, "前往扫码登录").Clicked() {
 				p.selectSection(secAccount)
 			}
 		})
-		unimplemented := core.MD3Card(c, "settings-unimplemented", w, 8)
-		unimplemented.Children(func() {
+		ui.Column(c).Key("settings-unimplemented").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
+			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
 			ui.Text(c, "尚未实现的能力").Bold()
 			ui.Text(c, "扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
 				TextColor(t.TextMuted)

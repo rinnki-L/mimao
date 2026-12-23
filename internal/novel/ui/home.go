@@ -41,70 +41,59 @@ func (p *Page) loadHome(svc ui.Services) {
 }
 
 func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	md3Scroll(c, func(w float32) {
-		hero := core.MD3TonalCard(c, "novel-home-hero", w, 8, t.Accent).MinHeight(200)
-		hero.Children(func() {
-			ui.Column(c).Grow(1).Gap(2).Children(func() {
-				ui.Text(c, "小说").FontSize(22).Bold()
-				ui.Text(c, "最近阅读 · 书架统计 · 快捷入口").TextColor(t.TextMuted)
-			})
-		})
+	p.header(c, t, "小说", "最近阅读 · 书架统计 · 快捷入口")
 
-		stats := core.MD3Card(c, "novel-home-stats", w, 4).MinHeight(200)
-		stats.Children(func() {
-			ui.Row(c).FillWidth().Gap(10).Children(func() {
-				stat := func(key, label, value string) {
-					c.Key(key)
-					card := ui.Column(c).FillEqually().Padding(12).Gap(4).Radius(core.RadiusMD).
-						Background(t.Background).BorderWidth(1).BorderColor(t.Border).
-						Transition(core.RowTransition())
-					card.Children(func() {
-						c.Key(key + "-value")
-						ui.Text(c, value).FontSize(22).Bold().
-							ContentTransition(ui.ContentTransition{Numeric: true})
-						ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
-					})
-				}
-				stat("novel-stat-shelf", "书架藏书", fmt.Sprintf("%d", p.shelfCount))
-				stat("novel-stat-sources", "已导入书源", fmt.Sprintf("%d", p.srcCount))
-				stat("novel-stat-local", "本地书", fmt.Sprintf("%d", p.localCount))
+	c.Key("novel-home-stats")
+	ui.Row(c).FillWidth().Gap(10).Children(func() {
+		stat := func(idx int, key, label, value string) {
+			c.Key(key)
+			card := ui.Column(c).FillEqually().Padding(14).Gap(4).Radius(14).
+				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
+				Transition(core.RowTransition())
+			card.Children(func() {
+				c.Key(key + "-value")
+				ui.Text(c, value).FontSize(22).Bold().
+					ContentTransition(ui.ContentTransition{Numeric: true})
+				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
 			})
-		})
+		}
+		stat(0, "novel-stat-shelf", "书架藏书", fmt.Sprintf("%d", p.shelfCount))
+		stat(1, "novel-stat-sources", "已导入书源", fmt.Sprintf("%d", p.srcCount))
+		stat(2, "novel-stat-local", "本地书", fmt.Sprintf("%d", p.localCount))
+	})
 
-		quick := core.MD3Card(c, "novel-home-quick", w, 4).MinHeight(220)
-		quick.Children(func() {
-			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-				quickBtn := func(key, label string, id sectionID) {
-					c.Key(key)
-					btn := ui.Button(c, label).OnClick(func() { p.selectSection(id, svc) })
-					core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-				}
-				quickBtn("novel-quick-shelf", "打开书架", secShelf)
-				quickBtn("novel-quick-discover", "跨源搜索", secDiscover)
-				c.Key("novel-quick-local")
-				localBtn := ui.Button(c, "导入本地书").OnClick(func() { p.openScreen(screenLocal, svc) })
-				core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
-				c.Key("novel-quick-backup")
-				backupBtn := ui.Button(c, "备份中心").OnClick(func() { p.openScreen(screenBackup, svc) })
-				core.ApplyInteraction(backupBtn, backupBtn.Hovered(), backupBtn.Pressed())
-			})
-		})
+	c.Key("novel-home-quick")
+	ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
+		quick := func(key, label string, id sectionID) {
+			c.Key(key)
+			btn := ui.Button(c, label).OnClick(func() { p.selectSection(id, svc) })
+			core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+		}
+		quick("novel-quick-shelf", "打开书架", secShelf)
+		quick("novel-quick-discover", "跨源搜索", secDiscover)
+		c.Key("novel-quick-local")
+		localBtn := ui.Button(c, "导入本地书").OnClick(func() { p.openScreen(screenLocal, svc) })
+		core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
+		c.Key("novel-quick-backup")
+		backupBtn := ui.Button(c, "备份中心").OnClick(func() { p.openScreen(screenBackup, svc) })
+		core.ApplyInteraction(backupBtn, backupBtn.Hovered(), backupBtn.Pressed())
+	})
 
-		recent := core.MD3Card(c, "novel-home-recent", w, 8).MinHeight(220)
-		recent.Children(func() {
-			ui.Text(c, "最近阅读").FontSize(18).Bold()
-			if len(p.recent) == 0 {
-				ui.Text(c, "还没有阅读记录，所以这里空着。").Bold()
-				ui.Text(c, "下一步：去「书架」选一本书开始阅读，或在「发现」里搜索并加入书架；阅读进度会自动出现在这里。").
-					TextColor(t.TextMuted)
-				return
-			}
+	ui.Text(c, "最近阅读").Bold().PaddingTop(8)
+	if len(p.recent) == 0 {
+		p.emptyState(c, t,
+			"还没有阅读记录，所以这里空着。",
+			"去「书架」选一本书开始阅读，或在「发现」里搜索并加入书架；阅读进度会自动出现在这里。")
+		return
+	}
+	ui.Scroll(c).Fill().Children(func() {
+		ui.Column(c).FillWidth().Gap(8).Children(func() {
 			for i, h := range p.recent {
 				row := h
 				idx := i
-				md3ListTile(c, t, fmt.Sprintf("novel-recent-%d", idx), row.Title,
+				p.card(c, t, fmt.Sprintf("novel-recent-%d", idx), row.Title,
 					fmt.Sprintf("%s · 第 %d/%d 章", models.ProgressText(row.ChapterIndex, row.ChapterCount), row.ChapterIndex, row.ChapterCount),
-					func() {
+					idx, func() {
 						p.openBook(models.Ref{ID: row.BookID, SourceKey: row.SourceKey}, row.Title, svc)
 					})
 			}
@@ -115,42 +104,43 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 // subscribeView groups imported sources by their Legado group labels, giving
 // the "订阅" entry a concrete purpose without inventing a separate backend.
 func (p *Page) subscribeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	md3Scroll(c, func(w float32) {
-		p.header(c, t, "novel-header-subscribe", "订阅", "按书源分组快速定位 · 分组来自书源 JSON 的 bookSourceGroup")
-		groups := map[string][]string{}
-		for _, src := range p.sources {
-			if !src.Enabled {
-				continue
+	p.header(c, t, "订阅", "按书源分组快速定位 · 分组来自书源 JSON 的 bookSourceGroup")
+	groups := map[string][]string{}
+	for _, src := range p.sources {
+		if !src.Enabled {
+			continue
+		}
+		groups[src.GroupLabel()] = append(groups[src.GroupLabel()], src.Name)
+	}
+	if len(groups) == 0 {
+		p.emptyState(c, t,
+			"还没有可用的书源分组，订阅页因此没有内容。",
+			"先到「我的 → 书源管理」导入书源并填写分组，再回到「发现」按分组筛选搜索范围。")
+		return
+	}
+	ui.Scroll(c).Fill().Children(func() {
+		ui.Column(c).FillWidth().Gap(10).Children(func() {
+			var groupNames []string
+			for g := range groups {
+				groupNames = append(groupNames, g)
 			}
-			groups[src.GroupLabel()] = append(groups[src.GroupLabel()], src.Name)
-		}
-		if len(groups) == 0 {
-			p.emptyState(c, t, "novel-sub-empty", w, 8,
-				"还没有可用的书源分组，订阅页因此没有内容。",
-				"先到「我的 → 书源管理」导入书源并填写分组，再回到「发现」按分组筛选搜索范围。")
-			return
-		}
-		var groupNames []string
-		for g := range groups {
-			groupNames = append(groupNames, g)
-		}
-		sortStrings(groupNames)
-		for idx, g := range groupNames {
-			group := g
-			list := groups[group]
-			md3ActionCard(c, t, "novel-sub-"+group, w, 4,
-				core.MD3ModuleColor(idx+1, t.Accent), true, group,
-				fmt.Sprintf("%d 个源：%s", len(list), joinLimited(list, 5)),
-				func() {
-					p.mu.Lock()
-					p.scope = search.DefaultScope().WithMode(search.ScopeGroup).ToggleGroup(group)
-					p.section = secDiscover
-					p.screen = screenSection
-					p.status = "已选中分组「" + group + "」，输入书名开始搜索"
-					p.mu.Unlock()
-					svc.Invalidate()
-				})
-		}
+			sortStrings(groupNames)
+			for idx, g := range groupNames {
+				group := g
+				list := groups[group]
+				p.card(c, t, "novel-sub-"+group, group,
+					fmt.Sprintf("%d 个源：%s", len(list), joinLimited(list, 5)),
+					idx, func() {
+						p.mu.Lock()
+						p.scope = search.DefaultScope().WithMode(search.ScopeGroup).ToggleGroup(group)
+						p.section = secDiscover
+						p.screen = screenSection
+						p.status = "已选中分组「" + group + "」，输入书名开始搜索"
+						p.mu.Unlock()
+						svc.Invalidate()
+					})
+			}
+		})
 	})
 }
 
@@ -173,38 +163,21 @@ func joinStrings(items []string) string {
 }
 
 func (p *Page) profileView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	md3Scroll(c, func(w float32) {
-		p.header(c, t, "novel-header-profile", "我的", "书源、本地书与备份同步")
-		entries := []struct {
-			key      string
-			title    string
-			subtitle string
-			action   func()
-		}{
-			{"novel-profile-sources", "书源管理", "导入 Legado 原始 JSON，启用/禁用、校验与导出", func() {
-				p.openScreen(screenSources, svc)
-			}},
-			{"novel-profile-local", "本地书导入", "导入 TXT / EPUB / Markdown 并自动分章", func() {
-				p.openScreen(screenLocal, svc)
-			}},
-			{"novel-profile-backup", "备份与同步", "预览备份合并计划、逐条冲突选择与本地导出", func() {
-				p.openScreen(screenBackup, svc)
-			}},
-			{"novel-profile-shelf", "书架设置", "五种书架布局（网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列）", func() {
-				p.selectSection(secShelf, svc)
-			}},
-		}
-		for i, e := range entries {
-			entry := e
-			md3ActionCard(c, t, entry.key, w, 6,
-				core.MD3ModuleColor(i+1, t.Accent), true, entry.title, entry.subtitle, entry.action)
-		}
-		note := core.MD3Card(c, "novel-profile-note", w, 12)
-		note.Children(func() {
-			ui.Text(c, "阅读器字号、背景与翻页方式在阅读页底部「设置」中调整，并按书保存差异项。").
-				FontSize(12).TextColor(t.TextMuted)
-		})
+	p.header(c, t, "我的", "书源、本地书与备份同步")
+	p.card(c, t, "novel-profile-sources", "书源管理", "导入 Legado 原始 JSON，启用/禁用、校验与导出", 0, func() {
+		p.openScreen(screenSources, svc)
 	})
+	p.card(c, t, "novel-profile-local", "本地书导入", "导入 TXT / EPUB / Markdown 并自动分章", 1, func() {
+		p.openScreen(screenLocal, svc)
+	})
+	p.card(c, t, "novel-profile-backup", "备份与同步", "预览备份合并计划、逐条冲突选择与本地导出", 2, func() {
+		p.openScreen(screenBackup, svc)
+	})
+	p.card(c, t, "novel-profile-shelf", "书架设置", "五种书架布局（网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列）", 3, func() {
+		p.selectSection(secShelf, svc)
+	})
+	ui.Text(c, "阅读器字号、背景与翻页方式在阅读页底部「设置」中调整，并按书保存差异项。").
+		FontSize(12).TextColor(t.TextMuted)
 }
 
 // saveSetting persists a setting without blocking the UI.

@@ -284,50 +284,34 @@ func sortLyricLines(lines []lyricLine) {
 
 func (p *Page) lyricsView(c *ui.Context) {
 	t := c.Theme()
-	w, _ := c.Size()
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "lyrics-hero", w, 8, t.Accent)
-		hero.Children(func() {
-			ui.Text(c, "歌词"+" · "+p.lyricTitle).FontSize(22).Bold()
-			ui.Row(c).Gap(8).Wrap().Children(func() {
-				if ui.Button(c, "刷新歌词").Clicked() {
-					p.loadLyrics(svcOf(c), p.lyricSongKey, p.lyricTitle)
-				}
-				if ui.Button(c, "返回播放页").Clicked() {
-					p.section = secPlayer
-				}
-			})
-		})
-		side := core.MD3Card(c, "lyrics-summary", w, 4)
-		side.Children(func() {
-			if p.lyricTitle != "" {
-				ui.Text(c, p.lyricTitle).FontSize(12).TextColor(t.TextMuted)
+	ui.Column(c).FillWidth().Gap(10).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "歌词"+" · "+p.lyricTitle).FontSize(18).Bold()
+			ui.Spacer(c).FillEqually()
+			if ui.Button(c, "刷新歌词").Clicked() {
+				p.loadLyrics(svcOf(c), p.lyricSongKey, p.lyricTitle)
 			}
-			if len(p.lyricLines) > 0 {
-				ui.Text(c, fmt.Sprintf("共 %d 行", len(p.lyricLines))).Bold()
-			}
-			if st := p.access.player(); st != nil && !st.State().CanPlay {
-				ui.Text(c, noEngineNotice+" 进度不会自动前进。").TextColor(t.TextMuted)
+			if ui.Button(c, "返回播放页").Clicked() {
+				p.section = secPlayer
 			}
 		})
 		if p.lyricSongKey == "" && p.lyricErr == "" {
-			p.emptyState(c, w, 12, "还没有选中要显示歌词的曲目",
+			p.emptyState(c, "还没有选中要显示歌词的曲目",
 				"先在搜索结果或播放队列里点「播放」，歌词会按当前进度高亮对应行。")
 			return
 		}
 		if p.lyricErr != "" {
-			p.errorState(c, w, 12, fmt.Errorf("%s", p.lyricErr), func() {
+			p.errorState(c, fmt.Errorf("%s", p.lyricErr), func() {
 				p.loadLyrics(svcOf(c), p.lyricSongKey, p.lyricTitle)
 			})
 			return
 		}
 		if p.lyricLoading {
-			p.loadingState(c, w, 12, "lyrics-loading-card", "lyrics-loading", "正在加载歌词…")
+			core.PulseOpacity(ui.Text(c, "正在加载歌词…").TextColor(t.TextMuted), "lyrics-loading", 0.45, 1)
 			return
 		}
 		if len(p.lyricLines) == 0 {
-			p.emptyState(c, w, 12, "没有获取到歌词",
+			p.emptyState(c, "没有获取到歌词",
 				"该曲目可能未提供歌词，或歌词服务暂不可用；点「刷新歌词」重试。")
 			return
 		}
@@ -341,26 +325,20 @@ func (p *Page) lyricsView(c *ui.Context) {
 				active = i
 			}
 		}
+		if st := p.access.player(); st != nil && !st.State().CanPlay {
+			ui.Text(c, noEngineNotice+" 进度不会自动前进。").TextColor(t.TextMuted)
+		}
 		for i, line := range p.lyricLines {
 			idx := i
-			var card ui.Element
+			c.Key(fmt.Sprintf("lyric-%d", idx))
+			txt := ui.Text(c, line.Text)
+			color := t.TextMuted
 			if i == active {
-				card = core.MD3TonalCard(c, fmt.Sprintf("lyric-line-%d", idx), w, 6, t.Accent)
-			} else {
-				card = core.MD3Card(c, fmt.Sprintf("lyric-line-%d", idx), w, 6)
+				txt = txt.Bold()
+				color = t.Accent
 			}
-			card.Padding(10, 12).Gap(4)
-			card.Children(func() {
-				c.Key(fmt.Sprintf("lyric-%d", idx))
-				txt := ui.Text(c, line.Text)
-				color := t.TextMuted
-				if idx == active {
-					txt = txt.Bold()
-					color = t.Accent
-				}
-				txt = txt.TextColor(core.AnimatedColor(txt, fmt.Sprintf("lyric-color-%d", idx), color))
-				txt = txt.Padding(4, 8).Transition(core.RowTransition())
-			})
+			txt = txt.TextColor(core.AnimatedColor(txt, "lyric-color", color))
+			txt = txt.Padding(4, 8).Transition(core.RowTransition())
 		}
 	})
 }

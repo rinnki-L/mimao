@@ -13,52 +13,39 @@ import (
 )
 
 func (p *Page) searchView(c *ui.Context) {
-	t := c.Theme()
-	w, _ := c.Size()
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		panel := core.MD3TonalCard(c, "search-panel", w, 8, t.Accent).MinHeight(150)
-		panel.Children(func() {
-			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				field := core.MD3FilledField(c, &p.searchInput).Placeholder("搜索歌曲、歌手、专辑").Label("搜索输入框")
-				if field.Submitted() {
-					p.startSearch(svcOf(c), p.searchInput)
-				}
-				if ui.Button(c, "搜索").Clicked() {
-					p.startSearch(svcOf(c), p.searchInput)
-				}
-			})
-		})
-		summary := core.MD3Card(c, "search-summary", w, 4).MinHeight(150)
-		summary.Children(func() {
-			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
-			if p.searchKeyword != "" {
-				ui.Text(c, "关键词："+p.searchKeyword).TextColor(t.TextMuted)
-				if p.searchErr == nil && !p.searchLoading && len(p.searchResults) > 0 {
-					ui.Text(c, fmt.Sprintf("共 %d 首", len(p.searchResults))).Bold()
-				}
+	ui.Column(c).FillWidth().Gap(12).Children(func() {
+		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+			field := ui.TextInput(c, &p.searchInput).Placeholder("搜索歌曲、歌手、专辑").Label("搜索输入框")
+			if field.Submitted() {
+				p.startSearch(svcOf(c), p.searchInput)
+			}
+			if ui.Button(c, "搜索").Clicked() {
+				p.startSearch(svcOf(c), p.searchInput)
 			}
 		})
 		if p.searchKeyword == "" {
-			p.emptyState(c, w, 12, "还没有搜索关键词",
+			p.emptyState(c, "还没有搜索关键词",
 				"在上方输入歌名、歌手或专辑后按回车或点「搜索」；匿名设备也能搜索。")
 			return
 		}
+		ui.Text(c, "关键词："+p.searchKeyword).TextColor(c.Theme().TextMuted)
 		if p.searchErr != nil {
-			p.errorState(c, w, 12, p.searchErr, func() { p.startSearch(svcOf(c), p.searchKeyword) })
+			p.errorState(c, p.searchErr, func() { p.startSearch(svcOf(c), p.searchKeyword) })
 			return
 		}
 		if p.searchLoading {
-			p.loadingState(c, w, 12, "search-loading-card", "search-loading", "正在搜索…")
+			core.PulseOpacity(ui.Text(c, "正在搜索…").TextColor(c.Theme().TextMuted), "search-loading", 0.45, 1)
 			return
 		}
 		if len(p.searchResults) == 0 {
-			p.emptyState(c, w, 12, "没有找到与「"+p.searchKeyword+"」匹配的曲目",
+			p.emptyState(c, "没有找到与「"+p.searchKeyword+"」匹配的曲目",
 				"换一个更短的关键词，或检查歌手名拼写后再搜索。")
 			return
 		}
+		ui.Text(c, fmt.Sprintf("共 %d 首", len(p.searchResults))).TextColor(c.Theme().TextMuted)
 		for i, song := range p.searchResults {
-			p.songRow(c, w, 6, fmt.Sprintf("search-%s-%d", p.searchKeyword, i), song)
+			s := song
+			p.songRow(c, fmt.Sprintf("search-%s-%d", p.searchKeyword, i), i, s)
 		}
 	})
 }
@@ -99,88 +86,63 @@ func (p *Page) startSearch(svc ui.Services, keyword string) {
 }
 
 func (p *Page) discoverView(c *ui.Context) {
-	t := c.Theme()
-	w, _ := c.Size()
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "discover-hero", w, 8, t.Accent).MinHeight(190)
-		hero.Children(func() {
-			ui.Text(c, p.sectionTitle()).FontSize(22).Bold()
-			ui.Segmented(c, &p.discoverTab, "推荐", "榜单", "每日推荐")
-			switch p.discoverTab {
-			case 0:
-				if len(p.discoverSongs) > 0 {
-					ui.Text(c, fmt.Sprintf("共 %d 首", len(p.discoverSongs))).TextColor(t.TextMuted)
-				}
-			case 1:
-				if len(p.discoverRanks) > 0 {
-					ui.Text(c, fmt.Sprintf("共 %d 个榜单", len(p.discoverRanks))).TextColor(t.TextMuted)
-				}
-			default:
-				if len(p.discoverSongs) > 0 {
-					ui.Text(c, fmt.Sprintf("每日推荐 · 共 %d 首", len(p.discoverSongs))).TextColor(t.TextMuted)
-				}
-			}
-		})
-		summary := core.MD3TonalCard(c, "discover-summary", w, 4, core.MD3ModuleColor(1, t.Accent)).MinHeight(190)
-		summary.Children(func() {
-			ui.Text(c, "发现概览").Bold()
-			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
-			ui.Text(c, fmt.Sprintf("我喜欢 %d 首 · 播放历史 %d 首", len(p.favorites), len(p.history))).
-				FontSize(12).TextColor(t.TextMuted)
-		})
+	ui.Column(c).FillWidth().Gap(12).Children(func() {
+		ui.Segmented(c, &p.discoverTab, "推荐", "榜单", "每日推荐")
 		if p.discoverErr != nil {
-			p.errorState(c, w, 12, p.discoverErr, func() { p.selectSection(secDiscover) })
+			p.errorState(c, p.discoverErr, func() { p.selectSection(secDiscover) })
 			return
 		}
 		if p.discoverLoading {
-			p.loadingState(c, w, 12, "discover-loading-card", "discover-loading", "正在加载发现内容…")
+			core.PulseOpacity(ui.Text(c, "正在加载发现内容…").TextColor(c.Theme().TextMuted), "discover-loading", 0.45, 1)
 			return
 		}
 		switch p.discoverTab {
 		case 0:
 			if len(p.discoverSongs) == 0 {
-				p.emptyState(c, w, 12, "推荐列表为空",
+				p.emptyState(c, "推荐列表为空",
 					"点「刷新」重新请求发现推荐；若网络不可用，也可以在上方搜索框直接找歌。")
 				return
 			}
 			for i, song := range p.discoverSongs {
-				p.songRow(c, w, 6, fmt.Sprintf("discover-%d", i), song)
+				p.songRow(c, fmt.Sprintf("discover-%d", i), i, song)
 			}
 		case 1:
 			if len(p.discoverRanks) == 0 {
-				p.emptyState(c, w, 12, "榜单列表为空",
+				p.emptyState(c, "榜单列表为空",
 					"点「刷新」重新加载榜单；或切换到「推荐」查看歌曲。")
 				return
 			}
 			for i, rank := range p.discoverRanks {
 				r := rank
-				card := core.MD3TonalCard(c, fmt.Sprintf("rank-%s-%d", r.ID, i), w, 4,
-					core.MD3ModuleColor(i+1, t.Accent))
-				card.Children(func() {
+				row := ui.Row(c).Key(fmt.Sprintf("rank-%s-%d", r.ID, i)).
+					FillWidth().Gap(12).Padding(12, 14).MarginBottom(8).
+					Radius(core.RadiusMD).Background(c.Theme().Surface).AlignItems(ui.Center).
+					Transition(core.RowTransition())
+				row.Children(func() {
 					ui.Column(c).Gap(4).Children(func() {
 						ui.Text(c, r.Title).Bold()
 						if r.Subtitle != "" || r.TopSongName != "" {
 							ui.Text(c, r.Subtitle+" "+r.TopSongName).
-								FontSize(12).TextColor(t.TextMuted)
+								FontSize(12).TextColor(c.Theme().TextMuted)
 						}
 					})
+					ui.Spacer(c).FillEqually()
 					btn := ui.Button(c, "查看榜单")
 					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 					if btn.Clicked() {
 						p.openRank(svcOf(c), r)
 					}
 				})
-				core.ApplyInteraction(card, card.Hovered(), card.Pressed())
+				core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 			}
 		default:
 			if len(p.discoverSongs) == 0 {
-				p.emptyState(c, w, 12, "每日推荐为空",
+				p.emptyState(c, "每日推荐为空",
 					"点「刷新」重新加载每日推荐；或切到「推荐」/「榜单」浏览。")
 				return
 			}
 			for i, song := range p.discoverSongs {
-				p.songRow(c, w, 6, fmt.Sprintf("daily-%d", i), song)
+				p.songRow(c, fmt.Sprintf("daily-%d", i), i, song)
 			}
 		}
 	})
@@ -269,33 +231,18 @@ func (p *Page) openRank(svc ui.Services, rank models.Rank) {
 }
 
 func (p *Page) rankView(c *ui.Context) {
-	t := c.Theme()
-	w, _ := c.Size()
 	title := "排行榜"
 	if p.activeRank != nil {
 		title = p.activeRank.Title
 	}
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "rank-hero", w, 8, t.Accent)
-		hero.Children(func() {
-			ui.Text(c, title).FontSize(22).Bold()
-			if p.activeRank != nil && (p.activeRank.Subtitle != "" || p.activeRank.TopSongName != "") {
-				ui.Text(c, p.activeRank.Subtitle+" "+p.activeRank.TopSongName).TextColor(t.TextMuted)
-			}
-		})
-		side := core.MD3Card(c, "rank-summary", w, 4)
-		side.Children(func() {
-			if !p.discoverLoading && p.discoverErr == nil && len(p.rankSongs) > 0 {
-				ui.Text(c, fmt.Sprintf("共 %d 首", len(p.rankSongs))).Bold()
-			}
-			if ui.Button(c, "返回榜单列表").Clicked() {
-				p.discoverTab = 1
-				p.selectSection(secDiscover)
-			}
-		})
+	ui.Column(c).FillWidth().Gap(10).Children(func() {
+		ui.Text(c, title).FontSize(18).Bold()
+		if ui.Button(c, "返回榜单列表").Clicked() {
+			p.discoverTab = 1
+			p.selectSection(secDiscover)
+		}
 		if p.discoverErr != nil {
-			p.errorState(c, w, 12, p.discoverErr, func() {
+			p.errorState(c, p.discoverErr, func() {
 				if p.activeRank != nil {
 					p.openRank(svcOf(c), *p.activeRank)
 				}
@@ -303,15 +250,15 @@ func (p *Page) rankView(c *ui.Context) {
 			return
 		}
 		if p.discoverLoading {
-			p.loadingState(c, w, 12, "rank-loading-card", "rank-loading", "正在加载榜单曲目…")
+			core.PulseOpacity(ui.Text(c, "正在加载榜单曲目…").TextColor(c.Theme().TextMuted), "rank-loading", 0.45, 1)
 			return
 		}
 		if len(p.rankSongs) == 0 {
-			p.emptyState(c, w, 12, "榜单曲目为空", "点「返回榜单列表」换一个榜单，或点「重试」。")
+			p.emptyState(c, "榜单曲目为空", "点「返回榜单列表」换一个榜单，或点「重试」。")
 			return
 		}
 		for i, row := range p.rankSongs {
-			p.songRow(c, w, 6, fmt.Sprintf("rank-song-%d", i), row.Song)
+			p.songRow(c, fmt.Sprintf("rank-song-%d", i), i, row.Song)
 		}
 	})
 }
@@ -358,33 +305,21 @@ func (p *Page) openAlbum(svc ui.Services, albumIDStr, fallbackTitle string) {
 }
 
 func (p *Page) albumView(c *ui.Context) {
-	t := c.Theme()
-	w, _ := c.Size()
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "album-hero", w, 8, t.Accent)
-		hero.Children(func() {
-			if p.album != nil {
-				ui.Text(c, p.album.Title).FontSize(22).Bold()
-				if len(p.album.Artists) > 0 {
-					ui.Text(c, artistNames(p.album.Artists)).TextColor(t.TextMuted)
-				}
-				if p.album.PublishedAt != "" {
-					ui.Text(c, "发行："+p.album.PublishedAt).TextColor(t.TextMuted)
-				}
+	ui.Column(c).FillWidth().Gap(10).Children(func() {
+		if p.album != nil {
+			ui.Text(c, p.album.Title).FontSize(18).Bold()
+			if len(p.album.Artists) > 0 {
+				ui.Text(c, artistNames(p.album.Artists)).TextColor(c.Theme().TextMuted)
 			}
-		})
-		side := core.MD3Card(c, "album-summary", w, 4)
-		side.Children(func() {
-			if !p.catalogLoading && p.catalogErr == nil && len(p.albumTracks) > 0 {
-				ui.Text(c, fmt.Sprintf("共 %d 首", len(p.albumTracks))).Bold()
+			if p.album.PublishedAt != "" {
+				ui.Text(c, "发行："+p.album.PublishedAt).TextColor(c.Theme().TextMuted)
 			}
-			if ui.Button(c, "返回").Clicked() {
-				p.section = p.returnSection
-			}
-		})
+		}
+		if ui.Button(c, "返回").Clicked() {
+			p.section = p.returnSection
+		}
 		if p.catalogErr != nil {
-			p.errorState(c, w, 12, p.catalogErr, func() {
+			p.errorState(c, p.catalogErr, func() {
 				if p.album != nil && p.album.ID != nil {
 					p.openAlbum(svcOf(c), strconv.Itoa(*p.album.ID), p.album.Title)
 				}
@@ -392,15 +327,15 @@ func (p *Page) albumView(c *ui.Context) {
 			return
 		}
 		if p.catalogLoading {
-			p.loadingState(c, w, 12, "album-loading-card", "album-loading", "正在加载专辑…")
+			core.PulseOpacity(ui.Text(c, "正在加载专辑…").TextColor(c.Theme().TextMuted), "album-loading", 0.45, 1)
 			return
 		}
 		if len(p.albumTracks) == 0 {
-			p.emptyState(c, w, 12, "专辑曲目为空", "点「返回」换一张专辑，或点「重试」重新加载。")
+			p.emptyState(c, "专辑曲目为空", "点「返回」换一张专辑，或点「重试」重新加载。")
 			return
 		}
 		for i, track := range p.albumTracks {
-			p.songRow(c, w, 6, fmt.Sprintf("album-track-%d", i), track.Song)
+			p.songRow(c, fmt.Sprintf("album-track-%d", i), i, track.Song)
 		}
 	})
 }
@@ -440,30 +375,18 @@ func (p *Page) openArtist(svc ui.Services, id int, name string) {
 }
 
 func (p *Page) artistView(c *ui.Context) {
-	t := c.Theme()
-	w, _ := c.Size()
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "artist-hero", w, 8, t.Accent)
-		hero.Children(func() {
-			if p.artist != nil {
-				ui.Text(c, p.artist.Name).FontSize(22).Bold()
-				if p.artist.Description != "" {
-					ui.Text(c, p.artist.Description).TextColor(t.TextMuted)
-				}
+	ui.Column(c).FillWidth().Gap(10).Children(func() {
+		if p.artist != nil {
+			ui.Text(c, p.artist.Name).FontSize(18).Bold()
+			if p.artist.Description != "" {
+				ui.Text(c, p.artist.Description).TextColor(c.Theme().TextMuted)
 			}
-		})
-		side := core.MD3Card(c, "artist-summary", w, 4)
-		side.Children(func() {
-			if !p.catalogLoading && p.catalogErr == nil && len(p.artistSongs) > 0 {
-				ui.Text(c, fmt.Sprintf("共 %d 首", len(p.artistSongs))).Bold()
-			}
-			if ui.Button(c, "返回").Clicked() {
-				p.section = p.returnSection
-			}
-		})
+		}
+		if ui.Button(c, "返回").Clicked() {
+			p.section = p.returnSection
+		}
 		if p.catalogErr != nil {
-			p.errorState(c, w, 12, p.catalogErr, func() {
+			p.errorState(c, p.catalogErr, func() {
 				if p.artist != nil && p.artist.ID != nil {
 					p.openArtist(svcOf(c), *p.artist.ID, p.artist.Name)
 				}
@@ -471,22 +394,20 @@ func (p *Page) artistView(c *ui.Context) {
 			return
 		}
 		if p.catalogLoading {
-			p.loadingState(c, w, 12, "artist-loading-card", "artist-loading", "正在加载歌手…")
+			core.PulseOpacity(ui.Text(c, "正在加载歌手…").TextColor(c.Theme().TextMuted), "artist-loading", 0.45, 1)
 			return
 		}
 		if len(p.artistSongs) == 0 {
-			p.emptyState(c, w, 12, "歌手曲目为空", "点「返回」换一位歌手，或点「重试」重新加载。")
+			p.emptyState(c, "歌手曲目为空", "点「返回」换一位歌手，或点「重试」重新加载。")
 			return
 		}
 		for i, row := range p.artistSongs {
-			p.songRow(c, w, 6, fmt.Sprintf("artist-song-%d", i), row.Song)
+			p.songRow(c, fmt.Sprintf("artist-song-%d", i), i, row.Song)
 		}
 	})
 }
 
 func (p *Page) libraryView(c *ui.Context, favorites bool) {
-	t := c.Theme()
-	w, _ := c.Size()
 	songs := p.history
 	emptyTitle := "播放历史还是空的"
 	emptyNext := "播放过曲目后会自动记录在这里；也可以先搜索并收藏喜欢的歌曲。"
@@ -495,28 +416,17 @@ func (p *Page) libraryView(c *ui.Context, favorites bool) {
 		emptyTitle = "「我喜欢」还是空的"
 		emptyNext = "在搜索结果、榜单或专辑里点「收藏」，曲目会出现在这里并同步到统一书架。"
 	}
-	grid := core.MD3Grid(c, w).FillWidth()
-	grid.Children(func() {
-		hero := core.MD3TonalCard(c, "library-hero", w, 8, t.Accent)
-		hero.Children(func() {
-			ui.Text(c, fmt.Sprintf("%s（%d 首）", p.sectionTitle(), len(songs))).FontSize(22).Bold()
-		})
-		side := core.MD3TonalCard(c, "library-summary", w, 4, core.MD3ModuleColor(1, t.Accent))
-		side.Children(func() {
-			ui.Text(c, fmt.Sprintf("我喜欢 %d 首 · 播放历史 %d 首", len(p.favorites), len(p.history))).
-				FontSize(12).TextColor(t.TextMuted)
-			if len(songs) == 0 {
-				if ui.Button(c, "去搜索").Clicked() {
-					p.selectSection(secSearch)
-				}
-			}
-		})
+	ui.Column(c).FillWidth().Gap(10).Children(func() {
+		ui.Text(c, fmt.Sprintf("%s（%d 首）", p.sectionTitle(), len(songs))).Bold()
 		if p.libraryErr != nil {
-			p.errorState(c, w, 12, p.libraryErr, func() { p.loadLibrary(svcOf(c)) })
+			p.errorState(c, p.libraryErr, func() { p.loadLibrary(svcOf(c)) })
 			return
 		}
 		if len(songs) == 0 {
-			p.emptyState(c, w, 12, emptyTitle, emptyNext)
+			p.emptyState(c, emptyTitle, emptyNext)
+			if ui.Button(c, "去搜索").Clicked() {
+				p.selectSection(secSearch)
+			}
 			return
 		}
 		for i, song := range songs {
@@ -524,7 +434,7 @@ func (p *Page) libraryView(c *ui.Context, favorites bool) {
 			if favorites {
 				prefix = "fav"
 			}
-			p.songRow(c, w, 6, fmt.Sprintf("%s-%d", prefix, i), song)
+			p.songRow(c, fmt.Sprintf("%s-%d", prefix, i), i, song)
 		}
 	})
 }
