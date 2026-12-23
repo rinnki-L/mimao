@@ -72,14 +72,14 @@ func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					b = b.Background(t.Accent).TextColor(t.AccentText)
 				}
 				b = core.ApplyInteraction(b, b.Hovered(), b.Pressed())
-				if b.Clicked() {
+				b.OnClick(func() {
 					p.mu.Lock()
 					p.audioSource = idx
 					p.audioStage = 0
 					p.audioErr = ""
 					p.mu.Unlock()
 					svc.Invalidate()
-				}
+				})
 			}
 		})
 	}
@@ -201,9 +201,12 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					btn = btn.Background(t.Accent).TextColor(t.AccentText)
 				}
 				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-				if btn.Clicked() {
-					p.playAudioChapter(p.audioBook, p.audioChapters, idx, svc)
-				}
+				btn.OnClick(func() {
+					p.mu.Lock()
+					book, chapters := p.audioBook, p.audioChapters
+					p.mu.Unlock()
+					p.playAudioChapter(book, chapters, idx, svc)
+				})
 			}
 		})
 	})

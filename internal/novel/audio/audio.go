@@ -36,6 +36,9 @@ type Chapter struct {
 	Index    int
 	Duration time.Duration
 	URL      string
+	// Extra carries source-specific resolve data (for example the chapter
+	// resource id/section/pay type used by 小兰 to request a stream URL).
+	Extra string
 }
 
 // Source is one audiobook provider. Sources must return every album they can
@@ -55,7 +58,7 @@ func DefaultSources(client *http.Client) []Source {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return []Source{NewXiaoBoSource(client)}
+	return []Source{NewXiaoLanSource(client), NewXiaoBoSource(client)}
 }
 
 // --- 小博 (Bookan / 博看有声) ---
