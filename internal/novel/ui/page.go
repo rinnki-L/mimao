@@ -79,6 +79,7 @@ const (
 	jobLocalPick
 	jobBackup
 	jobBackupExport
+	jobBackupExecute
 	jobCollect
 	jobSettings
 )
@@ -142,10 +143,12 @@ type jobResult struct {
 	editJSON   string
 	clearEdit  bool
 
-	backupLocal  backup.Document
-	backupRemote backup.Document
-	backupPlan   *backup.Plan
-	backupExport string
+	backupLocal        backup.Document
+	backupRemote       backup.Document
+	backupPlan         *backup.Plan
+	backupExport       string
+	backupJournal      *backup.Journal
+	clearBackupJournal bool
 }
 
 type readerPrefs struct {
@@ -265,11 +268,12 @@ type Page struct {
 	localErr    string
 	localStatus string
 
-	backupLocal  backup.Document
-	backupRemote backup.Document
-	backupPlan   *backup.Plan
-	backupErr    string
-	backupStatus string
+	backupLocal   backup.Document
+	backupRemote  backup.Document
+	backupPlan    *backup.Plan
+	backupJournal *backup.Journal
+	backupErr     string
+	backupStatus  string
 }
 
 // pages keeps one persistent Page per *novel.Module so repeated View calls
@@ -597,6 +601,17 @@ func (p *Page) applyResultLocked(res jobResult) {
 		p.backupErr = res.err
 		if res.backupExport != "" {
 			p.backupExportText = res.backupExport
+		}
+	case jobBackupExecute:
+		p.backupErr = res.err
+		if res.status != "" {
+			p.backupStatus = res.status
+		}
+		if res.backupJournal != nil {
+			p.backupJournal = res.backupJournal
+		}
+		if res.clearBackupJournal {
+			p.backupJournal = nil
 		}
 	case jobCollect:
 		if res.err == "" {

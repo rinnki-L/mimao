@@ -129,6 +129,62 @@ func (p *Page) exportBackup(svc ui.Services) {
 	})
 }
 
+func (p *Page) executeBackup(svc ui.Services) {
+	plan := p.backupPlan
+	if plan == nil {
+		p.setStatus("还没有合并预览，先点「预览合并」生成计划", svc)
+		return
+	}
+	st := p.m.store()
+	if st == nil {
+		p.setStatus("小说数据库尚未初始化，无法执行恢复", svc)
+		return
+	}
+	useRemote := make(map[string]bool, len(p.backupChoices))
+	for _, ch := range p.backupChoices {
+		useRemote[ch.id] = ch.useRemote
+	}
+	resolved := plan.ResolveConflicts(useRemote)
+	if len(resolved.Ops) == 0 {
+		p.setStatus("没有需要写入的条目（全部未变或被跳过），未修改任何数据", svc)
+		return
+	}
+	p.runJob("backup-execute", svc, func(ctx context.Context) jobResult {
+		res := jobResult{kind: jobBackupExecute}
+		journal, err := backup.Apply(ctx, st, resolved)
+		if err != nil {
+			res.err = "执行恢复失败：" + err.Error()
+			return res
+		}
+		res.backupJournal = journal
+		res.status = fmt.Sprintf("已执行恢复：写入 %d 条，可点「撤销」回滚本次写入", len(resolved.Ops))
+		return res
+	})
+}
+
+func (p *Page) undoBackup(svc ui.Services) {
+	journal := p.backupJournal
+	if journal == nil {
+		p.setStatus("没有可撤销的写入：先执行一次恢复", svc)
+		return
+	}
+	st := p.m.store()
+	if st == nil {
+		p.setStatus("小说数据库尚未初始化，无法撤销", svc)
+		return
+	}
+	p.runJob("backup-undo", svc, func(ctx context.Context) jobResult {
+		res := jobResult{kind: jobBackupExecute}
+		if err := backup.Undo(ctx, st, journal); err != nil {
+			res.err = "撤销失败：" + err.Error()
+			return res
+		}
+		res.clearBackupJournal = true
+		res.status = "已撤销本次恢复的写入（恢复后又被外部改动的行保持不变）"
+		return res
+	})
+}
+
 func orEmptyText(s string) string {
 	if strings.TrimSpace(s) == "" {
 		return "（空）"
@@ -192,7 +248,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					svc.Invalidate()
 				})
 			})
-			ui.Text(c, "真 WebDAV 上传/下载与加密包尚未接入；当前支持本地导出与粘贴远端 JSON 做合并预览。").
+			ui.Text(c, "当前支持本地导出与粘贴远端 JSON 预览合并；WebDAV 传输与加密包已在 backup 包实现，账号接线属后续批次。").
 				FontSize(12).TextColor(t.TextMuted)
 		})
 
@@ -215,26 +271,46 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		c.Key("novel-backup-exec-box")
 		ui.Column(c).FillWidth().Gap(8).Padding(12, 14).Radius(12).
 			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Children(func() {
-			ui.Text(c, "备份执行层待接入").Bold().TextColor(t.Warning)
-			ui.Text(c, "预览与冲突选择已就绪；把计划写入数据库、以及执行后的撤销回滚尚未实现，因此下面的按钮只会给出说明，不会假装成功。").
-				FontSize(12).TextColor(t.TextMuted)
+			ui.Text(c, "备份执行").Bold()
+			if p.backupJournal == nil {
+				ui.Text(c, "预览与冲突选择已就绪；执行会把计划写入数据库并记录 journal，可撤销回滚。").
+					FontSize(12).TextColor(t.TextMuted)
+			} else {
+				ui.Text(c, "已执行一次恢复；可点「撤销」回滚本次写入。").
+					FontSize(12).TextColor(t.Success)
+			}
 			ui.Row(c).Wrap().Gap(8).Children(func() {
 				c.Key("novel-backup-execute")
 				ui.Button(c, "执行恢复").OnClick(func() {
 					p.setConfirm(&confirmState{
 						title:  "执行恢复？",
-						detail: "执行层尚未实现：确认后只会显示「备份执行层待接入」，不会修改任何数据。",
+						detail: "将按当前合并计划写入小说数据库；写前会记录快照，执行后可撤销回滚本次写入。",
 						action: func() {
-							p.setStatus("备份执行层待接入：恢复执行器尚未实现，未修改任何数据", svc)
+							p.executeBackup(svc)
 						},
 					}, svc)
 				})
 				c.Key("novel-backup-undo")
-				ui.Button(c, "撤销（回滚）").OnClick(func() {
-					p.setStatus("备份执行层待接入：没有可撤销的写入（恢复执行器尚未实现）", svc)
+				undo := ui.Button(c, "撤销（回滚）")
+				if p.backupJournal == nil {
+					undo = undo.Disabled(true)
+				}
+				undo.OnClick(func() {
+					p.setConfirm(&confirmState{
+						title:  "撤销本次恢复？",
+						detail: "只回滚本次恢复写入且当前值仍未被外部改动的行。",
+						action: func() {
+							p.undoBackup(svc)
+						},
+					}, svc)
 				})
 			})
 		})
+
+		if p.backupStatus != "" {
+			c.Key("novel-backup-status")
+			ui.Text(c, p.backupStatus).FontSize(12).TextColor(t.TextMuted)
+		}
 
 		plan := p.backupPlan
 		if plan == nil {

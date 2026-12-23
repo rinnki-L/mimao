@@ -437,11 +437,11 @@ func TestSourceImportExportAndBackupPreview(t *testing.T) {
 		return strings.Contains(tester.Clipboard(), "测试书源")
 	})
 
-	// Backup page: honest "执行层待接入" copy and PlanRestore preview with a conflict.
+	// Backup page: real execute/undo with PlanRestore preview and a conflict.
 	click(t, tester, "← 返回")
 	click(t, tester, "备份与同步")
 	waitFor(t, tester, "backup page", func() bool {
-		return tester.HasText("备份执行层待接入") && tester.HasText("还没有合并预览，所以这里没有差异可看。")
+		return tester.HasText("备份执行") && tester.HasText("还没有合并预览，所以这里没有差异可看。")
 	})
 	remote := backup.NewDocument()
 	remote.Collects = []backup.Collect{{
@@ -464,10 +464,16 @@ func TestSourceImportExportAndBackupPreview(t *testing.T) {
 	click(t, tester, "使用远端")
 	click(t, tester, "执行恢复")
 	waitFor(t, tester, "confirm bar", func() bool {
-		return tester.HasText("执行恢复？") && tester.HasText("执行层尚未实现")
+		return tester.HasText("执行恢复？") && tester.HasText("记录快照")
 	})
 	click(t, tester, "确认")
-	waitFor(t, tester, "honest placeholder status", func() bool {
-		return tester.HasText("备份执行层待接入：恢复执行器尚未实现，未修改任何数据")
+	waitFor(t, tester, "restore applied", func() bool {
+		return tester.HasText("已执行恢复：写入 1 条")
+	})
+	click(t, tester, "撤销（回滚）")
+	waitFor(t, tester, "undo confirm", func() bool { return tester.HasText("撤销本次恢复？") })
+	click(t, tester, "确认")
+	waitFor(t, tester, "restore undone", func() bool {
+		return tester.HasText("已撤销本次恢复的写入")
 	})
 }
