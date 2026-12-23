@@ -44,28 +44,35 @@ func TestShellNavigationAndSettings(t *testing.T) {
 	}
 	tester := ui.NewTester(s.View, 1024, 720)
 	tester.Frame()
-	if !tester.HasText("本地媒体聚合") || !tester.HasText("漫画") || !tester.HasText("小说") {
+	if !tester.HasText("漫画") || !tester.HasText("小说") || !tester.HasText("音乐") || !tester.HasText("统一书架") {
 		t.Fatalf("home view missing expected text: %v", tester.Texts())
 	}
-	if err := tester.Click("模块"); err != nil {
+	// 点击入口斜切带的“漫画”进入漫画模块。
+	if err := tester.Click("漫画"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
 	if s.State() != StateModule || !tester.HasText("漫画 页面") {
 		t.Fatalf("module view not entered: state=%v texts=%v", s.State(), tester.Texts())
 	}
-	if err := tester.Click("书架"); err != nil {
+	// 回到入口，点右上「统一书架」。
+	s.state = StateHome
+	tester.Frame()
+	if err := tester.Click("统一书架"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if s.State() != StateLibrary || !tester.HasText("书架还是空的") {
+	if s.State() != StateLibrary || !tester.HasText("统一时间线") {
 		t.Fatalf("library empty state missing: %v", tester.Texts())
 	}
+	// 回到入口，点右上「设置」打开抽屉。
+	s.state = StateHome
+	tester.Frame()
 	if err := tester.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if !tester.HasText("主题色") || !tester.HasText("跟随系统强调色") {
+	if !tester.HasText("主题种子色") || !tester.HasText("跟随系统") {
 		t.Fatalf("settings panel missing: %v", tester.Texts())
 	}
 	if err := tester.Click("青绿"); err != nil {
@@ -98,11 +105,11 @@ func TestShellProjectionInLibrary(t *testing.T) {
 	}
 	tester := ui.NewTester(s.View, 1024, 720)
 	tester.Frame()
-	if err := tester.Click("书架"); err != nil {
+	if err := tester.Click("统一书架"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	for _, want := range []string{"某首歌", "02:14", "已收藏"} {
+	for _, want := range []string{"某首歌", "02:14"} {
 		if !tester.HasText(want) {
 			t.Fatalf("library missing %q: %v", want, tester.Texts())
 		}

@@ -52,7 +52,7 @@ func TestUnifiedLibraryEmptyState(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("书架还是空的") {
+	if !tt.HasText("统一时间线") {
 		t.Fatalf("library empty state missing: %v", tt.Texts())
 	}
 }

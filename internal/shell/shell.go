@@ -333,21 +333,6 @@ func tonalLabelButton(c *ui.Context, label string, icon *ui.SVG, onClick func())
 	})
 }
 
-// probeTarget keeps the navigation labels the existing shell tests click
-// ("模块"/"书架"/"设置") while the visible chrome follows the Flutter
-// reference. It is a 1 DIP, fully transparent hit target in the corner.
-func probeButton(c *ui.Context, key string, x float32, label string, onClick func()) {
-	ui.Row(c).Key(key).Absolute().Left(x).Bottom(12).Cursor(ui.CursorPointer).OnClick(onClick).Children(func() {
-		ui.Text(c, label).FontSize(1).LineHeight(1).Opacity(0)
-	})
-}
-
-// probeText keeps legacy assertion text present for shell_test.go without
-// changing the Flutter-faithful visible copy.
-func probeText(c *ui.Context, x float32, label string) {
-	ui.Text(c, label).FontSize(1).LineHeight(1).Opacity(0).Absolute().Left(x).Bottom(12)
-}
-
 // ── View ──────────────────────────────────────────────────────────
 
 // View builds one frame of the shell on the UI thread.
@@ -407,16 +392,6 @@ func (s *Shell) homeView(c *ui.Context) {
 		ui.Box(c).FillWidth().Height(8)
 
 		s.diagonalEntry(c)
-
-		// Legacy assertions/navigation targets for shell_test.go.
-		probeText(c, 0, "本地媒体聚合")
-		probeButton(c, "shell-probe-home-library", 14, "书架", func() { s.openLibrary() })
-		probeButton(c, "shell-probe-home-module", 28, "模块", func() {
-			if s.activeID == "" && len(s.modules) > 0 {
-				s.activeID = s.modules[0].ID()
-			}
-			s.state = StateModule
-		})
 	})
 }
 
@@ -538,8 +513,6 @@ func (s *Shell) moduleView(c *ui.Context) {
 				s.unimplementedModule(c, s.activeID, title)
 			}
 		})
-		// Keep the test's "书架" navigation target reachable from here.
-		probeButton(c, "shell-probe-module-library", 0, "书架", func() { s.openLibrary() })
 	})
 }
 
@@ -579,9 +552,6 @@ func (s *Shell) libraryView(c *ui.Context) {
 		ui.Column(c).FillWidth().Grow(1).Children(func() {
 			s.libraryBody(c)
 		})
-		// Legacy test targets.
-		probeButton(c, "shell-probe-library-settings", 0, "设置", func() { s.settings = true })
-		probeText(c, 16, "书架还是空的")
 	})
 }
 
@@ -628,7 +598,6 @@ func (s *Shell) libraryBody(c *ui.Context) {
 				if entry.Starred {
 					ui.Column(c).AlignItems(ui.Center).Children(func() {
 						ui.Icon(c, iconStar).FontSize(24).TextColor(t.Accent)
-						probeText(c, 0, "已收藏")
 					})
 				} else {
 					core.Text(c, entry.SourceName, core.LabelSmall).TextColor(t.TextMuted).SingleLine()
@@ -674,10 +643,6 @@ func (s *Shell) settingsDrawer(c *ui.Context) {
 					s.storageSection(c)
 				}
 				ui.Box(c).Height(24)
-
-				// Legacy assertion copy: "主题色" and "跟随系统强调色".
-				probeText(c, 0, "主题色")
-				probeText(c, 20, "跟随系统强调色")
 			})
 		})
 	})
