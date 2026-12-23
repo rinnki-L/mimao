@@ -65,7 +65,7 @@ func (p *Page) miniBar(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	outer := ui.Column(c).FillWidth().Padding(4, 6, 8, 6)
+	outer := ui.Column(c).FillWidth().Padding(core.Space4, core.Space6, core.Space8, core.Space6)
 	prog := core.AnimatedValue(outer, "mini-progress", float32(fraction(state.Snapshot.Position, state.Snapshot.Duration)))
 	outer.Children(func() {
 		panel := ui.Column(c).FillWidth().Radius(core.RadiusMD).Background(t.Surface).
@@ -77,7 +77,7 @@ func (p *Page) miniBar(c *ui.Context) {
 				// Left: 40 cover + title/artist, equal share of spare width.
 				left := ui.Row(c).Grow(1).Gap(core.Space8).AlignItems(ui.Center)
 				left.Children(func() {
-					coverThumb(c, 40, core.RadiusSM, "♪", 18)
+					p.cover(c, 40, core.RadiusSM, song.CoverURL, core.IconMusic)
 					ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
 						core.BodyMediumText(c, song.Title).MaxLines(1)
 						core.BodySmallText(c, song.ArtistText()).TextColor(t.TextMuted).MaxLines(1)
@@ -105,6 +105,10 @@ func (p *Page) miniBar(c *ui.Context) {
 					core.BodySmallText(c, modeName(state.PlayMode)).TextColor(t.TextMuted)
 					core.TextButton(c, "模式", func() {
 						st.CyclePlayMode()
+						p.services.Invalidate()
+					})
+					core.TextButton(c, "队列", func() {
+						p.queueOpen = true
 						p.services.Invalidate()
 					})
 					if !state.CanPlay {
@@ -190,7 +194,7 @@ func (p *Page) playerView(c *ui.Context) {
 			// Expanded top region: left disc column + 20 gap + lyric column.
 			ui.Row(c).FillWidth().Gap(core.Space20).AlignItems(ui.Center).Children(func() {
 				ui.Column(c).AlignItems(ui.Center).Gap(core.Space12).Children(func() {
-					coverThumb(c, 200, core.RadiusPill, "♪", 72)
+					p.cover(c, 200, core.RadiusPill, song.CoverURL, core.IconMusic)
 					ui.Column(c).Width(200).AlignItems(ui.Center).Gap(core.Space6).Children(func() {
 						core.TitleLargeText(c, song.Title).TextAlign(ui.Center).MaxLines(2)
 						sub := song.ArtistText()
@@ -219,7 +223,7 @@ func (p *Page) playerView(c *ui.Context) {
 							color = t.Accent
 						}
 						core.Text(c, line.Text, role).TextColor(color).
-							TextAlign(ui.Center).Padding(8)
+							TextAlign(ui.Center).Padding(core.Space8)
 					}
 				})
 			})
@@ -276,25 +280,12 @@ func (p *Page) playerView(c *ui.Context) {
 			})
 		})
 		if len(state.Queue) == 0 {
-			p.emptyState(c, "播放队列为空", "点「播放」添加曲目；队列切到末尾不会自动回绕。")
-			return
-		}
-		core.TitleMediumText(c, "播放队列").TextColor(t.Text)
-		for i, q := range state.Queue {
-			idx := i
-			row := q
-			item := ui.Row(c).Key(fmt.Sprintf("queue-%d", i)).
-				FillWidth().Gap(core.Space10).Padding(8, 12).MarginBottom(core.Space6).
-				Radius(core.RadiusSM).Background(t.Background).AlignItems(ui.Center).
-				Transition(core.RowTransition())
-			item.Children(func() {
-				coverThumb(c, 40, core.RadiusSM, "♪", 18)
-				core.BodyMediumText(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText())).Grow(1).MaxLines(1)
-				core.TextButton(c, "切到这首", func() {
-					p.runPlayer(p.services, func(s *player.Store) error { return s.PlayAt(context.Background(), idx) })
-				})
+			core.BodySmallText(c, "播放队列为空：点「播放」添加曲目；队列切到末尾不会自动回绕。").TextColor(t.TextMuted)
+		} else {
+			core.OutlinedButton(c, "打开播放队列（"+itoa(len(state.Queue))+" 首）", func() {
+				p.queueOpen = true
+				p.services.Invalidate()
 			})
-			core.ApplyInteraction(item, item.Hovered(), item.Pressed())
 		}
 	})
 }
@@ -311,6 +302,89 @@ func fraction(pos, dur time.Duration) float64 {
 		return 1
 	}
 	return f
+}
+
+// queueDrawer renders the play queue as a right-side drawer over the player
+// content (Flutter showMusicQueueSheet): a dimmed backdrop closes it, the
+// drawer lists every queued track with real covers, highlights the current
+// track, and clicking a row plays it and closes the drawer.
+func (p *Page) queueDrawer(c *ui.Context) {
+	st := p.access.player()
+	if st == nil || !p.queueOpen {
+		return
+	}
+	state := st.State()
+	t := c.Theme()
+	ui.DialogBase(c, &p.queueOpen, func(backdrop, panel ui.Element) {
+		backdrop.Background(ui.RGBA(0, 0, 0, 0.5))
+		panel.Fill().Children(func() {
+			ui.Row(c).Fill().Children(func() {
+				// Transparent scrim: clicking outside the drawer closes it.
+				ui.Box(c).FillEqually().OnClick(func() {
+					p.queueOpen = false
+					p.services.Invalidate()
+				})
+				drawer := ui.Column(c).Width(360).FillHeight().Background(t.Surface).
+					BorderWidth(1).BorderColor(t.Border).Transition(core.DrawerTransition())
+				drawer.Children(func() {
+					ui.Row(c).FillWidth().Padding(core.Space12, core.Space20, core.Space8, core.Space16).AlignItems(ui.Center).Children(func() {
+						core.TitleMediumText(c, "播放队列").Grow(1)
+						closeBtn := ui.Row(c).Size(36, 36).Radius(core.RadiusPill).Center().
+							Background(t.SurfacePressed).Children(func() {
+							ui.Icon(c, core.IconClose).FontSize(core.IconMD).TextColor(t.Text)
+						})
+						closeBtn.OnClick(func() {
+							p.queueOpen = false
+							p.services.Invalidate()
+						})
+					})
+					ui.Divider(c)
+					if len(state.Queue) == 0 {
+						ui.Column(c).FillWidth().Padding(core.Space24).Gap(core.Space4).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, core.IconMusic).FontSize(core.IconLG).TextColor(t.TextMuted)
+							core.BodyMediumText(c, "播放队列为空").TextColor(t.TextMuted)
+							core.BodySmallText(c, "点「播放」添加曲目；队列切到末尾不会自动回绕。").TextColor(t.TextMuted).TextAlign(ui.Center)
+						})
+						return
+					}
+					ui.Scroll(c).Fill().Children(func() {
+						ui.Column(c).FillWidth().Padding(core.Space4, core.Space12, core.Space8, core.Space12).Gap(core.Space2).Children(func() {
+							for i, q := range state.Queue {
+								idx := i
+								row := q
+								current := i == state.Index
+								item := ui.Row(c).Key(fmt.Sprintf("queue-%d", i)).FillWidth().
+									Gap(core.Space10).Padding(core.Space8, core.Space20).AlignItems(ui.Center).
+									Radius(core.RadiusSM).Background(t.Surface).Transition(core.RowTransition())
+								if current {
+									item = item.Background(secondaryContainer(t))
+								}
+								item.Children(func() {
+									p.cover(c, 40, core.RadiusSM, row.CoverURL, core.IconMusic)
+									titleColor := t.Text
+									if current {
+										titleColor = t.Accent
+									}
+									ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
+										core.BodyMediumText(c, row.Title).TextColor(titleColor).MaxLines(1)
+										core.BodySmallText(c, row.ArtistText()).TextColor(t.TextMuted).MaxLines(1)
+									})
+									if current {
+										ui.Icon(c, core.IconMusic).FontSize(core.IconSM).TextColor(t.Accent)
+									}
+								})
+								item.OnClick(func() {
+									p.runPlayer(p.services, func(s *player.Store) error { return s.PlayAt(context.Background(), idx) })
+									p.queueOpen = false
+									p.services.Invalidate()
+								})
+							}
+						})
+					})
+				})
+			})
+		})
+	})
 }
 
 func (p *Page) openLyrics() {

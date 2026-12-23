@@ -55,6 +55,15 @@ type Page struct {
 	services ui.Services
 	results  chan pendingResult
 
+	// covers loads song/playlist/avatar pictures off the UI thread and caches
+	// them; coverFailed remembers URLs that could not be fetched so a broken
+	// image is not retried every frame.
+	covers      *core.ImageStore
+	coverFailed sync.Map
+
+	// queueOpen shows the play-queue drawer over the player content.
+	queueOpen bool
+
 	section       section
 	returnSection section
 
@@ -125,6 +134,9 @@ type Page struct {
 	qrStatus       string
 	qrErr          string
 	qrGen          uint64
+	qrPolling      bool
+	qrStop         chan struct{}
+	qrLoopGen      uint64
 
 	listenReport bool
 	statusNote   string
@@ -165,6 +177,7 @@ func newPage(m any) *Page {
 		access:        acc,
 		db:            acc.db(),
 		results:       make(chan pendingResult, 64),
+		covers:        core.NewImageStore(),
 		section:       secDiscover,
 		returnSection: secDiscover,
 		collected:     make(map[string]bool),
@@ -229,6 +242,9 @@ func (p *Page) identityStatus() string {
 func (p *Page) View(c *ui.Context) {
 	p.services = c.Services()
 	p.drain()
+	if p.section != secAccount {
+		p.stopQrPolling()
+	}
 	p.ensureInitialLoads(c.Services())
 	t := c.Theme()
 	ui.Row(c).Fill().Background(t.Background).Children(func() {
@@ -237,7 +253,7 @@ func (p *Page) View(c *ui.Context) {
 			p.header(c)
 			ui.Scroll(c).Fill().Children(func() {
 				if p.statusNote != "" {
-					ui.Column(c).FillWidth().Padding(12, 16, 0, 16).Children(func() {
+					ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, 0, core.Space16).Children(func() {
 						core.SnackBar(c, p.statusNote, "知道了", func() {
 							p.statusNote = ""
 							p.services.Invalidate()
@@ -252,6 +268,7 @@ func (p *Page) View(c *ui.Context) {
 		})
 	})
 	p.confirmations(c)
+	p.queueDrawer(c)
 }
 
 // contentKey gives the main content container a stable identity per
@@ -305,16 +322,16 @@ func (p *Page) sidebar(c *ui.Context) {
 		// Account card (Flutter _accountCard / MusicSidebarAccountCard):
 		// outer padding LTRB 12/0/12/8, height 56, r14, surfaceContainerLow
 		// (secondaryContainer when selected); whole card taps into account.
-		ui.Column(c).Padding(0, 12, 8, 12).Children(func() {
+		ui.Column(c).Padding(0, core.Space12, core.Space8, core.Space12).Children(func() {
 			accountBg := t.Surface
 			if p.section == secAccount {
 				accountBg = secondaryContainer(t)
 			}
-			card := ui.Row(c).Key("account-card").FillWidth().Height(56).PaddingX(10).Gap(10).
+			card := ui.Row(c).Key("account-card").FillWidth().Height(56).PaddingX(core.Space10).Gap(core.Space10).
 				AlignItems(ui.Center).Radius(core.RadiusMD).Transition(core.RowTransition())
 			card = card.Background(core.AnimatedColor(card, "account-card-bg", accountBg))
 			card.Children(func() {
-				coverThumb(c, 36, core.RadiusPill, "♪", 18)
+				p.cover(c, 36, core.RadiusPill, p.identity.AvatarURL, core.IconAccount)
 				ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
 					core.TitleSmallText(c, "音乐账号").MaxLines(1)
 					core.BodySmallText(c, p.identityStatus()).TextColor(t.TextMuted).MaxLines(1)
@@ -323,10 +340,10 @@ func (p *Page) sidebar(c *ui.Context) {
 			card = card.OnClick(func() { p.selectSection(secAccount) })
 			core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 		})
-		p.navRow(c, "discover", "✦", "发现", secDiscover)
-		p.navRow(c, "favorites", "♥", "我喜欢", secFavorites)
-		p.navRow(c, "history", "◷", "播放历史", secHistory)
-		ui.Column(c).Padding(4, 4, 0, 16).Children(func() {
+		p.navRow(c, "discover", core.IconSparkle, "发现", secDiscover)
+		p.navRow(c, "favorites", core.IconHeart, "我喜欢", secFavorites)
+		p.navRow(c, "history", core.IconHistory, "播放历史", secHistory)
+		ui.Column(c).Padding(core.Space4, core.Space4, 0, core.Space16).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				core.TitleSmallText(c, "云歌单").Grow(1)
 				core.TextButton(c, "刷新", func() { p.loadPlaylists(c.Services()) })
@@ -334,12 +351,12 @@ func (p *Page) sidebar(c *ui.Context) {
 			})
 		})
 		if len(p.playlists) == 0 {
-			ui.Column(c).Padding(8, 16, 8, 16).Children(func() {
+			ui.Column(c).Padding(core.Space8, core.Space16, core.Space8, core.Space16).Children(func() {
 				core.BodySmallText(c, "登录后点「刷新」同步云歌单，或点「新建」创建。").
 					TextColor(t.TextMuted)
 			})
 		} else {
-			ui.Scroll(c).Fill().PaddingTop(4).PaddingBottom(12).Children(func() {
+			ui.Scroll(c).Fill().PaddingTop(core.Space4).PaddingBottom(core.Space12).Children(func() {
 				for _, pl := range p.playlists {
 					item := pl
 					selected := p.section == secPlaylist && p.selectedPlaylist != nil &&
@@ -349,11 +366,11 @@ func (p *Page) sidebar(c *ui.Context) {
 						bg = secondaryContainer(t)
 					}
 					row := ui.Row(c).Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID)).
-						FillWidth().Height(44).Padding(0, 12).Gap(10).AlignItems(ui.Center).
+						FillWidth().Height(44).Padding(0, core.Space12).Gap(10).AlignItems(ui.Center).
 						Radius(core.RadiusSM).Transition(core.RowTransition())
 					row = row.Background(core.AnimatedColor(row, "sidebar-playlist-bg", bg))
 					row.Children(func() {
-						coverThumb(c, 32, core.RadiusSM, "♫", 16)
+						p.cover(c, 32, core.RadiusSM, item.CoverURL, core.IconPlaylist)
 						core.BodyMediumText(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).Grow(1).MaxLines(1)
 					})
 					row = row.OnClick(func() { p.openPlaylist(item) })
@@ -363,11 +380,11 @@ func (p *Page) sidebar(c *ui.Context) {
 		}
 		ui.Spacer(c).FillEqually()
 		ui.Divider(c)
-		p.navRow(c, "settings", "⚙", "设置", secSettings)
+		p.navRow(c, "settings", core.IconSettings, "设置", secSettings)
 	})
 }
 
-func (p *Page) navRow(c *ui.Context, key, glyph, label string, target section) {
+func (p *Page) navRow(c *ui.Context, key string, icon *ui.SVG, label string, target section) {
 	t := c.Theme()
 	selected := p.section == target
 	fg := t.TextMuted
@@ -376,11 +393,11 @@ func (p *Page) navRow(c *ui.Context, key, glyph, label string, target section) {
 		fg = t.Text
 		role.Bold = true
 	}
-	ui.Column(c).PaddingLeft(12).PaddingRight(12).Children(func() {
+	ui.Column(c).PaddingLeft(core.Space12).PaddingRight(core.Space12).Children(func() {
 		// Flutter _destinationRow: 52 high pill, 8 left inset, 56x32 icon
 		// indicator pill (secondaryContainer when selected), 12 gap, labelLarge.
 		row := ui.Row(c).Key("nav-" + key).FillWidth().Height(52).Radius(core.RadiusPill).
-			AlignItems(ui.Center).Gap(12).Background(t.Background)
+			AlignItems(ui.Center).Gap(core.Space12).Background(t.Background)
 		row.Children(func() {
 			ui.Box(c).Width(8)
 			indicator := ui.Row(c).Width(56).Height(32).Radius(core.RadiusPill).Center()
@@ -388,7 +405,7 @@ func (p *Page) navRow(c *ui.Context, key, glyph, label string, target section) {
 				indicator = indicator.Background(secondaryContainer(t))
 			}
 			indicator.Children(func() {
-				ui.Text(c, glyph).FontSize(16).TextColor(fg)
+				ui.Icon(c, icon).FontSize(core.IconSM).TextColor(fg)
 			})
 			core.Text(c, label, role).TextColor(fg)
 		})
@@ -420,7 +437,7 @@ func (p *Page) selectSection(s section) {
 
 func (p *Page) header(c *ui.Context) {
 	t := c.Theme()
-	ui.Row(c).FillWidth().Padding(8, 16).Gap(core.Space4).AlignItems(ui.Center).
+	ui.Row(c).FillWidth().Padding(core.Space8, core.Space16).Gap(core.Space4).AlignItems(ui.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Background(t.Background).Children(func() {
 		core.TitleLargeText(c, p.sectionTitle())
 		ui.Spacer(c).FillEqually()
@@ -606,14 +623,14 @@ func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, e
 	}
 	isCollected := id != "" && p.collected[id]
 	c.Key(key)
-	row := ui.Column(c).FillWidth().Gap(core.Space6).Padding(12, 16).MarginBottom(core.Space8).
+	row := ui.Column(c).FillWidth().Gap(core.Space6).Padding(core.Space12, core.Space16).MarginBottom(core.Space8).
 		Radius(core.RadiusLG).Background(t.Surface).
 		BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
 		Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.10)).
 		Transition(core.RowTransition())
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(core.Space12).AlignItems(ui.Center).Children(func() {
-			coverThumb(c, 44, core.RadiusSM, "♪", 20)
+			p.cover(c, 44, core.RadiusSM, song.CoverURL, core.IconMusic)
 			ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
 				ui.Row(c).FillWidth().Gap(core.Space8).AlignItems(ui.Center).Children(func() {
 					core.BodyLargeText(c, song.Title).MaxLines(1)

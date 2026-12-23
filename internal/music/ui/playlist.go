@@ -295,7 +295,7 @@ func (p *Page) submitPlaylistForm(svc ui.Services) {
 
 func (p *Page) playlistView(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).FillWidth().Padding(12, 16, 24, 16).Gap(core.Space12).Children(func() {
+	ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 		p.playlistForm(c)
 		if p.playlistWriteErr != "" {
 			core.SnackBar(c, p.playlistWriteErr+"。请确认已登录酷狗账号后重试。", "知道了", func() {
@@ -316,7 +316,7 @@ func (p *Page) playlistView(c *ui.Context) {
 			// Flutter _buildHeader: 96 cover r10 + 16 gap, titleLarge title,
 			// bodySmall muted count, 8 gap, divider, 4 gap.
 			ui.Row(c).FillWidth().Gap(core.Space16).AlignItems(ui.Center).Children(func() {
-				coverThumb(c, 96, core.RadiusSM, "♫", 36)
+				p.cover(c, 96, core.RadiusSM, pl.CoverURL, core.IconPlaylist)
 				ui.Column(c).Grow(1).Gap(core.Space4).Children(func() {
 					core.TitleLargeText(c, fmt.Sprintf("%s（%d 首）", pl.Title, pl.SongCount)).MaxLines(2)
 				})
@@ -403,13 +403,13 @@ func (p *Page) playlistListView(c *ui.Context) {
 		// Flutter wide playlist card: r20, padding 12/8, 56 cover r10,
 		// title + "N首 · creator" subtitle, trailing privacy chip/menu.
 		row := ui.Column(c).Key(fmt.Sprintf("playlist-%d-%d", item.CloudListID, i)).
-			FillWidth().Gap(core.Space4).Padding(8, 12).MarginBottom(core.Space8).
+			FillWidth().Gap(core.Space4).Padding(core.Space8, core.Space12).MarginBottom(core.Space8).
 			Radius(core.RadiusLG).Background(t.Surface).
 			BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
 			Transition(core.RowTransition())
 		row.Children(func() {
 			ui.Row(c).FillWidth().Gap(core.Space12).AlignItems(ui.Center).Children(func() {
-				coverThumb(c, 56, core.RadiusSM, "♫", 24)
+				p.cover(c, 56, core.RadiusSM, item.CoverURL, core.IconPlaylist)
 				ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
 					core.BodyMediumText(c, item.Title).MaxLines(1)
 					core.BodySmallText(c, fmt.Sprintf("%d 首", item.SongCount)).
@@ -461,7 +461,7 @@ func (p *Page) addSongsPanel(c *ui.Context, cloudListID int) {
 		for i, song := range p.addSongResults {
 			s := song
 			row := ui.Row(c).Key(fmt.Sprintf("add-song-%d", i)).
-				FillWidth().Gap(core.Space8).Padding(4, 2).AlignItems(ui.Center).
+				FillWidth().Gap(core.Space8).Padding(core.Space4, core.Space2).AlignItems(ui.Center).
 				Transition(core.RowTransition())
 			row.Children(func() {
 				core.BodyMediumText(c, s.Title+" — "+s.ArtistText()).Grow(1).MaxLines(1)

@@ -287,7 +287,7 @@ func (p *Page) lyricsView(c *ui.Context) {
 	ui.Column(c).FillWidth().Children(func() {
 		// Flutter LyricView: centered lines 20/26 (1.3), 8 vertical padding,
 		// active line primary + bold.
-		ui.Column(c).FillWidth().Padding(12, 16, 4, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space4, core.Space16).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space4).Children(func() {
 				core.TitleLargeText(c, "歌词"+" · "+p.lyricTitle).Grow(1)
 				core.TextButton(c, "刷新歌词", func() {
@@ -296,7 +296,7 @@ func (p *Page) lyricsView(c *ui.Context) {
 				core.TextButton(c, "返回播放页", func() { p.section = secPlayer })
 			})
 		})
-		ui.Column(c).FillWidth().Padding(8, 16, 24, 16).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space24, core.Space16).AlignItems(ui.Center).Children(func() {
 			if p.lyricSongKey == "" && p.lyricErr == "" {
 				p.emptyState(c, "还没有选中要显示歌词的曲目",
 					"先在搜索结果或播放队列里点「播放」，歌词会按当前进度高亮对应行。")
@@ -340,7 +340,7 @@ func (p *Page) lyricsView(c *ui.Context) {
 					role.Bold = true
 					color = t.Accent
 				}
-				txt := core.Text(c, line.Text, role).TextAlign(ui.Center).Padding(8)
+				txt := core.Text(c, line.Text, role).TextAlign(ui.Center).Padding(core.Space8)
 				txt = txt.TextColor(core.AnimatedColor(txt, "lyric-color", color))
 				txt = txt.Transition(core.RowTransition())
 			}

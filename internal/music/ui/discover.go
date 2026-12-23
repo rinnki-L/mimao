@@ -17,7 +17,7 @@ func (p *Page) searchView(c *ui.Context) {
 	ui.Column(c).FillWidth().Children(func() {
 		// Flutter MusicDiscoverySearchPage: SearchBar with r28, 16/12/16/8
 		// outer padding and a trailing search action.
-		ui.Column(c).FillWidth().Padding(12, 16, 8, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space8, core.Space16).Children(func() {
 			ui.Row(c).FillWidth().Gap(core.Space8).AlignItems(ui.Center).Children(func() {
 				ui.Column(c).Grow(1).Children(func() {
 					field := core.SearchBar(c, &p.searchInput, "搜索歌曲 / 歌手 / 专辑").
@@ -29,7 +29,7 @@ func (p *Page) searchView(c *ui.Context) {
 				core.TextButton(c, "搜索", func() { p.startSearch(p.services, p.searchInput) })
 			})
 		})
-		ui.Column(c).FillWidth().Padding(4, 16, 24, 16).Gap(core.Space4).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space4, core.Space16, core.Space24, core.Space16).Gap(core.Space4).Children(func() {
 			if p.searchKeyword == "" {
 				p.emptyState(c, "还没有搜索关键词",
 					"在上方输入歌名、歌手或专辑后按回车或点「搜索」；匿名设备也能搜索。")
@@ -99,10 +99,10 @@ func (p *Page) startSearch(svc ui.Services, keyword string) {
 func (p *Page) discoverView(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 16, 8, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space8, core.Space16, core.Space8, core.Space16).Children(func() {
 			ui.Segmented(c, &p.discoverTab, "推荐", "榜单", "每日推荐")
 		})
-		ui.Column(c).FillWidth().Padding(4, 16, 24, 16).Gap(core.Space12).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space4, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 			if p.discoverErr != nil {
 				p.errorState(c, p.discoverErr, func() { p.selectSection(secDiscover) })
 				return
@@ -146,13 +146,13 @@ func (p *Page) discoverView(c *ui.Context) {
 						// Flutter _RankCard: r20 card, 12 padding, 64 cover,
 						// 12 gap, titleSmall + bodySmall frequency/description.
 						row := ui.Column(c).Key(fmt.Sprintf("rank-%s-%d", r.ID, i)).
-							FillWidth().Gap(core.Space4).Padding(12).MarginBottom(core.Space8).
+							FillWidth().Gap(core.Space4).Padding(core.Space12).MarginBottom(core.Space8).
 							Radius(core.RadiusLG).Background(t.Surface).
 							BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
 							Transition(core.RowTransition())
 						row.Children(func() {
 							ui.Row(c).FillWidth().Gap(core.Space12).AlignItems(ui.Center).Children(func() {
-								coverThumb(c, 64, core.RadiusMD, "♫", 28)
+								p.cover(c, 64, core.RadiusMD, r.CoverURL, core.IconSparkle)
 								ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
 									core.TitleSmallText(c, r.Title).MaxLines(1)
 									sub := r.Subtitle
@@ -280,7 +280,7 @@ func (p *Page) rankView(c *ui.Context) {
 	ui.Column(c).FillWidth().Children(func() {
 		// Flutter _RankHeader: padding 16/12/16/4, titleLarge title from
 		// AppBar, facts bodySmall primary, description bodySmall muted.
-		ui.Column(c).FillWidth().Padding(12, 16, 4, 16).Gap(core.Space4).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space4, core.Space16).Gap(core.Space4).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				core.TitleLargeText(c, title).Grow(1)
 				core.TextButton(c, "返回榜单列表", func() {
@@ -295,7 +295,7 @@ func (p *Page) rankView(c *ui.Context) {
 				}
 			}
 		})
-		ui.Column(c).FillWidth().Padding(4, 8, 24, 8).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space4, core.Space8, core.Space24, core.Space8).Children(func() {
 			if p.discoverErr != nil {
 				p.errorState(c, p.discoverErr, func() {
 					if p.activeRank != nil {
@@ -372,14 +372,14 @@ func (p *Page) albumView(c *ui.Context) {
 	ui.Column(c).FillWidth().Children(func() {
 		// Flutter narrow layout: padding 16/12/16/24, 112 cover r20 + 16
 		// gap, titleLarge title, artist chips, meta rows, desc, tracks.
-		ui.Column(c).FillWidth().Padding(12, 16, 24, 16).Gap(core.Space12).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				core.TitleLargeText(c, title).Grow(1)
 				core.TextButton(c, "返回", func() { p.section = p.returnSection })
 			})
 			if p.album != nil {
 				ui.Row(c).FillWidth().Gap(core.Space16).AlignItems(ui.Center).Children(func() {
-					coverThumb(c, 112, core.RadiusLG, "♫", 44)
+					p.cover(c, 112, core.RadiusLG, p.album.CoverURL, core.IconMusic)
 					ui.Column(c).Grow(1).Gap(core.Space4).Children(func() {
 						if len(p.album.Artists) > 0 {
 							core.BodySmallText(c, artistNames(p.album.Artists)).TextColor(t.TextMuted).MaxLines(1)
@@ -460,14 +460,14 @@ func (p *Page) artistView(c *ui.Context) {
 	ui.Column(c).FillWidth().Children(func() {
 		// Flutter narrow layout: padding 16/12/16/24, 96 round avatar + 16
 		// gap, titleLarge name, description bodyMedium muted, songs section.
-		ui.Column(c).FillWidth().Padding(12, 16, 24, 16).Gap(core.Space12).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space24, core.Space16).Gap(core.Space12).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				core.TitleLargeText(c, name).Grow(1)
 				core.TextButton(c, "返回", func() { p.section = p.returnSection })
 			})
 			if p.artist != nil {
 				ui.Row(c).FillWidth().Gap(core.Space16).AlignItems(ui.Center).Children(func() {
-					coverThumb(c, 96, core.RadiusPill, "♪", 40)
+					p.cover(c, 96, core.RadiusPill, p.artist.AvatarURL, core.IconAccount)
 					ui.Column(c).Grow(1).Children(func() {
 						core.TitleMediumText(c, p.artist.Name)
 					})
@@ -515,10 +515,10 @@ func (p *Page) libraryView(c *ui.Context, favorites bool) {
 	}
 	ui.Column(c).FillWidth().Children(func() {
 		// Flutter library header: padding 16/12/8/4, titleMedium title.
-		ui.Column(c).FillWidth().Padding(12, 16, 4, 8).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space12, core.Space16, core.Space4, core.Space8).Children(func() {
 			core.TitleMediumText(c, fmt.Sprintf("%s（%d 首）", p.sectionTitle(), len(songs))).TextColor(t.Text)
 		})
-		ui.Column(c).FillWidth().Padding(4, 16, 24, 16).Children(func() {
+		ui.Column(c).FillWidth().Padding(core.Space4, core.Space16, core.Space24, core.Space16).Children(func() {
 			if p.libraryErr != nil {
 				p.errorState(c, p.libraryErr, func() { p.loadLibrary(p.services) })
 				return
