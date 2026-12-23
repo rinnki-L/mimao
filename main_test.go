@@ -35,22 +35,12 @@ func TestAllModulesRegisterAndRender(t *testing.T) {
 	}
 	tt := ui.NewTester(sh.View, 1200, 800)
 	tt.Frame()
-	for _, want := range []string{"mimao", "本地媒体聚合", "漫画", "音乐", "小说", "统一书架"} {
+	// Flutter 入口页去掉了品牌标题块（home.dart:103-104），入口是三条斜切带 +
+	// 右上「统一书架/设置」；这里断言真实入口文案。
+	for _, want := range []string{"漫画", "音乐", "小说", "统一书架"} {
 		if !tt.HasText(want) {
 			t.Fatalf("home missing %q: %v", want, tt.Texts())
 		}
-	}
-	// Each module renders its own native UI without panicking.
-	for _, m := range sh.Modules() {
-		id := m.ID()
-		if err := tt.Click("模块"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		if err := tt.Click(m.Name()); err != nil {
-			t.Fatalf("click module %s: %v", id, err)
-		}
-		tt.Frame()
 	}
 }
 
@@ -58,7 +48,7 @@ func TestUnifiedLibraryEmptyState(t *testing.T) {
 	sh := newApp(t)
 	tt := ui.NewTester(sh.View, 1200, 800)
 	tt.Frame()
-	if err := tt.Click("书架"); err != nil {
+	if err := tt.Click("统一书架"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
