@@ -157,8 +157,8 @@ func (p *Page) deleteLocalBook(book local.Book, svc ui.Services) {
 }
 
 func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
-		top := core.BentoCard(c, "novel-local-top", w, 12)
+	md3Scroll(c, func(w float32) {
+		top := core.MD3Card(c, "novel-local-top", w, 12)
 		top.Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 				c.Key("novel-local-back")
@@ -172,7 +172,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		importBox := core.BentoCard(c, "novel-local-import-box", w, 12)
+		importBox := core.MD3Card(c, "novel-local-import-box", w, 12)
 		importBox.Children(func() {
 			ui.Text(c, "导入本地书（TXT / EPUB / Markdown）").Bold()
 			ui.Text(c, "导入时会自动嗅探编码并按内置 TXT 规则分章；同一个路径重复导入会更新目录并保留阅读进度。").FontSize(12).TextColor(t.TextMuted)
@@ -212,7 +212,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if p.localErr != "" {
-			errCard := core.BentoCard(c, "novel-local-error", w, 12).BorderColor(t.Danger)
+			errCard := core.MD3Card(c, "novel-local-error", w, 12).BorderColor(t.Danger)
 			errCard.Children(func() {
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "导入失败："+p.localErr).TextColor(t.Danger).Grow(1)
@@ -229,7 +229,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		if p.localStatus != "" {
 			c.Key("novel-local-status")
-			bentoPlainText(c, w, p.localStatus).FontSize(12).TextColor(t.TextMuted).
+			md3PlainText(c, w, p.localStatus).FontSize(12).TextColor(t.TextMuted).
 				Transition(core.PanelTransition())
 		}
 
@@ -242,8 +242,8 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for i, book := range p.locals {
 			idx := i
 			b := book
-			card := core.BentoAccentCard(c, fmt.Sprintf("novel-local-%d", idx), w, 6,
-				core.BentoModuleColor(idx+1, t.Accent))
+			card := core.MD3TonalCard(c, fmt.Sprintf("novel-local-%d", idx), w, 6,
+				core.MD3ModuleColor(idx+1, t.Accent))
 			card.Children(func() {
 				ui.Text(c, b.Title).Bold()
 				meta := joinDot(b.Author, b.Format.Label())

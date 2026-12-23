@@ -41,8 +41,8 @@ func (p *Page) loadHome(svc ui.Services) {
 }
 
 func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
-		hero := core.BentoAccentCard(c, "novel-home-hero", w, 8, t.Accent).MinHeight(200)
+	md3Scroll(c, func(w float32) {
+		hero := core.MD3TonalCard(c, "novel-home-hero", w, 8, t.Accent).MinHeight(200)
 		hero.Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {
 				ui.Text(c, "小说").FontSize(22).Bold()
@@ -50,7 +50,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		stats := core.BentoCard(c, "novel-home-stats", w, 4).MinHeight(200)
+		stats := core.MD3Card(c, "novel-home-stats", w, 4).MinHeight(200)
 		stats.Children(func() {
 			ui.Row(c).FillWidth().Gap(10).Children(func() {
 				stat := func(key, label, value string) {
@@ -71,7 +71,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		quick := core.BentoCard(c, "novel-home-quick", w, 4).MinHeight(220)
+		quick := core.MD3Card(c, "novel-home-quick", w, 4).MinHeight(220)
 		quick.Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 				quickBtn := func(key, label string, id sectionID) {
@@ -90,7 +90,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		recent := core.BentoCard(c, "novel-home-recent", w, 8).MinHeight(220)
+		recent := core.MD3Card(c, "novel-home-recent", w, 8).MinHeight(220)
 		recent.Children(func() {
 			ui.Text(c, "最近阅读").FontSize(18).Bold()
 			if len(p.recent) == 0 {
@@ -102,7 +102,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			for i, h := range p.recent {
 				row := h
 				idx := i
-				bentoListTile(c, t, fmt.Sprintf("novel-recent-%d", idx), row.Title,
+				md3ListTile(c, t, fmt.Sprintf("novel-recent-%d", idx), row.Title,
 					fmt.Sprintf("%s · 第 %d/%d 章", models.ProgressText(row.ChapterIndex, row.ChapterCount), row.ChapterIndex, row.ChapterCount),
 					func() {
 						p.openBook(models.Ref{ID: row.BookID, SourceKey: row.SourceKey}, row.Title, svc)
@@ -115,7 +115,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 // subscribeView groups imported sources by their Legado group labels, giving
 // the "订阅" entry a concrete purpose without inventing a separate backend.
 func (p *Page) subscribeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
+	md3Scroll(c, func(w float32) {
 		p.header(c, t, "novel-header-subscribe", "订阅", "按书源分组快速定位 · 分组来自书源 JSON 的 bookSourceGroup")
 		groups := map[string][]string{}
 		for _, src := range p.sources {
@@ -138,8 +138,8 @@ func (p *Page) subscribeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for idx, g := range groupNames {
 			group := g
 			list := groups[group]
-			bentoActionCard(c, t, "novel-sub-"+group, w, 4,
-				core.BentoModuleColor(idx+1, t.Accent), true, group,
+			md3ActionCard(c, t, "novel-sub-"+group, w, 4,
+				core.MD3ModuleColor(idx+1, t.Accent), true, group,
 				fmt.Sprintf("%d 个源：%s", len(list), joinLimited(list, 5)),
 				func() {
 					p.mu.Lock()
@@ -173,7 +173,7 @@ func joinStrings(items []string) string {
 }
 
 func (p *Page) profileView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
+	md3Scroll(c, func(w float32) {
 		p.header(c, t, "novel-header-profile", "我的", "书源、本地书与备份同步")
 		entries := []struct {
 			key      string
@@ -196,10 +196,10 @@ func (p *Page) profileView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 		for i, e := range entries {
 			entry := e
-			bentoActionCard(c, t, entry.key, w, 6,
-				core.BentoModuleColor(i+1, t.Accent), true, entry.title, entry.subtitle, entry.action)
+			md3ActionCard(c, t, entry.key, w, 6,
+				core.MD3ModuleColor(i+1, t.Accent), true, entry.title, entry.subtitle, entry.action)
 		}
-		note := core.BentoCard(c, "novel-profile-note", w, 12)
+		note := core.MD3Card(c, "novel-profile-note", w, 12)
 		note.Children(func() {
 			ui.Text(c, "阅读器字号、背景与翻页方式在阅读页底部「设置」中调整，并按书保存差异项。").
 				FontSize(12).TextColor(t.TextMuted)

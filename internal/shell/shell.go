@@ -117,20 +117,23 @@ func (s *Shell) refreshEntries() {
 }
 
 func (s *Shell) themeFor(c *ui.Context) *ui.Theme {
-	var t *ui.Theme
+	dark := false
 	switch s.themeMode {
 	case 1:
-		t = core.BentoTheme(false)
+		dark = false
 	case 2:
-		t = core.BentoTheme(true)
+		dark = true
 	default:
-		// Follow the desktop: use the bento light or dark counterpart.
-		t = core.BentoTheme(c.Theme().Dark)
+		dark = c.Theme().Dark
 	}
+	// Material You dynamic color: a manual palette pick seeds the tonal
+	// palette; otherwise use the desktop accent, falling back to the
+	// Material baseline purple when the system exposes none.
+	seed := c.Preferences().Accent
 	if s.seed != "" && s.seed != "system" {
-		t = t.WithAccent(core.AccentFor(s.seed))
+		seed = core.AccentFor(s.seed)
 	}
-	return t
+	return core.MD3ThemeFromSeed(seed, dark)
 }
 
 // navButton renders a button with the shared motion feedback.
@@ -164,9 +167,9 @@ func moduleBlurb(id string) string {
 func (s *Shell) View(c *ui.Context) {
 	theme := s.themeFor(c)
 	ui.Themed(c, theme).Fill().Children(func() {
-		ui.Column(c).Fill().Padding(12, 16).Gap(core.BentoGap).Children(func() {
+		ui.Column(c).Fill().Padding(12, 16).Gap(core.MD3Gap).Children(func() {
 			s.topBar(c, theme)
-			ui.Row(c).Fill().Gap(core.BentoGap).Children(func() {
+			ui.Row(c).Fill().Gap(core.MD3Gap).Children(func() {
 				s.bodyWithTransition(c)
 				if s.settings {
 					s.settingsPanel(c)
@@ -229,28 +232,28 @@ func (s *Shell) homeView(c *ui.Context) {
 	stack := w < 720
 	band := func(children func()) {
 		if stack {
-			ui.Column(c).FillWidth().Gap(core.BentoGap).Children(children)
+			ui.Column(c).FillWidth().Gap(core.MD3Gap).Children(children)
 			return
 		}
-		ui.Row(c).FillWidth().Gap(core.BentoGap).AlignItems(ui.Stretch).Children(children)
+		ui.Row(c).FillWidth().Gap(core.MD3Gap).AlignItems(ui.Stretch).Children(children)
 	}
 	ui.Scroll(c).Fill().Padding(2).Children(func() {
-		ui.Column(c).FillWidth().Gap(core.BentoGap).Children(func() {
+		ui.Column(c).FillWidth().Gap(core.MD3Gap).Children(func() {
 			// Row 1: a 2x2 hero beside a stack of two 1x1 tiles.
 			band(func() {
-				hero := core.BentoAccentCard(c, "home-hero", w, 0, t.Accent)
+				hero := core.MD3TonalCard(c, "home-hero", w, 0, t.Accent)
 				if !stack {
 					hero = hero.Grow(2)
 				}
 				hero = hero.MinHeight(230)
 				hero.Children(func() {
-					ui.Row(c).Children(func() { ui.Badge(c, "BENTO · 本地优先") })
+					ui.Row(c).Children(func() { ui.Badge(c, "MATERIAL YOU · 本地优先") })
 					ui.Text(c, "本地媒体聚合").FontSize(30).Bold()
 					ui.Text(c, "漫画 · 音乐 · 小说，全部本地运行；进度与收藏汇入同一张书架。").
 						TextColor(t.TextMuted)
 					ui.Spacer(c).FillEqually()
 					ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-						navButton(c, "进入模块", true, func() {
+						core.MD3FilledButton(c, "进入模块", func() {
 							if s.activeID == "" && len(s.modules) > 0 {
 								s.activeID = s.modules[0].ID()
 							}
@@ -261,27 +264,26 @@ func (s *Shell) homeView(c *ui.Context) {
 					})
 				})
 
-				ui.Column(c).Grow(1).Gap(core.BentoGap).Children(func() {
-					libColor := core.BentoModuleColor(1, t.Accent)
-					lib := core.BentoAccentCard(c, "home-library", w, 0, libColor).Grow(1).MinHeight(116)
+				ui.Column(c).Grow(1).Gap(core.MD3Gap).Children(func() {
+					lib := core.MD3Card(c, "home-library", w, 0).Grow(1).MinHeight(116)
 					lib.Children(func() {
 						ui.Text(c, "统一书架").FontSize(20).Bold()
 						ui.Text(c, fmt.Sprintf("跨模块进度 · 共 %d 条", len(s.entries))).
 							FontSize(12).TextColor(t.TextMuted)
 						ui.Spacer(c).FillEqually()
-						navButton(c, "打开书架", false, func() {
+						core.MD3TonalButton(c, "打开书架", func() {
 							s.refreshEntries()
 							s.state = StateLibrary
 						})
 					})
 
-					set := core.BentoCard(c, "home-settings", w, 0).Grow(1).MinHeight(116)
+					set := core.MD3Card(c, "home-settings", w, 0).Grow(1).MinHeight(116)
 					set.Children(func() {
 						ui.Text(c, "外观与设置").FontSize(20).Bold()
 						ui.Text(c, "主题模式 · 强调色 · 存储位置").
 							FontSize(12).TextColor(t.TextMuted)
 						ui.Spacer(c).FillEqually()
-						navButton(c, "打开设置", false, func() { s.settings = !s.settings })
+						core.MD3TonalButton(c, "打开设置", func() { s.settings = !s.settings })
 					})
 				})
 			})
@@ -291,8 +293,7 @@ func (s *Shell) homeView(c *ui.Context) {
 				for i, m := range s.modules {
 					mod := m
 					idx := i
-					card := core.BentoAccentCard(c, fmt.Sprintf("home-tile-%d", idx), w, 0,
-						core.BentoModuleColor(idx+2, t.Accent))
+					card := core.MD3Card(c, fmt.Sprintf("home-tile-%d", idx), w, 0)
 					if !stack {
 						card = card.Grow(1)
 					}
@@ -301,11 +302,11 @@ func (s *Shell) homeView(c *ui.Context) {
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 							ui.Text(c, mod.Name()).FontSize(20).Bold()
 							ui.Spacer(c).FillEqually()
-							ui.Badge(c, moduleBadge(mod.ID()))
+							core.MD3ColorChip(c, moduleBadge(mod.ID()), core.MD3ModuleColor(idx+2, t.Accent))
 						})
 						ui.Text(c, moduleBlurb(mod.ID())).FontSize(12).TextColor(t.TextMuted)
 						ui.Spacer(c).FillEqually()
-						navButton(c, "进入", true, func() {
+						core.MD3FilledButton(c, "进入", func() {
 							s.activeID = mod.ID()
 							_ = s.store.SetSetting("active_module", mod.ID())
 							s.state = StateModule
@@ -344,7 +345,7 @@ func (s *Shell) moduleView(c *ui.Context) {
 		active = s.modules[0]
 		s.activeID = active.ID()
 	}
-	ui.Row(c).Fill().Gap(core.BentoGap).Children(func() {
+	ui.Row(c).Fill().Gap(core.MD3Gap).Children(func() {
 		t := c.Theme()
 		ui.Column(c).Width(200).FillHeight().Padding(10, 12).Gap(8).
 			Background(t.Surface).BorderWidth(1).BorderColor(t.Border).Radius(core.RadiusLG).Children(func() {
@@ -376,9 +377,9 @@ func (s *Shell) libraryView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
 	ui.Scroll(c).Fill().Padding(2).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
-			head := core.BentoCard(c, "library-head", w, 12)
+			head := core.MD3Card(c, "library-head", w, 12)
 			head.Children(func() {
 				ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Grow(1).Gap(2).Children(func() {
@@ -389,7 +390,7 @@ func (s *Shell) libraryView(c *ui.Context) {
 				})
 			})
 			if s.entriesErr != nil {
-				card := core.BentoCard(c, "library-error", w, 12)
+				card := core.MD3Card(c, "library-error", w, 12)
 				card.Children(func() {
 					ui.Text(c, "读取书架失败："+s.entriesErr.Error()+"。请检查应用支持目录下的 mimao.db 是否可写。").
 						TextColor(t.Danger)
@@ -397,7 +398,7 @@ func (s *Shell) libraryView(c *ui.Context) {
 				return
 			}
 			if len(s.entries) == 0 {
-				empty := core.BentoCard(c, "library-empty", w, 6)
+				empty := core.MD3Card(c, "library-empty", w, 6)
 				empty.Children(func() {
 					ui.Text(c, "书架还是空的").FontSize(18).Bold()
 					ui.Text(c, "还没有收藏或阅读记录；进入任意模块收藏作品或打开一次，进度会自动汇总到这里。").
@@ -408,8 +409,8 @@ func (s *Shell) libraryView(c *ui.Context) {
 			}
 			for i, e := range s.entries {
 				entry := e
-				card := core.BentoAccentCard(c, fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName),
-					w, 4, core.BentoModuleColor(i+1, t.Accent)).MinHeight(126)
+				card := core.MD3TonalCard(c, fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName),
+					w, 4, core.MD3ModuleColor(i+1, t.Accent)).MinHeight(126)
 				card.Children(func() {
 					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, entry.Title).FontSize(17).Bold().Grow(1)

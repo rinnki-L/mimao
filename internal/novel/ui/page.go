@@ -786,7 +786,7 @@ func (p *Page) main(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).Fill().Children(func() {
 		p.feedbackBar(c, t)
 		c.Key(p.mainContentKey())
-		ui.Column(c).Fill().Padding(20, 24).Gap(core.BentoGap).Transition(core.PageTransition()).Children(func() {
+		ui.Column(c).Fill().Padding(20, 24).Gap(core.MD3Gap).Transition(core.PageTransition()).Children(func() {
 			switch p.screen {
 			case screenDetail:
 				p.detailView(c, t, svc)
@@ -1042,7 +1042,7 @@ func (p *Page) sectionView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 func (p *Page) header(c *ui.Context, t *ui.Theme, key, title, subtitle string) {
 	w, _ := c.Size()
-	card := core.BentoCard(c, key, w, 12)
+	card := core.MD3Card(c, key, w, 12)
 	card.Children(func() {
 		ui.Row(c).FillWidth().Gap(12).Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {
@@ -1056,7 +1056,7 @@ func (p *Page) header(c *ui.Context, t *ui.Theme, key, title, subtitle string) {
 }
 
 func (p *Page) emptyState(c *ui.Context, t *ui.Theme, key string, w float32, span int, why, next string) {
-	card := core.BentoCard(c, key, w, span)
+	card := core.MD3Card(c, key, w, span)
 	card.Children(func() {
 		ui.Text(c, why).Bold()
 		ui.Text(c, "下一步："+next).TextColor(t.TextMuted)
@@ -1064,7 +1064,7 @@ func (p *Page) emptyState(c *ui.Context, t *ui.Theme, key string, w float32, spa
 }
 
 func (p *Page) emptyStateAction(c *ui.Context, t *ui.Theme, key string, w float32, span int, why, next, label string, action func()) {
-	card := core.BentoCard(c, key, w, span)
+	card := core.MD3Card(c, key, w, span)
 	card.Children(func() {
 		ui.Text(c, why).Bold()
 		ui.Text(c, "下一步："+next).TextColor(t.TextMuted)

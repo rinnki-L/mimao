@@ -15,9 +15,9 @@ import (
 func (p *Page) searchView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		panel := core.BentoAccentCard(c, "search-panel", w, 8, t.Accent).MinHeight(150)
+		panel := core.MD3TonalCard(c, "search-panel", w, 8, t.Accent).MinHeight(150)
 		panel.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				field := ui.TextInput(c, &p.searchInput).Placeholder("搜索歌曲、歌手、专辑").Label("搜索输入框")
@@ -29,7 +29,7 @@ func (p *Page) searchView(c *ui.Context) {
 				}
 			})
 		})
-		summary := core.BentoCard(c, "search-summary", w, 4).MinHeight(150)
+		summary := core.MD3Card(c, "search-summary", w, 4).MinHeight(150)
 		summary.Children(func() {
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
 			if p.searchKeyword != "" {
@@ -101,9 +101,9 @@ func (p *Page) startSearch(svc ui.Services, keyword string) {
 func (p *Page) discoverView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "discover-hero", w, 8, t.Accent).MinHeight(190)
+		hero := core.MD3TonalCard(c, "discover-hero", w, 8, t.Accent).MinHeight(190)
 		hero.Children(func() {
 			ui.Text(c, p.sectionTitle()).FontSize(22).Bold()
 			ui.Segmented(c, &p.discoverTab, "推荐", "榜单", "每日推荐")
@@ -122,7 +122,7 @@ func (p *Page) discoverView(c *ui.Context) {
 				}
 			}
 		})
-		summary := core.BentoAccentCard(c, "discover-summary", w, 4, core.BentoModuleColor(1, t.Accent)).MinHeight(190)
+		summary := core.MD3TonalCard(c, "discover-summary", w, 4, core.MD3ModuleColor(1, t.Accent)).MinHeight(190)
 		summary.Children(func() {
 			ui.Text(c, "发现概览").Bold()
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
@@ -155,8 +155,8 @@ func (p *Page) discoverView(c *ui.Context) {
 			}
 			for i, rank := range p.discoverRanks {
 				r := rank
-				card := core.BentoAccentCard(c, fmt.Sprintf("rank-%s-%d", r.ID, i), w, 4,
-					core.BentoModuleColor(i+1, t.Accent))
+				card := core.MD3TonalCard(c, fmt.Sprintf("rank-%s-%d", r.ID, i), w, 4,
+					core.MD3ModuleColor(i+1, t.Accent))
 				card.Children(func() {
 					ui.Column(c).Gap(4).Children(func() {
 						ui.Text(c, r.Title).Bold()
@@ -275,16 +275,16 @@ func (p *Page) rankView(c *ui.Context) {
 	if p.activeRank != nil {
 		title = p.activeRank.Title
 	}
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "rank-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "rank-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			ui.Text(c, title).FontSize(22).Bold()
 			if p.activeRank != nil && (p.activeRank.Subtitle != "" || p.activeRank.TopSongName != "") {
 				ui.Text(c, p.activeRank.Subtitle+" "+p.activeRank.TopSongName).TextColor(t.TextMuted)
 			}
 		})
-		side := core.BentoCard(c, "rank-summary", w, 4)
+		side := core.MD3Card(c, "rank-summary", w, 4)
 		side.Children(func() {
 			if !p.discoverLoading && p.discoverErr == nil && len(p.rankSongs) > 0 {
 				ui.Text(c, fmt.Sprintf("共 %d 首", len(p.rankSongs))).Bold()
@@ -360,9 +360,9 @@ func (p *Page) openAlbum(svc ui.Services, albumIDStr, fallbackTitle string) {
 func (p *Page) albumView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "album-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "album-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			if p.album != nil {
 				ui.Text(c, p.album.Title).FontSize(22).Bold()
@@ -374,7 +374,7 @@ func (p *Page) albumView(c *ui.Context) {
 				}
 			}
 		})
-		side := core.BentoCard(c, "album-summary", w, 4)
+		side := core.MD3Card(c, "album-summary", w, 4)
 		side.Children(func() {
 			if !p.catalogLoading && p.catalogErr == nil && len(p.albumTracks) > 0 {
 				ui.Text(c, fmt.Sprintf("共 %d 首", len(p.albumTracks))).Bold()
@@ -442,9 +442,9 @@ func (p *Page) openArtist(svc ui.Services, id int, name string) {
 func (p *Page) artistView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "artist-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "artist-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			if p.artist != nil {
 				ui.Text(c, p.artist.Name).FontSize(22).Bold()
@@ -453,7 +453,7 @@ func (p *Page) artistView(c *ui.Context) {
 				}
 			}
 		})
-		side := core.BentoCard(c, "artist-summary", w, 4)
+		side := core.MD3Card(c, "artist-summary", w, 4)
 		side.Children(func() {
 			if !p.catalogLoading && p.catalogErr == nil && len(p.artistSongs) > 0 {
 				ui.Text(c, fmt.Sprintf("共 %d 首", len(p.artistSongs))).Bold()
@@ -495,13 +495,13 @@ func (p *Page) libraryView(c *ui.Context, favorites bool) {
 		emptyTitle = "「我喜欢」还是空的"
 		emptyNext = "在搜索结果、榜单或专辑里点「收藏」，曲目会出现在这里并同步到统一书架。"
 	}
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "library-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "library-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			ui.Text(c, fmt.Sprintf("%s（%d 首）", p.sectionTitle(), len(songs))).FontSize(22).Bold()
 		})
-		side := core.BentoAccentCard(c, "library-summary", w, 4, core.BentoModuleColor(1, t.Accent))
+		side := core.MD3TonalCard(c, "library-summary", w, 4, core.MD3ModuleColor(1, t.Accent))
 		side.Children(func() {
 			ui.Text(c, fmt.Sprintf("我喜欢 %d 首 · 播放历史 %d 首", len(p.favorites), len(p.history))).
 				FontSize(12).TextColor(t.TextMuted)

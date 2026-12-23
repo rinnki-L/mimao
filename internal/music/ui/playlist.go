@@ -226,7 +226,7 @@ func (p *Page) playlistForm(c *ui.Context, w float32) {
 	if p.formCloudID != 0 {
 		label = "修改歌单名称"
 	}
-	card := core.BentoAccentCard(c, "playlist-form", w, 12, core.BentoModuleColor(2, c.Theme().Accent)).
+	card := core.MD3TonalCard(c, "playlist-form", w, 12, core.MD3ModuleColor(2, c.Theme().Accent)).
 		Padding(14, 16).Transition(core.PanelTransition())
 	card.Children(func() {
 		ui.Text(c, label).Bold()
@@ -291,11 +291,11 @@ func (p *Page) submitPlaylistForm(svc ui.Services) {
 func (p *Page) playlistView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
 		p.playlistForm(c, w)
 		if p.playlistWriteErr != "" {
-			card := core.BentoAccentCard(c, "playlist-write-err", w, 12, t.Danger)
+			card := core.MD3TonalCard(c, "playlist-write-err", w, 12, t.Danger)
 			card.Children(func() {
 				ui.Text(c, p.playlistWriteErr+"。请确认已登录酷狗账号后重试。")
 				ui.Row(c).Gap(8).Children(func() {
@@ -308,9 +308,9 @@ func (p *Page) playlistView(c *ui.Context) {
 			})
 		}
 		if p.selectedPlaylist == nil {
-			wrap := ui.Column(c).Key("playlist-list").FillWidth().Gap(core.BentoGap).
+			wrap := ui.Column(c).Key("playlist-list").FillWidth().Gap(core.MD3Gap).
 				Transition(core.PanelTransition())
-			wrap.ColumnSpan(core.BentoSpan(w, 12))
+			wrap.ColumnSpan(core.MD3Span(w, 12))
 			wrap.Children(func() {
 				p.playlistListView(c, w)
 			})
@@ -318,12 +318,12 @@ func (p *Page) playlistView(c *ui.Context) {
 		}
 		pl := p.selectedPlaylist
 		wrap := ui.Column(c).Key(fmt.Sprintf("playlist-detail-%d", pl.CloudListID)).
-			FillWidth().Gap(core.BentoGap).Transition(core.DrawerTransition())
-		wrap.ColumnSpan(core.BentoSpan(w, 12))
+			FillWidth().Gap(core.MD3Gap).Transition(core.DrawerTransition())
+		wrap.ColumnSpan(core.MD3Span(w, 12))
 		wrap.Children(func() {
-			detail := core.BentoGrid(c, w).FillWidth()
+			detail := core.MD3Grid(c, w).FillWidth()
 			detail.Children(func() {
-				hero := core.BentoAccentCard(c, "playlist-detail-hero", w, 8, t.Accent)
+				hero := core.MD3TonalCard(c, "playlist-detail-hero", w, 8, t.Accent)
 				hero.Children(func() {
 					ui.Text(c, fmt.Sprintf("%s（%d 首）", pl.Title, pl.SongCount)).FontSize(22).Bold()
 					ui.Row(c).Gap(8).Wrap().Children(func() {
@@ -347,7 +347,7 @@ func (p *Page) playlistView(c *ui.Context) {
 						}
 					})
 				})
-				side := core.BentoCard(c, "playlist-detail-summary", w, 4)
+				side := core.MD3Card(c, "playlist-detail-summary", w, 4)
 				side.Children(func() {
 					ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
 					if !p.playlistLoading && p.playlistErr == nil && len(p.cloudTracks) > 0 {
@@ -392,9 +392,9 @@ func (p *Page) playlistView(c *ui.Context) {
 
 func (p *Page) playlistListView(c *ui.Context, w float32) {
 	t := c.Theme()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "playlist-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "playlist-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			ui.Text(c, "云歌单").FontSize(22).Bold()
 			ui.Row(c).Gap(8).Wrap().Children(func() {
@@ -406,7 +406,7 @@ func (p *Page) playlistListView(c *ui.Context, w float32) {
 				}
 			})
 		})
-		side := core.BentoCard(c, "playlist-summary", w, 4)
+		side := core.MD3Card(c, "playlist-summary", w, 4)
 		side.Children(func() {
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
 			if len(p.playlists) > 0 {
@@ -428,8 +428,8 @@ func (p *Page) playlistListView(c *ui.Context, w float32) {
 		}
 		for i, pl := range p.playlists {
 			item := pl
-			card := core.BentoAccentCard(c, fmt.Sprintf("playlist-%d-%d", item.CloudListID, i), w, 4,
-				core.BentoModuleColor(i+1, t.Accent))
+			card := core.MD3TonalCard(c, fmt.Sprintf("playlist-%d-%d", item.CloudListID, i), w, 4,
+				core.MD3ModuleColor(i+1, t.Accent))
 			card.Children(func() {
 				ui.Column(c).Gap(4).Children(func() {
 					ui.Text(c, item.Title).Bold()
@@ -460,7 +460,7 @@ func (p *Page) playlistListView(c *ui.Context, w float32) {
 
 func (p *Page) addSongsPanel(c *ui.Context, w float32, cloudListID int) {
 	t := c.Theme()
-	panel := core.BentoAccentCard(c, "add-songs-panel", w, 12, core.BentoModuleColor(2, t.Accent)).
+	panel := core.MD3TonalCard(c, "add-songs-panel", w, 12, core.MD3ModuleColor(2, t.Accent)).
 		Padding(14, 16).Transition(core.PanelTransition())
 	panel.Children(func() {
 		ui.Text(c, "搜索曲目加入歌单").Bold()
@@ -482,7 +482,7 @@ func (p *Page) addSongsPanel(c *ui.Context, w float32, cloudListID int) {
 		}
 		for i, song := range p.addSongResults {
 			s := song
-			row := core.BentoCard(c, fmt.Sprintf("add-song-%d", i), w, 0).
+			row := core.MD3Card(c, fmt.Sprintf("add-song-%d", i), w, 0).
 				FillWidth().Padding(10, 12).Gap(6)
 			row.Children(func() {
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {

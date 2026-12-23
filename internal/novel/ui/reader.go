@@ -351,7 +351,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	eff := p.effectiveReaderPrefs(r.ref)
 	w, _ := c.Size()
 
-	menubar := core.BentoCard(c, "novel-reader-menubar", w, 0).FillWidth()
+	menubar := core.MD3Card(c, "novel-reader-menubar", w, 0).FillWidth()
 	menubar.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Text(c, r.title).Bold().Grow(1)
@@ -367,7 +367,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 	})
 
-	ui.Row(c).Fill().Gap(core.BentoGap).Children(func() {
+	ui.Row(c).Fill().Gap(core.MD3Gap).Children(func() {
 		if r.tocOpen {
 			p.readerTOC(c, t, r, svc)
 		}
@@ -394,7 +394,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 func (p *Page) readerTOC(c *ui.Context, t *ui.Theme, r *readerState, svc ui.Services) {
 	w, _ := c.Size()
-	card := core.BentoCard(c, "novel-reader-toc", w, 0).Width(240).FillHeight().
+	card := core.MD3Card(c, "novel-reader-toc", w, 0).Width(240).FillHeight().
 		Transition(core.DrawerTransition())
 	card.Children(func() {
 		ui.Text(c, fmt.Sprintf("目录（%d 章）", len(r.chapters))).Bold()
@@ -431,7 +431,7 @@ func (p *Page) readerTOC(c *ui.Context, t *ui.Theme, r *readerState, svc ui.Serv
 
 func (p *Page) readerSettings(c *ui.Context, t *ui.Theme, r *readerState, eff readerPrefs, svc ui.Services) {
 	w, _ := c.Size()
-	card := core.BentoCard(c, "novel-reader-settings", w, 0).FillWidth().
+	card := core.MD3Card(c, "novel-reader-settings", w, 0).FillWidth().
 		Transition(core.PanelTransition())
 	card.Children(func() {
 		ui.Text(c, "阅读设置（字号 / 背景 / 翻页）").Bold()
@@ -508,7 +508,7 @@ func (p *Page) readerBody(c *ui.Context, t *ui.Theme, r *readerState, eff reader
 	}
 	w, _ := c.Size()
 	if r.missingPath != "" {
-		card := core.BentoCard(c, "novel-reader-missing", w, 0).FillWidth().BorderColor(t.Danger).
+		card := core.MD3Card(c, "novel-reader-missing", w, 0).FillWidth().BorderColor(t.Danger).
 			Transition(core.PanelTransition())
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(8).Children(func() {
@@ -531,7 +531,7 @@ func (p *Page) readerBody(c *ui.Context, t *ui.Theme, r *readerState, eff reader
 		return
 	}
 	if r.err != "" {
-		card := core.BentoCard(c, "novel-reader-error", w, 0).FillWidth().BorderColor(t.Danger).
+		card := core.MD3Card(c, "novel-reader-error", w, 0).FillWidth().BorderColor(t.Danger).
 			Transition(core.PanelTransition())
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(8).Children(func() {

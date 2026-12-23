@@ -58,7 +58,7 @@ func (p *Page) miniBar(c *ui.Context, w float32) {
 	state := st.State()
 	song, hasSong := st.CurrentSong()
 	t := c.Theme()
-	bar := core.BentoAccentCard(c, "music-minibar", w, 0, core.BentoModuleColor(3, t.Accent)).
+	bar := core.MD3TonalCard(c, "music-minibar", w, 0, core.MD3ModuleColor(3, t.Accent)).
 		FillWidth().Padding(10, 14)
 	bar.Children(func() {
 		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
@@ -125,7 +125,7 @@ func (p *Page) playerView(c *ui.Context) {
 	st := p.access.player()
 	w, _ := c.Size()
 	if st == nil {
-		grid := core.BentoGrid(c, w).FillWidth()
+		grid := core.MD3Grid(c, w).FillWidth()
 		grid.Children(func() {
 			p.emptyState(c, w, 12, "播放状态机尚未初始化", "请检查音乐模块初始化日志后重试。")
 		})
@@ -136,13 +136,13 @@ func (p *Page) playerView(c *ui.Context) {
 	t := c.Theme()
 	pos := state.Snapshot.Position
 	dur := state.Snapshot.Duration
-	root := ui.Column(c).Key("player-view").FillWidth().Gap(core.BentoGap)
+	root := ui.Column(c).Key("player-view").FillWidth().Gap(core.MD3Gap)
 	progress := core.AnimatedValue(root, "player-progress", float32(fraction(pos, dur)))
 	volume := core.AnimatedValue(root, "player-volume", float32(state.Volume))
 	root.Children(func() {
-		grid := core.BentoGrid(c, w).FillWidth()
+		grid := core.MD3Grid(c, w).FillWidth()
 		grid.Children(func() {
-			hero := core.BentoAccentCard(c, "player-hero", w, 8, t.Accent)
+			hero := core.MD3TonalCard(c, "player-hero", w, 8, t.Accent)
 			hero.Children(func() {
 				if hasSong {
 					ui.Text(c, song.Title).FontSize(22).Bold()
@@ -201,7 +201,7 @@ func (p *Page) playerView(c *ui.Context) {
 					}
 				})
 			})
-			side := core.BentoAccentCard(c, "player-status", w, 4, core.BentoModuleColor(3, t.Accent))
+			side := core.MD3TonalCard(c, "player-status", w, 4, core.MD3ModuleColor(3, t.Accent))
 			side.Children(func() {
 				if !state.CanPlay {
 					notice := ui.Column(c).Key("player-engine-notice").FillWidth().Gap(4)
@@ -216,7 +216,7 @@ func (p *Page) playerView(c *ui.Context) {
 				ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
 			})
 			if state.Error != "" {
-				errCard := core.BentoAccentCard(c, "player-error", w, 12, t.Danger)
+				errCard := core.MD3TonalCard(c, "player-error", w, 12, t.Danger)
 				errCard.Children(func() {
 					ui.Text(c, state.Error+"。请确认已登录酷狗账号、网络可用，再点「重试播放」。")
 				})
@@ -225,7 +225,7 @@ func (p *Page) playerView(c *ui.Context) {
 				p.emptyState(c, w, 12, "播放队列为空", "点「播放」添加曲目；队列切到末尾不会自动回绕。")
 				return
 			}
-			head := core.BentoCard(c, "player-queue-head", w, 12)
+			head := core.MD3Card(c, "player-queue-head", w, 12)
 			head.Children(func() {
 				ui.Text(c, "播放队列").Bold()
 				ui.Text(c, fmt.Sprintf("共 %d 首", len(state.Queue))).FontSize(12).TextColor(t.TextMuted)
@@ -233,7 +233,7 @@ func (p *Page) playerView(c *ui.Context) {
 			for i, q := range state.Queue {
 				idx := i
 				row := q
-				item := core.BentoCard(c, fmt.Sprintf("queue-%d", i), w, 4).Padding(10, 12).Gap(6)
+				item := core.MD3Card(c, fmt.Sprintf("queue-%d", i), w, 4).Padding(10, 12).Gap(6)
 				item.Children(func() {
 					ui.Text(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText()))
 					btn := ui.Button(c, "切到这首")

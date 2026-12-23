@@ -21,8 +21,8 @@ import (
 
 func (p *Page) sectionView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	w, _ := c.Size()
-	ui.Column(c).Fill().Padding(12, 16).Gap(core.BentoGap).Children(func() {
-		header := core.BentoCard(c, fmt.Sprintf("comic-section-header-%d", p.section), w, 0)
+	ui.Column(c).Fill().Padding(12, 16).Gap(core.MD3Gap).Children(func() {
+		header := core.MD3Card(c, fmt.Sprintf("comic-section-header-%d", p.section), w, 0)
 		header = header.FillWidth().Padding(14, 18)
 		header.Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
@@ -64,10 +64,10 @@ func (p *Page) summaryLine(c *ui.Context, t *ui.Theme, label, value string) {
 
 func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) {
 	ui.Scroll(c).Fill().Padding(2, 2).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
 			// Search hero
-			search := core.BentoAccentCard(c, "comic-search-panel", w, 8, t.Accent).MinHeight(190)
+			search := core.MD3TonalCard(c, "comic-search-panel", w, 8, t.Accent).MinHeight(190)
 			search.Children(func() {
 				ui.Text(c, "搜索漫画").Bold()
 				ui.Row(c).FillWidth().Gap(8).Children(func() {
@@ -98,7 +98,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 			})
 
 			// Library overview
-			summary := core.BentoCard(c, "comic-home-summary", w, 4).MinHeight(190)
+			summary := core.MD3Card(c, "comic-home-summary", w, 4).MinHeight(190)
 			summary.Children(func() {
 				ui.Text(c, "当前概览").Bold()
 				enabled := 0
@@ -119,7 +119,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 			}
 
 			// Favorites
-			ui.Row(c).ColumnSpan(core.BentoSpan(w, 12)).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Row(c).ColumnSpan(core.MD3Span(w, 12)).FillWidth().AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "收藏夹").FontSize(17).Bold()
 				ui.Spacer(c).FillEqually()
 				c.Key("comic-home-favorites-all")
@@ -140,7 +140,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 			}
 
 			// History
-			ui.Row(c).ColumnSpan(core.BentoSpan(w, 12)).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Row(c).ColumnSpan(core.MD3Span(w, 12)).FillWidth().AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "阅读历史").FontSize(17).Bold()
 				ui.Spacer(c).FillEqually()
 				if len(p.history) > 0 {
@@ -178,7 +178,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) 
 
 func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) {
 	ui.Text(c, "搜索结果").FontSize(17).Bold().
-		ColumnSpan(core.BentoSpan(w, 12))
+		ColumnSpan(core.MD3Span(w, 12))
 	if p.searchErr != "" {
 		p.errorBanner(c, t, svc, w, 12, "搜索失败："+p.searchErr+"。请检查源是否启用、URL 是否可访问，再重试。",
 			func() { p.runSearch(svc) })
@@ -186,7 +186,7 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services, w 
 	}
 	for _, d := range p.searchDiag {
 		ui.Text(c, "源诊断："+d).TextColor(t.TextMuted).
-			ColumnSpan(core.BentoSpan(w, 12))
+			ColumnSpan(core.MD3Span(w, 12))
 	}
 	if len(p.searchHits) == 0 {
 		p.emptyState(c, t, svc, w, 12, "没有找到匹配的漫画",
@@ -206,7 +206,7 @@ func (p *Page) searchResultsView(c *ui.Context, t *ui.Theme, svc ui.Services, w 
 
 func (p *Page) libraryRow(c *ui.Context, t *ui.Theme, svc ui.Services, w float32, key string, span int,
 	ref data.Ref, title, sub string, favLabel string, favFn func(), open func()) {
-	card := core.BentoCard(c, key, w, span)
+	card := core.MD3Card(c, key, w, span)
 	card.Children(func() {
 		ui.Column(c).Gap(3).Children(func() {
 			ui.Text(c, title).Bold()
@@ -251,7 +251,7 @@ func (p *Page) confirmRemoveHistory(ref data.Ref, title string, svc ui.Services)
 
 func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) {
 	ui.Scroll(c).Fill().Padding(2, 2).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
 			if len(p.favs) == 0 {
 				p.emptyState(c, t, svc, w, 12, "收藏还是空的",
@@ -273,7 +273,7 @@ func (p *Page) favoritesView(c *ui.Context, t *ui.Theme, svc ui.Services, w floa
 func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) {
 	browseKey := p.currentBrowseKeyLocked()
 	ui.Scroll(c).Fill().Padding(2, 2).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
 			if browseKey == "" {
 				p.emptyState(c, t, svc, w, 12, "还没有可用的漫画源",
@@ -288,7 +288,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services, w float
 			}
 			for _, d := range p.searchDiag {
 				ui.Text(c, "分区诊断："+d).TextColor(t.TextMuted).
-					ColumnSpan(core.BentoSpan(w, 12))
+					ColumnSpan(core.MD3Span(w, 12))
 			}
 			if len(p.exploreGroups) == 0 {
 				p.emptyState(c, t, svc, w, 12, "当前源没有探索内容",
@@ -299,13 +299,13 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services, w float
 			for gi, g := range p.exploreGroups {
 				group := g
 				ui.Row(c).Key(fmt.Sprintf("comic-explore-group-%d", gi)).
-					ColumnSpan(core.BentoSpan(w, 12)).FillWidth().AlignItems(ui.Center).
+					ColumnSpan(core.MD3Span(w, 12)).FillWidth().AlignItems(ui.Center).
 					Transition(core.RowTransition()).Children(func() {
 					ui.Text(c, group.Title).FontSize(17).Bold()
 				})
 				if len(group.Diagnostics) > 0 {
 					ui.Text(c, "分区诊断："+strings.Join(group.Diagnostics, "；")).TextColor(t.TextMuted).
-						ColumnSpan(core.BentoSpan(w, 12))
+						ColumnSpan(core.MD3Span(w, 12))
 				}
 				if len(group.Comics) == 0 {
 					p.emptyState(c, t, svc, w, 12, "分区「"+group.Title+"」暂时没有漫画",
@@ -323,8 +323,8 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services, w float
 							span = 8
 						}
 					}
-					card := core.BentoAccentCard(c, key+"-card", w, span,
-						core.BentoModuleColor(gi+ci, t.Accent))
+					card := core.MD3TonalCard(c, key+"-card", w, span,
+						core.MD3ModuleColor(gi+ci, t.Accent))
 					card.Children(func() {
 						c.Key(key)
 						ui.Button(c, it.Title).FillWidth().
@@ -345,7 +345,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services, w float
 func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) {
 	browseKey := p.currentBrowseKeyLocked()
 	ui.Scroll(c).Fill().Padding(2, 2).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
 			if browseKey == "" {
 				p.emptyState(c, t, svc, w, 12, "还没有可用的漫画源",
@@ -368,7 +368,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services, w flo
 				pt := part
 				if pt.Name != "" {
 					ui.Row(c).Key(fmt.Sprintf("comic-cat-part-%d", pi)).
-						ColumnSpan(core.BentoSpan(w, 12)).FillWidth().AlignItems(ui.Center).
+						ColumnSpan(core.MD3Span(w, 12)).FillWidth().AlignItems(ui.Center).
 						Transition(core.RowTransition()).Children(func() {
 						ui.Text(c, pt.Name).Bold()
 					})
@@ -376,8 +376,8 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services, w flo
 				for ii, item := range pt.Items {
 					it := item
 					key := fmt.Sprintf("comic-cat-%d-%d", pi, ii)
-					card := core.BentoAccentCard(c, key+"-card", w, 3,
-						core.BentoModuleColor(pi+ii, t.Accent))
+					card := core.MD3TonalCard(c, key+"-card", w, 3,
+						core.MD3ModuleColor(pi+ii, t.Accent))
 					card.Children(func() {
 						c.Key(key)
 						ui.Button(c, it.Name).FillWidth().Transition(core.RowTransition()).
@@ -390,7 +390,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services, w flo
 			}
 			if p.catSelected != nil {
 				ui.Text(c, "分类结果："+p.catSelected.Name).FontSize(17).Bold().
-					ColumnSpan(core.BentoSpan(w, 12))
+					ColumnSpan(core.MD3Span(w, 12))
 				if len(p.catComics) == 0 {
 					p.emptyState(c, t, svc, w, 12, "这个分类下没有漫画",
 						"换一个分类，或切换源重试。", "", nil)
@@ -398,7 +398,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services, w flo
 					for ci, item := range p.catComics {
 						it := item
 						key := fmt.Sprintf("comic-cat-hit-%d", ci)
-						card := core.BentoCard(c, key+"-card", w, 4)
+						card := core.MD3Card(c, key+"-card", w, 4)
 						card.Children(func() {
 							c.Key(key)
 							ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition()).
@@ -415,7 +415,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services, w flo
 }
 
 func (p *Page) cbzSection(c *ui.Context, t *ui.Theme, svc ui.Services, w float32) {
-	form := core.BentoCard(c, "comic-cbz-panel", w, 12)
+	form := core.MD3Card(c, "comic-cbz-panel", w, 12)
 	form.Children(func() {
 		ui.Text(c, "本地漫画 · CBZ 导入").FontSize(17).Bold()
 		ui.Text(c, "输入 .cbz 文件路径并导入，解析后写入本地漫画库并投影到统一书架。").TextColor(t.TextMuted)
@@ -446,9 +446,9 @@ func (p *Page) cbzSection(c *ui.Context, t *ui.Theme, svc ui.Services, w float32
 func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	w, _ := c.Size()
 	ui.Scroll(c).Fill().Padding(12, 16).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
-			header := core.BentoCard(c, "comic-detail-header", w, 12)
+			header := core.MD3Card(c, "comic-detail-header", w, 12)
 			header.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
 					c.Key("comic-detail-back")
@@ -466,14 +466,14 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				return
 			}
 			if p.detail == nil {
-				loading := core.BentoCard(c, "comic-detail-loading-card", w, 12)
+				loading := core.MD3Card(c, "comic-detail-loading-card", w, 12)
 				loading.Children(func() {
 					text := ui.Text(c, "正在加载作品详情…").TextColor(t.TextMuted)
 					core.PulseOpacity(text, "comic-detail-loading", 0.45, 1)
 				})
 				return
 			}
-			hero := core.BentoAccentCard(c, "comic-detail-hero", w, 8, t.Accent)
+			hero := core.MD3TonalCard(c, "comic-detail-hero", w, 8, t.Accent)
 			hero.Children(func() {
 				ui.Row(c).FillWidth().Gap(16).Children(func() {
 					if p.detailCoverSrc != nil {
@@ -523,7 +523,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					})
 				})
 			})
-			summary := core.BentoCard(c, "comic-detail-summary", w, 4)
+			summary := core.MD3Card(c, "comic-detail-summary", w, 4)
 			summary.Children(func() {
 				ui.Text(c, "作品摘要").Bold()
 				p.summaryLine(c, t, "章节", fmt.Sprint(len(p.detail.Chapters)))
@@ -544,14 +544,14 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				}
 			})
 			if p.detail.Description != "" {
-				desc := core.BentoCard(c, "comic-detail-description", w, 12)
+				desc := core.MD3Card(c, "comic-detail-description", w, 12)
 				desc.Children(func() {
 					ui.Text(c, "简介").Bold()
 					ui.Text(c, p.detail.Description)
 				})
 			}
 			ui.Text(c, fmt.Sprintf("章节 (%d)", len(p.detail.Chapters))).FontSize(17).Bold().
-				ColumnSpan(core.BentoSpan(w, 12))
+				ColumnSpan(core.MD3Span(w, 12))
 			if len(p.detail.Chapters) == 0 {
 				p.emptyState(c, t, svc, w, 12, "没有可用的章节列表",
 					"可能是源规则暂未返回章节；点「刷新详情」重试，或到源管理查看该源诊断。",
@@ -560,7 +560,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 			for i, ch := range p.detail.Chapters {
 				chIdx := i
-				card := core.BentoCard(c, fmt.Sprintf("comic-chapter-%d-card", i), w, 4)
+				card := core.MD3Card(c, fmt.Sprintf("comic-chapter-%d-card", i), w, 4)
 				card.Children(func() {
 					c.Key(fmt.Sprintf("comic-chapter-%d", i))
 					ui.Button(c, fmt.Sprintf("%s · %s", ch.ID, ch.Title)).FillWidth().
@@ -580,9 +580,9 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	r := p.reader
 	if r == nil {
 		ui.Column(c).Fill().Padding(12, 16).Children(func() {
-			grid := core.BentoGrid(c, w)
+			grid := core.MD3Grid(c, w)
 			grid.Children(func() {
-				card := core.BentoCard(c, "comic-reader-empty", w, 12)
+				card := core.MD3Card(c, "comic-reader-empty", w, 12)
 				card.Children(func() {
 					ui.Text(c, "阅读器没有可显示的章节").Bold()
 					c.Key("comic-reader-back-empty")
@@ -593,8 +593,8 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		return
 	}
 	ch, _ := r.currentChapter()
-	ui.Column(c).Fill().Padding(12, 16).Gap(core.BentoGap).Children(func() {
-		toolbar := core.BentoCard(c, "comic-reader-toolbar", 0, 0)
+	ui.Column(c).Fill().Padding(12, 16).Gap(core.MD3Gap).Children(func() {
+		toolbar := core.MD3Card(c, "comic-reader-toolbar", 0, 0)
 		toolbar = toolbar.FillWidth().Padding(12, 16)
 		toolbar.Children(func() {
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
@@ -614,7 +614,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			p.statusLine(c, t)
 		})
 		if len(r.pages) > 0 {
-			prog := core.BentoCard(c, "comic-reader-progress-panel", 0, 0)
+			prog := core.MD3Card(c, "comic-reader-progress-panel", 0, 0)
 			prog = prog.FillWidth().Padding(12, 14)
 			prog.Children(func() {
 				ui.Row(c).Key("comic-reader-progress-track").FillWidth().Height(4).Radius(2).
@@ -627,7 +627,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		}
 		if p.progressErr != "" {
-			warn := core.BentoCard(c, "comic-reader-progress-error", 0, 0)
+			warn := core.MD3Card(c, "comic-reader-progress-error", 0, 0)
 			warn = warn.FillWidth().Padding(12, 14).BorderColor(t.Danger)
 			warn.Children(func() {
 				ui.Text(c, "进度写入失败："+p.progressErr+"。请检查存储目录是否可写。").TextColor(t.Danger)
@@ -637,7 +637,7 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			p.errorBanner(c, t, svc, w, 0, "图片加载失败："+p.imageErr+"。可重试或切换章节。",
 				func() { p.startReaderPage(svc) })
 		} else if p.imageSrc != nil {
-			stage := core.BentoCard(c, "comic-reader-stage", 0, 0)
+			stage := core.MD3Card(c, "comic-reader-stage", 0, 0)
 			stage = stage.Fill().Padding(12)
 			stage.Children(func() {
 				ui.Column(c).Fill().Center().Children(func() {
@@ -650,14 +650,14 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				"换一章试试，或到源管理查看该源诊断；本地漫画请确认文件仍在目录内。",
 				"重试", func() { p.startReaderPage(svc) })
 		} else {
-			loading := core.BentoCard(c, "comic-reader-loading", 0, 0)
+			loading := core.MD3Card(c, "comic-reader-loading", 0, 0)
 			loading = loading.Fill().Center()
 			loading.Children(func() {
 				text := ui.Text(c, "正在加载第 "+fmt.Sprint(r.pageIndex+1)+" 页…").TextColor(t.TextMuted)
 				core.PulseOpacity(text, "comic-reader-loading", 0.45, 1)
 			})
 		}
-		nav := core.BentoCard(c, "comic-reader-nav", 0, 0)
+		nav := core.MD3Card(c, "comic-reader-nav", 0, 0)
 		nav = nav.FillWidth().Padding(12, 16)
 		nav.Children(func() {
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
@@ -682,9 +682,9 @@ func (p *Page) readerView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	w, _ := c.Size()
 	ui.Scroll(c).Fill().Padding(12, 16).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
-			header := core.BentoCard(c, "comic-sources-header", w, 12)
+			header := core.MD3Card(c, "comic-sources-header", w, 12)
 			header.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
 					c.Key("comic-sources-back")
@@ -699,7 +699,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				p.statusLine(c, t)
 			})
 			if len(p.loadFailures) > 0 {
-				fail := core.BentoAccentCard(c, "comic-source-load-failures", w, 12, t.Danger)
+				fail := core.MD3TonalCard(c, "comic-source-load-failures", w, 12, t.Danger)
 				fail.Children(func() {
 					ui.Text(c, "启动时加载失败的源：").Bold().TextColor(t.Danger)
 					for _, f := range p.loadFailures {
@@ -713,7 +713,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			if hasSources {
 				importSpan = 8
 			}
-			imp := core.BentoCard(c, "comic-source-import-panel", w, importSpan)
+			imp := core.MD3Card(c, "comic-source-import-panel", w, importSpan)
 			imp.Children(func() {
 				ui.Text(c, "从 URL 导入 Venera 源").Bold()
 				ui.Row(c).FillWidth().Gap(8).Children(func() {
@@ -737,7 +737,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						diagCount++
 					}
 				}
-				summary := core.BentoCard(c, "comic-source-summary", w, 4)
+				summary := core.MD3Card(c, "comic-source-summary", w, 4)
 				summary.Children(func() {
 					ui.Text(c, "源概览").Bold()
 					p.summaryLine(c, t, "已启用", fmt.Sprintf("%d / %d", enabled, len(p.sources)))
@@ -752,10 +752,10 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				return
 			}
 			ui.Text(c, fmt.Sprintf("已导入源 (%d)", len(p.sources))).FontSize(17).Bold().
-				ColumnSpan(core.BentoSpan(w, 12))
+				ColumnSpan(core.MD3Span(w, 12))
 			for i, s := range p.sources {
 				src := s
-				card := core.BentoCard(c, fmt.Sprintf("comic-source-row-%d", i), w, 6)
+				card := core.MD3Card(c, fmt.Sprintf("comic-source-row-%d", i), w, 6)
 				card.Children(func() {
 					name := src.Name
 					if name == "" {
@@ -800,9 +800,9 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	w, _ := c.Size()
 	ui.Scroll(c).Fill().Padding(12, 16).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
-			header := core.BentoCard(c, "comic-settings-header", w, 12)
+			header := core.MD3Card(c, "comic-settings-header", w, 12)
 			header.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 					c.Key("comic-settings-back")
@@ -812,8 +812,8 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				})
 				p.statusLine(c, t)
 			})
-			sources := core.BentoAccentCard(c, "comic-settings-sources-card", w, 8,
-				core.BentoModuleColor(0, t.Accent))
+			sources := core.MD3TonalCard(c, "comic-settings-sources-card", w, 8,
+				core.MD3ModuleColor(0, t.Accent))
 			sources.Children(func() {
 				ui.Text(c, "Venera 源").FontSize(17).Bold()
 				ui.Text(c, "导入、启用并查看源诊断。").TextColor(t.TextMuted)
@@ -821,8 +821,8 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Button(c, "源管理（导入 / 启用 / 诊断）").FillWidth().
 					OnClick(p.deferClick(svc, func() { p.openScreen(screenSources, svc) }))
 			})
-			imageFavs := core.BentoAccentCard(c, "comic-settings-image-favs-card", w, 4,
-				core.BentoModuleColor(1, t.Accent))
+			imageFavs := core.MD3TonalCard(c, "comic-settings-image-favs-card", w, 4,
+				core.MD3ModuleColor(1, t.Accent))
 			imageFavs.Children(func() {
 				ui.Text(c, "图片收藏").FontSize(17).Bold()
 				ui.Text(c, "保存阅读器里收藏的页面。").TextColor(t.TextMuted)
@@ -830,8 +830,8 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Button(c, fmt.Sprintf("图片收藏 (%d)", len(p.imageFavs))).FillWidth().
 					OnClick(p.deferClick(svc, func() { p.openScreen(screenImageFavorites, svc) }))
 			})
-			cbz := core.BentoAccentCard(c, "comic-settings-cbz-card", w, 8,
-				core.BentoModuleColor(2, t.Accent))
+			cbz := core.MD3TonalCard(c, "comic-settings-cbz-card", w, 8,
+				core.MD3ModuleColor(2, t.Accent))
 			cbz.Children(func() {
 				ui.Text(c, "本地漫画").FontSize(17).Bold()
 				ui.Text(c, "导入 .cbz 并管理本地漫画。").TextColor(t.TextMuted)
@@ -839,8 +839,8 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Button(c, "CBZ 导入与本地漫画").FillWidth().
 					OnClick(p.deferClick(svc, func() { p.selectSection(secHome, svc) }))
 			})
-			terms := core.BentoAccentCard(c, "comic-settings-clear-terms-card", w, 4,
-				core.BentoModuleColor(3, t.Accent))
+			terms := core.MD3TonalCard(c, "comic-settings-clear-terms-card", w, 4,
+				core.MD3ModuleColor(3, t.Accent))
 			terms.Children(func() {
 				ui.Text(c, "搜索记录").FontSize(17).Bold()
 				ui.Text(c, "仅清除搜索关键词历史。").TextColor(t.TextMuted)
@@ -853,7 +853,7 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					}
 				}))
 			})
-			note := core.BentoCard(c, "comic-settings-storage", w, 12)
+			note := core.MD3Card(c, "comic-settings-storage", w, 12)
 			note.Children(func() {
 				ui.Text(c, "存储说明：漫画内部 SQLite 表为权威，统一书架 media_entries 只是进度与收藏的投影。").
 					TextColor(t.TextMuted)
@@ -865,9 +865,9 @@ func (p *Page) settingsView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	w, _ := c.Size()
 	ui.Scroll(c).Fill().Padding(12, 16).Children(func() {
-		grid := core.BentoGrid(c, w)
+		grid := core.MD3Grid(c, w)
 		grid.Children(func() {
-			header := core.BentoCard(c, "comic-image-favs-header", w, 12)
+			header := core.MD3Card(c, "comic-image-favs-header", w, 12)
 			header.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 					c.Key("comic-image-favs-back")
@@ -885,7 +885,7 @@ func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 			for i, f := range p.imageFavs {
 				fav := f
-				card := core.BentoCard(c, fmt.Sprintf("comic-image-fav-%d", i), w, 6)
+				card := core.MD3Card(c, fmt.Sprintf("comic-image-fav-%d", i), w, 6)
 				card.Children(func() {
 					ui.Text(c, fav.ComicTitle+" · "+fav.ChapterTitle+" 第"+fmt.Sprint(fav.Page)+"页").Bold()
 					ui.Text(c, fav.ImageURL).TextColor(t.TextMuted)

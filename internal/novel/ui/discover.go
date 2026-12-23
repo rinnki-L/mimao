@@ -34,10 +34,10 @@ func truncateRunes(s string, max int) string {
 }
 
 func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
+	md3Scroll(c, func(w float32) {
 		p.header(c, t, "novel-header-discover", "发现", "跨源搜索 · 结果合并排序")
 
-		searchCard := core.BentoCard(c, "novel-discover-search-row", w, 12)
+		searchCard := core.MD3Card(c, "novel-discover-search-row", w, 12)
 		searchCard.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				c.Key("novel-discover-input")
@@ -48,7 +48,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		scopeCard := core.BentoCard(c, "novel-discover-scope-row", w, 12)
+		scopeCard := core.MD3Card(c, "novel-discover-scope-row", w, 12)
 		scopeCard.Children(func() {
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
 				ui.Text(c, "搜索范围："+p.scope.Describe(len(p.sources))).TextColor(t.TextMuted)
@@ -74,14 +74,14 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if p.discoverBusy {
-			busyCard := core.BentoCard(c, "novel-discover-busy-card", w, 12)
+			busyCard := core.MD3Card(c, "novel-discover-busy-card", w, 12)
 			busyCard.Children(func() {
 				busyIndicator(c, t, "novel-discover-busy", "正在跨源搜索…")
 			})
 		}
 
 		if p.discoverErr != "" {
-			errCard := core.BentoCard(c, "novel-discover-error", w, 12).BorderColor(t.Danger)
+			errCard := core.MD3Card(c, "novel-discover-error", w, 12).BorderColor(t.Danger)
 			errCard.Children(func() {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, "搜索失败："+p.discoverErr).TextColor(t.Danger)
@@ -100,7 +100,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 		}
 		if len(p.stateViews) > 0 && len(failed) > 0 {
-			statusCard := core.BentoCard(c, "novel-discover-source-status", w, 12)
+			statusCard := core.MD3Card(c, "novel-discover-source-status", w, 12)
 			statusCard.Children(func() {
 				ui.Text(c, fmt.Sprintf("源状态：%d 个失败 / 共 %d 个（%s）", len(failed), len(p.stateViews), joinLimited(failed, 2))).
 					FontSize(12).TextColor(t.Warning)
@@ -123,7 +123,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			return
 		}
 
-		bentoPlainText(c, w, fmt.Sprintf("共 %d 本合并结果（来自 %d 个源）", len(p.merged), len(p.stateViews))).TextColor(t.TextMuted)
+		md3PlainText(c, w, fmt.Sprintf("共 %d 本合并结果（来自 %d 个源）", len(p.merged), len(p.stateViews))).TextColor(t.TextMuted)
 		for i, mb := range p.merged {
 			idx := i
 			book := mb.DisplayBook()
@@ -138,8 +138,8 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			if book.Intro != "" {
 				sub = joinDot(sub, truncateRunes(book.Intro, 40))
 			}
-			card := core.BentoAccentCard(c, fmt.Sprintf("novel-merged-%d", idx), w, 6,
-				core.BentoModuleColor(idx+1, t.Accent))
+			card := core.MD3TonalCard(c, fmt.Sprintf("novel-merged-%d", idx), w, 6,
+				core.MD3ModuleColor(idx+1, t.Accent))
 			card.Children(func() {
 				ui.Text(c, book.Title).Bold()
 				if sub != "" {
@@ -157,7 +157,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 		}
 		if p.canLoadMore && !p.discoverBusy {
-			moreCard := core.BentoCard(c, "novel-discover-more-card", w, 12)
+			moreCard := core.MD3Card(c, "novel-discover-more-card", w, 12)
 			moreCard.Children(func() {
 				c.Key("novel-discover-more")
 				more := ui.Button(c, "加载更多").OnClick(func() { p.runSearchMore(svc) })

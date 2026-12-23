@@ -285,9 +285,9 @@ func sortLyricLines(lines []lyricLine) {
 func (p *Page) lyricsView(c *ui.Context) {
 	t := c.Theme()
 	w, _ := c.Size()
-	grid := core.BentoGrid(c, w).FillWidth()
+	grid := core.MD3Grid(c, w).FillWidth()
 	grid.Children(func() {
-		hero := core.BentoAccentCard(c, "lyrics-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "lyrics-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			ui.Text(c, "歌词"+" · "+p.lyricTitle).FontSize(22).Bold()
 			ui.Row(c).Gap(8).Wrap().Children(func() {
@@ -299,7 +299,7 @@ func (p *Page) lyricsView(c *ui.Context) {
 				}
 			})
 		})
-		side := core.BentoCard(c, "lyrics-summary", w, 4)
+		side := core.MD3Card(c, "lyrics-summary", w, 4)
 		side.Children(func() {
 			if p.lyricTitle != "" {
 				ui.Text(c, p.lyricTitle).FontSize(12).TextColor(t.TextMuted)
@@ -345,9 +345,9 @@ func (p *Page) lyricsView(c *ui.Context) {
 			idx := i
 			var card ui.Element
 			if i == active {
-				card = core.BentoAccentCard(c, fmt.Sprintf("lyric-line-%d", idx), w, 6, t.Accent)
+				card = core.MD3TonalCard(c, fmt.Sprintf("lyric-line-%d", idx), w, 6, t.Accent)
 			} else {
-				card = core.BentoCard(c, fmt.Sprintf("lyric-line-%d", idx), w, 6)
+				card = core.MD3Card(c, fmt.Sprintf("lyric-line-%d", idx), w, 6)
 			}
 			card.Padding(10, 12).Gap(4)
 			card.Children(func() {

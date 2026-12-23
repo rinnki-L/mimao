@@ -2,12 +2,13 @@ package core
 
 import "github.com/egoist/mygo/ui"
 
-// Radii mirror the "便当盒网格 / Bento Box Grid" recipe: cards round at 24
-// (the guide's 16-24px range), surfaces at RadiusLG, controls a touch tighter.
+// Radii are one Material 3 corner ladder: small 10, medium 14, large 20,
+// extra-large 28, and a pill for buttons / chips / badges / FABs. Cards use a
+// rung of this ladder (never a one-off value) so the app stays consistent.
 const (
 	RadiusSM   = 10
 	RadiusMD   = 14
-	RadiusLG   = 24
+	RadiusLG   = 20
 	RadiusXL   = 28
 	RadiusPill = 999
 )

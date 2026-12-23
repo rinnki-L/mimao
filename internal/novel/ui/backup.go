@@ -194,8 +194,8 @@ func orEmptyText(s string) string {
 }
 
 func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
-		top := core.BentoCard(c, "novel-backup-top", w, 12)
+	md3Scroll(c, func(w float32) {
+		top := core.MD3Card(c, "novel-backup-top", w, 12)
 		top.Children(func() {
 			ui.Column(c).FillWidth().Gap(4).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
@@ -213,7 +213,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		exportBox := core.BentoCard(c, "novel-backup-export-box", w, 6)
+		exportBox := core.MD3Card(c, "novel-backup-export-box", w, 6)
 		exportBox.Children(func() {
 			ui.Text(c, "导出本地完整备份").Bold()
 			ui.Row(c).Wrap().Gap(8).Children(func() {
@@ -235,7 +235,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 		})
 
-		remoteBox := core.BentoCard(c, "novel-backup-remote-box", w, 6)
+		remoteBox := core.MD3Card(c, "novel-backup-remote-box", w, 6)
 		remoteBox.Children(func() {
 			ui.Text(c, "远端备份合并预览").Bold()
 			c.Key("novel-backup-remote")
@@ -262,7 +262,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if p.backupErr != "" {
-			errCard := core.BentoCard(c, "novel-backup-error", w, 12).BorderColor(t.Danger)
+			errCard := core.MD3Card(c, "novel-backup-error", w, 12).BorderColor(t.Danger)
 			errCard.Children(func() {
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "备份预览失败："+p.backupErr+"。下一步：确认粘贴的是完整 mimao 备份 JSON（未加密），或重新导出远端备份。").
@@ -279,7 +279,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		}
 
-		execBox := core.BentoCard(c, "novel-backup-exec-box", w, 12)
+		execBox := core.MD3Card(c, "novel-backup-exec-box", w, 12)
 		execBox.Children(func() {
 			ui.Text(c, "备份执行").Bold()
 			if p.backupJournal == nil {
@@ -321,7 +321,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 		if p.backupStatus != "" {
 			c.Key("novel-backup-status")
-			bentoPlainText(c, w, p.backupStatus).FontSize(12).TextColor(t.TextMuted).
+			md3PlainText(c, w, p.backupStatus).FontSize(12).TextColor(t.TextMuted).
 				Transition(core.PanelTransition())
 		}
 
@@ -334,7 +334,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		counts := plan.Counts()
-		countsCard := core.BentoCard(c, "novel-backup-counts", w, 12)
+		countsCard := core.MD3Card(c, "novel-backup-counts", w, 12)
 		countsCard.Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(10).Children(func() {
 				stat := func(key, label string, n int) {
@@ -359,13 +359,13 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if len(p.backupChoices) == 0 {
-			bentoPlainText(c, w, "没有冲突：所有远端条目都能直接合并。").FontSize(12).TextColor(t.Success)
+			md3PlainText(c, w, "没有冲突：所有远端条目都能直接合并。").FontSize(12).TextColor(t.Success)
 		} else {
-			bentoPlainText(c, w, fmt.Sprintf("冲突（%d 条）· 逐条选择保留本地或使用远端", len(p.backupChoices))).Bold()
+			md3PlainText(c, w, fmt.Sprintf("冲突（%d 条）· 逐条选择保留本地或使用远端", len(p.backupChoices))).Bold()
 			for i := range p.backupChoices {
 				idx := i
 				ch := p.backupChoices[idx]
-				card := core.BentoAccentCard(c, fmt.Sprintf("novel-conflict-%d", idx), w, 12, t.Warning)
+				card := core.MD3TonalCard(c, fmt.Sprintf("novel-conflict-%d", idx), w, 12, t.Warning)
 				card.Children(func() {
 					ui.Text(c, ch.title).Bold()
 					ui.Text(c, ch.detail).FontSize(12).TextColor(t.Warning)

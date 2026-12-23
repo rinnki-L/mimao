@@ -421,7 +421,7 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 	w, _ := c.Size()
 	wide := w >= 720
 	t := c.Theme()
-	ui.Row(c).Fill().Padding(12, 16).Gap(core.BentoGap).Children(func() {
+	ui.Row(c).Fill().Padding(12, 16).Gap(core.MD3Gap).Children(func() {
 		p.sidebar(c, t, wide, svc)
 		ui.Column(c).Key(fmt.Sprintf("comic-content-%d-%d", p.screen, p.section)).
 			Fill().Transition(core.PageTransition()).Children(func() {
@@ -530,7 +530,7 @@ func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 
 func (p *Page) confirmBar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	cf := p.confirm
-	card := core.BentoAccentCard(c, "comic-confirm-bar", 0, 0, t.Accent)
+	card := core.MD3TonalCard(c, "comic-confirm-bar", 0, 0, t.Accent)
 	card = card.FillWidth().Margin(12, 12, 0, 12).Padding(12, 16).
 		Transition(core.PanelTransition())
 	card.Children(func() {
@@ -868,7 +868,7 @@ func (p *Page) runSearch(svc ui.Services) {
 // retry/next step. span is given in the desktop 12-column scale; 0 fills the
 // parent width outside a grid.
 func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, svc ui.Services, w float32, span int, title string, retry func()) {
-	card := core.BentoCard(c, "comic-error-"+title, w, span)
+	card := core.MD3Card(c, "comic-error-"+title, w, span)
 	if span == 0 {
 		card = card.FillWidth()
 	}
@@ -884,7 +884,7 @@ func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, svc ui.Services, w float3
 
 // emptyState renders "why it is empty + what to do next" as a bento card.
 func (p *Page) emptyState(c *ui.Context, t *ui.Theme, svc ui.Services, w float32, span int, title, next string, actionLabel string, action func()) {
-	card := core.BentoCard(c, "comic-empty-"+title, w, span)
+	card := core.MD3Card(c, "comic-empty-"+title, w, span)
 	if span == 0 {
 		card = card.FillWidth()
 	}

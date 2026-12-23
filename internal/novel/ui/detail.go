@@ -94,8 +94,8 @@ func (p *Page) collectSummary(summary models.Summary, svc ui.Services) {
 }
 
 func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
-		topCard := core.BentoCard(c, "novel-detail-top", w, 12)
+	md3Scroll(c, func(w float32) {
+		topCard := core.MD3Card(c, "novel-detail-top", w, 12)
 		topCard.Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 				c.Key("novel-detail-back")
@@ -107,14 +107,14 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if p.detailLoading {
-			loadCard := core.BentoCard(c, "novel-detail-loading-card", w, 12)
+			loadCard := core.MD3Card(c, "novel-detail-loading-card", w, 12)
 			loadCard.Children(func() {
 				busyIndicator(c, t, "novel-detail-loading", "正在加载详情与目录…")
 			})
 			return
 		}
 		if p.detailErr != "" {
-			errCard := core.BentoCard(c, "novel-detail-error", w, 12).BorderColor(t.Danger)
+			errCard := core.MD3Card(c, "novel-detail-error", w, 12).BorderColor(t.Danger)
 			errCard.Children(func() {
 				ui.Column(c).FillWidth().Gap(8).Children(func() {
 					ui.Text(c, "加载详情失败："+p.detailErr).TextColor(t.Danger)
@@ -151,7 +151,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		if d.LatestChapter != "" {
 			meta = joinDot(meta, "最新："+d.LatestChapter)
 		}
-		hero := core.BentoAccentCard(c, "novel-detail-hero", w, 8, t.Accent)
+		hero := core.MD3TonalCard(c, "novel-detail-hero", w, 8, t.Accent)
 		hero.Children(func() {
 			ui.Text(c, title).FontSize(22).Bold()
 			if meta != "" {
@@ -167,7 +167,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			}
 		})
 
-		actions := core.BentoCard(c, "novel-detail-actions", w, 4)
+		actions := core.MD3Card(c, "novel-detail-actions", w, 4)
 		actions.Children(func() {
 			if p.detailProgress != nil {
 				c.Key("novel-detail-progress")
@@ -214,7 +214,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		bentoPlainText(c, w, fmt.Sprintf("目录（%d 章）", len(d.Chapters))).Bold()
+		md3PlainText(c, w, fmt.Sprintf("目录（%d 章）", len(d.Chapters))).Bold()
 		if len(d.Chapters) == 0 {
 			p.emptyState(c, t, "novel-detail-empty-toc", w, 8,
 				"目录为空，因为书源没有返回章节列表。",
@@ -228,9 +228,9 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			selected := p.detailProgress != nil && p.detailProgress.ChapterIndex == idx+1
 			var chapterCard ui.Element
 			if selected {
-				chapterCard = core.BentoAccentCard(c, key, w, 6, t.Accent)
+				chapterCard = core.MD3TonalCard(c, key, w, 6, t.Accent)
 			} else {
-				chapterCard = core.BentoCard(c, key, w, 6)
+				chapterCard = core.MD3Card(c, key, w, 6)
 			}
 			chapterCard = chapterCard.OnClick(func() { p.startReading(idx, svc) })
 			chapterCard.Children(func() {

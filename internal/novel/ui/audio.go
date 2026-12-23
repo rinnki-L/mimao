@@ -36,7 +36,7 @@ func audioSourceByID(srcs []audio.Source, id string) audio.Source {
 }
 
 func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
+	md3Scroll(c, func(w float32) {
 		p.header(c, t, "novel-header-audio", "听书", "飞鸟听书源 · 搜索、章节与音频播放")
 
 		srcs := p.m.audioSources()
@@ -47,7 +47,7 @@ func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			return
 		}
 
-		searchCard := core.BentoCard(c, "novel-audio-search-row", w, 12)
+		searchCard := core.MD3Card(c, "novel-audio-search-row", w, 12)
 		searchCard.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				c.Key("novel-audio-input")
@@ -60,7 +60,7 @@ func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if len(srcs) > 1 {
-			sourceCard := core.BentoCard(c, "novel-audio-sources", w, 12)
+			sourceCard := core.MD3Card(c, "novel-audio-sources", w, 12)
 			sourceCard.Children(func() {
 				ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 					for i, src := range srcs {
@@ -90,13 +90,13 @@ func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		if p.audioBusy {
-			busyCard := core.BentoCard(c, "novel-audio-busy-card", w, 12)
+			busyCard := core.MD3Card(c, "novel-audio-busy-card", w, 12)
 			busyCard.Children(func() {
 				busyIndicator(c, t, "novel-audio-busy", "正在请求听书源…")
 			})
 		}
 		if p.audioErr != "" {
-			errCard := core.BentoCard(c, "novel-audio-error", w, 12).BorderColor(t.Danger)
+			errCard := core.MD3Card(c, "novel-audio-error", w, 12).BorderColor(t.Danger)
 			errCard.Children(func() {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, "听书失败："+p.audioErr).TextColor(t.Danger)
@@ -124,12 +124,12 @@ func (p *Page) audioResults(c *ui.Context, t *ui.Theme, w float32, svc ui.Servic
 		}
 		return
 	}
-	bentoPlainText(c, w, fmt.Sprintf("共 %d 个结果", len(p.audioBooks))).TextColor(t.TextMuted)
+	md3PlainText(c, w, fmt.Sprintf("共 %d 个结果", len(p.audioBooks))).TextColor(t.TextMuted)
 	for i, book := range p.audioBooks {
 		b := book
 		idx := i
 		key := fmt.Sprintf("novel-audio-book-%d", idx)
-		card := core.BentoAccentCard(c, key, w, 6, core.BentoModuleColor(idx+1, t.Accent)).OnClick(func() {
+		card := core.MD3TonalCard(c, key, w, 6, core.MD3ModuleColor(idx+1, t.Accent)).OnClick(func() {
 			p.loadAudioDetail(b, svc)
 		})
 		card.Children(func() {
@@ -156,7 +156,7 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, w float32, svc ui.S
 	if p.audioBook.ID == "" {
 		return
 	}
-	head := core.BentoAccentCard(c, "novel-audio-book-head", w, 12, t.Accent)
+	head := core.MD3TonalCard(c, "novel-audio-book-head", w, 12, t.Accent)
 	head.Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			c.Key("novel-audio-back")
@@ -191,7 +191,7 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, w float32, svc ui.S
 		}
 		return
 	}
-	bentoPlainText(c, w, fmt.Sprintf("共 %d 集", len(p.audioChapters))).TextColor(t.TextMuted)
+	md3PlainText(c, w, fmt.Sprintf("共 %d 集", len(p.audioChapters))).TextColor(t.TextMuted)
 	for i, ch := range p.audioChapters {
 		chapter := ch
 		idx := i
@@ -199,9 +199,9 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, w float32, svc ui.S
 		key := fmt.Sprintf("novel-audio-chapter-%d", idx)
 		var card ui.Element
 		if selected {
-			card = core.BentoAccentCard(c, key, w, 6, t.Accent)
+			card = core.MD3TonalCard(c, key, w, 6, t.Accent)
 		} else {
-			card = core.BentoCard(c, key, w, 6)
+			card = core.MD3Card(c, key, w, 6)
 		}
 		card = card.OnClick(func() {
 			p.mu.Lock()
@@ -225,7 +225,7 @@ func (p *Page) audioPlayerBar(c *ui.Context, t *ui.Theme, w float32, svc ui.Serv
 	if title == "" {
 		title = snap.Book.Title
 	}
-	card := core.BentoAccentCard(c, "novel-audio-player", w, 12, t.Accent)
+	card := core.MD3TonalCard(c, "novel-audio-player", w, 12, t.Accent)
 	card.Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {

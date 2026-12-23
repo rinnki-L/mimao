@@ -82,10 +82,10 @@ func sortStrings(s []string) {
 }
 
 func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
+	md3Scroll(c, func(w float32) {
 		p.header(c, t, "novel-header-shelf", "书架", fmt.Sprintf("共 %d 本 · 网格 / 列表 / 瀑布 / 文件夹分组 / 平板双列", p.shelfCount))
 
-		layoutCard := core.BentoCard(c, "novel-shelf-layout", w, 12)
+		layoutCard := core.MD3Card(c, "novel-shelf-layout", w, 12)
 		layoutCard.Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(6).Children(func() {
 				for i, name := range shelfLayoutNames {
@@ -114,7 +114,7 @@ func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		toolsCard := core.BentoCard(c, "novel-shelf-tools", w, 12)
+		toolsCard := core.MD3Card(c, "novel-shelf-tools", w, 12)
 		toolsCard.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				c.Key("novel-shelf-search")
@@ -162,7 +162,7 @@ func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 }
 
 func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, w float32, span int, idx int, row data.ShelfRow, svc ui.Services, compact bool) {
-	card := core.BentoAccentCard(c, key, w, span, core.BentoModuleColor(idx+1, t.Accent))
+	card := core.MD3TonalCard(c, key, w, span, core.MD3ModuleColor(idx+1, t.Accent))
 	card.Children(func() {
 		ui.Text(c, row.Book.Title).Bold()
 		meta := row.Book.Author
@@ -221,14 +221,14 @@ func (p *Page) shelfWaterfall(c *ui.Context, t *ui.Theme, w float32, rows []data
 	} else if w < 960 {
 		cols = 2
 	}
-	ui.Row(c).FillWidth().Gap(core.BentoGap).ColumnSpan(core.BentoSpan(w, 12)).Children(func() {
+	ui.Row(c).FillWidth().Gap(core.MD3Gap).ColumnSpan(core.MD3Span(w, 12)).Children(func() {
 		buckets := make([][]data.ShelfRow, cols)
 		for i, row := range rows {
 			buckets[i%cols] = append(buckets[i%cols], row)
 		}
 		for col := 0; col < cols; col++ {
 			cc := col
-			ui.Column(c).FillEqually().Gap(core.BentoGap).Children(func() {
+			ui.Column(c).FillEqually().Gap(core.MD3Gap).Children(func() {
 				for i, row := range buckets[cc] {
 					p.shelfCard(c, t, fmt.Sprintf("novel-waterfall-%d-%d", cc, i), w, 0, i*cols+cc, row, svc, (cc+i)%3 != 0)
 				}
@@ -255,7 +255,7 @@ func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, w float32, rows []data.S
 	for _, name := range names {
 		folder := name
 		items := folders[folder]
-		card := core.BentoCard(c, "novel-folder-group-"+folder, w, 12)
+		card := core.MD3Card(c, "novel-folder-group-"+folder, w, 12)
 		card.Children(func() {
 			ui.Text(c, fmt.Sprintf("%s（%d）", folder, len(items))).Bold()
 			ui.Grid(c).Columns(2).Gap(10).Children(func() {

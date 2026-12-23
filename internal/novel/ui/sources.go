@@ -264,8 +264,8 @@ func (p *Page) exportSources(svc ui.Services) {
 }
 
 func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
-	bentoScroll(c, func(w float32) {
-		top := core.BentoCard(c, "novel-sources-top", w, 12)
+	md3Scroll(c, func(w float32) {
+		top := core.MD3Card(c, "novel-sources-top", w, 12)
 		top.Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 				c.Key("novel-sources-back")
@@ -282,7 +282,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 		})
 
-		importBox := core.BentoCard(c, "novel-sources-import-box", w, 12)
+		importBox := core.MD3Card(c, "novel-sources-import-box", w, 12)
 		importBox.Children(func() {
 			ui.Text(c, "导入 Legado 书源 JSON（数组或单个对象）").Bold()
 			c.Key("novel-sources-import-input")
@@ -293,7 +293,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		if p.sourceErr != "" {
-			errCard := core.BentoCard(c, "novel-sources-error", w, 12).BorderColor(t.Danger)
+			errCard := core.MD3Card(c, "novel-sources-error", w, 12).BorderColor(t.Danger)
 			errCard.Children(func() {
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "书源操作失败："+p.sourceErr+"。下一步：修正 JSON 后重试，或检查下方校验结果。").TextColor(t.Danger).Grow(1)
@@ -310,7 +310,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		if len(p.sourceIssues) > 0 {
-			issuesCard := core.BentoCard(c, "novel-source-issues", w, 12)
+			issuesCard := core.MD3Card(c, "novel-source-issues", w, 12)
 			issuesCard.Children(func() {
 				ui.Text(c, fmt.Sprintf("校验结果（%d 条）", len(p.sourceIssues))).Bold()
 				for i, is := range p.sourceIssues {
@@ -332,8 +332,8 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			for i, src := range p.sources {
 				idx := i
 				s := src
-				card := core.BentoAccentCard(c, fmt.Sprintf("novel-source-%d", idx), w, 6,
-					core.BentoModuleColor(idx+1, t.Accent))
+				card := core.MD3TonalCard(c, fmt.Sprintf("novel-source-%d", idx), w, 6,
+					core.MD3ModuleColor(idx+1, t.Accent))
 				card.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 						ui.Column(c).Grow(1).Gap(2).Children(func() {
@@ -375,7 +375,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		if p.sourceEditKey != "" {
-			editorCard := core.BentoCard(c, "novel-source-editor", w, 12)
+			editorCard := core.MD3Card(c, "novel-source-editor", w, 12)
 			editorCard.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					title := "编辑书源原始 JSON"
@@ -402,7 +402,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		}
 
 		if p.sourceExportText != "" {
-			exportBox := core.BentoCard(c, "novel-source-export-box", w, 12)
+			exportBox := core.MD3Card(c, "novel-source-export-box", w, 12)
 			exportBox.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Text(c, "导出结果（可复制保存）").Bold().Grow(1)

@@ -232,15 +232,15 @@ func (p *Page) View(c *ui.Context) {
 	p.ensureInitialLoads(c.Services())
 	t := c.Theme()
 	w, _ := c.Size()
-	ui.Row(c).Fill().Gap(core.BentoGap).Padding(4).Children(func() {
+	ui.Row(c).Fill().Gap(core.MD3Gap).Padding(4).Children(func() {
 		p.sidebar(c, w)
-		ui.Column(c).Fill().Grow(1).Gap(core.BentoGap).Children(func() {
+		ui.Column(c).Fill().Grow(1).Gap(core.MD3Gap).Children(func() {
 			p.header(c, w)
 			ui.Scroll(c).Fill().Padding(2).Children(func() {
-				ui.Column(c).Key(p.contentKey()).FillWidth().Gap(core.BentoGap).
+				ui.Column(c).Key(p.contentKey()).FillWidth().Gap(core.MD3Gap).
 					Transition(core.PageTransition()).Children(func() {
 					if p.statusNote != "" {
-						note := core.BentoAccentCard(c, "music-status-note", w, 0, t.Accent).
+						note := core.MD3TonalCard(c, "music-status-note", w, 0, t.Accent).
 							FillWidth().Padding(10, 14).Transition(core.PanelTransition())
 						note.Children(func() {
 							ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
@@ -307,7 +307,7 @@ func (p *Page) sidebar(c *ui.Context, w float32) {
 		Radius(core.RadiusLG).Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
 		Transition(core.RowTransition())
 	side.Children(func() {
-		card := core.BentoAccentCard(c, "account-card", w, 0, t.Accent).FillWidth().
+		card := core.MD3TonalCard(c, "account-card", w, 0, t.Accent).FillWidth().
 			Padding(12, 12).Gap(4)
 		card.Children(func() {
 			ui.Text(c, "音乐账号").Bold()
@@ -404,7 +404,7 @@ func (p *Page) selectSection(s section) {
 }
 
 func (p *Page) header(c *ui.Context, w float32) {
-	bar := core.BentoCard(c, "music-header", w, 0).FillWidth().Padding(10, 14)
+	bar := core.MD3Card(c, "music-header", w, 0).FillWidth().Padding(10, 14)
 	bar.Children(func() {
 		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, p.sectionTitle()).FontSize(17).Bold()
@@ -547,7 +547,7 @@ func (p *Page) confirmations(c *ui.Context) {
 }
 
 func (p *Page) emptyState(c *ui.Context, w float32, span int, title, next string, extra ...func()) {
-	card := core.BentoCard(c, fmt.Sprintf("empty-%d-%s", p.section, title), w, span)
+	card := core.MD3Card(c, fmt.Sprintf("empty-%d-%s", p.section, title), w, span)
 	card.Children(func() {
 		ui.Text(c, title).FontSize(17).Bold()
 		ui.Text(c, next).TextColor(c.Theme().TextMuted)
@@ -562,14 +562,14 @@ func (p *Page) emptyState(c *ui.Context, w float32, span int, title, next string
 }
 
 func (p *Page) loadingState(c *ui.Context, w float32, span int, key, animKey, text string) {
-	card := core.BentoCard(c, key, w, span)
+	card := core.MD3Card(c, key, w, span)
 	card.Children(func() {
 		core.PulseOpacity(ui.Text(c, text).TextColor(c.Theme().TextMuted), animKey, 0.45, 1)
 	})
 }
 
 func (p *Page) errorState(c *ui.Context, w float32, span int, err error, retry func()) {
-	card := core.BentoAccentCard(c, fmt.Sprintf("error-%d", p.section), w, span, c.Theme().Danger)
+	card := core.MD3TonalCard(c, fmt.Sprintf("error-%d", p.section), w, span, c.Theme().Danger)
 	card.Children(func() {
 		ui.Text(c, "加载失败").FontSize(17).Bold()
 		ui.Text(c, actionableError(err))
@@ -618,7 +618,7 @@ func (p *Page) songRow(c *ui.Context, w float32, span int, key string, song mode
 		id = ref.ID
 	}
 	isCollected := id != "" && p.collected[id]
-	card := core.BentoCard(c, key, w, span).Padding(12, 14).Gap(6)
+	card := core.MD3Card(c, key, w, span).Padding(12, 14).Gap(6)
 	card.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
 			ui.Text(c, song.Title).Bold()
