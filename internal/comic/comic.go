@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"time"
 
 	mygoUI "github.com/egoist/mygo/ui"
@@ -38,6 +40,16 @@ type Module struct {
 	ImageFavs     *data.ImageFavoriteService
 	Local         *data.LocalService
 	SearchHistory *data.SearchHistoryService
+
+	// ImageCache is the disk-backed image byte cache (<DataDir>/comic_images).
+	// Tests may replace it with data.MemoryByteStore.
+	ImageCache data.ImageCache
+	// Downloads fetches chapter image bytes and writes them under
+	// <DataDir>/comic_downloads; engine/fetch seams are injectable for tests.
+	Downloads *data.ComicLocalDownloadService
+	// CoverRefresh verifies a candidate cover by decoding it before adopting it
+	// into the tracked rows and re-syncing the shelf projection.
+	CoverRefresh *ComicCoverRefreshService
 
 	// LoadFailures records broken persisted sources on Init without blocking startup.
 	LoadFailures []string
@@ -76,8 +88,46 @@ func (m *Module) Init(deps core.Deps) error {
 	m.ImageFavs = data.NewImageFavoriteService(db)
 	m.Local = data.NewLocalService(db)
 	m.SearchHistory = data.NewSearchHistoryService(db)
+	m.ImageCache = data.NewDiskByteStore(filepath.Join(m.DataDir, "comic_images"), 200)
+	m.Downloads = m.newDownloadService()
+	m.CoverRefresh = &ComicCoverRefreshService{
+		DB: db,
+		Fetch: func(ctx context.Context, url string) ([]byte, error) {
+			return m.fetchImageBytes(ctx, request.Options{}, url)
+		},
+	}
 	_, m.LoadFailures = m.SourceManager.Reload()
 	return nil
+}
+
+// newDownloadService wires the downloader's engine and byte-fetch seams to this
+// module's live SourceEngine and cookie-jar WebClient.
+func (m *Module) newDownloadService() *data.ComicLocalDownloadService {
+	svc := data.NewComicLocalDownloadService(m.DataDir)
+	svc.FetchImages = func(ctx context.Context, sourceKey, comicID, chapterID string) ([]engine.ImageRef, error) {
+		res := m.Engine.ImagesWithHeaders(ctx, sourceKey, comicID, chapterID)
+		if len(res.Items) == 0 && len(res.Diagnostics) > 0 {
+			return nil, fmt.Errorf("%s", strings.Join(res.Diagnostics, "；"))
+		}
+		return res.Items, nil
+	}
+	svc.FetchBytes = func(ctx context.Context, ref engine.ImageRef) ([]byte, error) {
+		return m.fetchImageBytes(ctx, request.Options{Headers: ref.Headers}, ref.URL)
+	}
+	return svc
+}
+
+// fetchImageBytes fetches one image through the shared cookie-jar WebClient so
+// anti-hotlink headers/cookies are honoured. Non-2xx is an error.
+func (m *Module) fetchImageBytes(ctx context.Context, opts request.Options, url string) ([]byte, error) {
+	resp, err := m.Client.Fetch(ctx, url, opts)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("comic: 图片请求 HTTP %d", resp.StatusCode)
+	}
+	return resp.Body, nil
 }
 
 // NewRecorder returns the sole production ProgressRecorder for a comic.
