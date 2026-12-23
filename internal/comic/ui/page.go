@@ -198,6 +198,7 @@ type Page struct {
 	detailCoverSrc  ui.ImageSource
 	detailLocal     bool
 	detailManifest  *cbz.Manifest
+	detailOrder     int // 0 ascending, 1 descending
 
 	// Reader
 	reader       *readerState
@@ -381,6 +382,9 @@ func (p *Page) applyResultLocked(res jobResult) {
 		p.detailProgress = res.progress
 		p.detailCoverSrc = res.coverSrc
 		p.detailManifest = res.manifest
+		if res.err == "" {
+			p.status = ""
+		}
 	case jobReaderPage:
 		if p.reader != nil {
 			p.reader.pages = res.readerPages
@@ -389,6 +393,9 @@ func (p *Page) applyResultLocked(res jobResult) {
 		p.imageErr = res.imageErr
 		p.imageFavored = res.imageFavored
 		p.progressErr = res.progressErr
+		if res.imageErr == "" && res.progressErr == "" {
+			p.status = ""
+		}
 	case jobDetailFavorite:
 		p.detailFav = res.detailFav
 		if res.progress != nil {
@@ -421,7 +428,7 @@ func (p *Page) view(c *ui.Context, svc ui.Services) {
 	w, _ := c.Size()
 	wide := w >= 720
 	t := c.Theme()
-	ui.Row(c).Fill().Children(func() {
+	ui.Row(c).Fill().Background(t.Background).Children(func() {
 		p.sidebar(c, t, wide, svc)
 		ui.Column(c).Key(fmt.Sprintf("comic-content-%d-%d", p.screen, p.section)).
 			Fill().Transition(core.PageTransition()).Children(func() {
@@ -460,91 +467,115 @@ var sidebarItems = []sidebarItem{
 	{key: "categories", label: "分类", glyph: "▦", id: secCategories},
 }
 
-// sidebar renders the self-drawn 240px / 84px rail, mirroring the Flutter
-// comic module: four destinations plus a bottom settings entry.
+// sidebar renders the self-drawn 240px / 84px rail, faithful to the Flutter
+// _ComicSidebar: four 52-high destination rows with an M3 rail-style 56x32
+// indicator pill behind the icon, and a bottom settings row after a divider.
 func (p *Page) sidebar(c *ui.Context, t *ui.Theme, wide bool, svc ui.Services) {
 	width := float32(84)
 	if wide {
 		width = 240
 	}
-	c.Key("comic-sidebar")
-	ui.Column(c).Width(width).FillHeight().Padding(12, 8).Gap(6).
-		Background(t.Surface).BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Children(func() {
-		ui.Spacer(c).Height(12)
+	inner := width - core.Space24
+	ui.Column(c).Key("comic-sidebar").Width(width).FillHeight().
+		Background(t.Background).BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
+		ui.Box(c).Height(core.Space12)
 		for _, item := range sidebarItems {
 			it := item
 			selected := p.screen == screenSection && p.section == it.id
 			c.Key("comic-nav-" + it.key)
-			btn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
-				PaddingX(8).OnClick(func() { p.selectSection(it.id, svc) }).
-				Children(func() {
-					if wide {
-						ui.Spacer(c).Width(8)
-					}
-					pill := ui.Column(c).Width(56).Height(32).Center().Radius(16)
-					pillBg := ui.Transparent
+			btn := ui.Button(c, "").Width(inner).Height(52).MarginX(core.Space12).
+				BorderWidth(0).Radius(core.RadiusPill).Padding(0).Background(t.Background)
+			if !wide {
+				btn = btn.Justify(ui.Center)
+			} else {
+				btn = btn.Justify(ui.Start)
+			}
+			btn = btn.Children(func() {
+				if wide {
+					ui.Box(c).Width(8)
+				}
+				pill := ui.Column(c).Width(56).Height(32).Center().Radius(core.RadiusPill)
+				pillBg := ui.Transparent
+				if selected {
+					pillBg = t.Accent.Mix(t.Background, 0.80)
+				}
+				pill = pill.Background(core.AnimatedColor(pill, "comic-nav-pill-"+it.key, pillBg))
+				pill.Children(func() {
+					fg := t.TextMuted
 					if selected {
-						pillBg = t.Accent
+						fg = t.Text
 					}
-					pill = pill.Background(core.AnimatedColor(pill, "comic-nav-pill-"+it.key, pillBg))
-					pill.Children(func() {
-						glyph := ui.Text(c, it.glyph).FontSize(15).Bold()
-						glyphColor := t.TextMuted
-						if selected {
-							glyphColor = t.AccentText
-						}
-						glyph.TextColor(core.AnimatedColor(glyph, "comic-nav-glyph-"+it.key, glyphColor))
-					})
-					if wide {
-						ui.Spacer(c).Width(12)
-						label := ui.Text(c, it.label).Bold()
-						labelColor := t.TextMuted
-						if selected {
-							labelColor = t.Text
-						}
-						label.TextColor(core.AnimatedColor(label, "comic-nav-label-"+it.key, labelColor))
+					glyph := ui.Text(c, it.glyph).FontSize(20).TextColor(fg).LineHeight(1)
+					if selected {
+						glyph = glyph.Bold()
 					}
+					glyph.TextColor(core.AnimatedColor(glyph, "comic-nav-glyph-"+it.key, fg))
 				})
-			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				if wide {
+					ui.Box(c).Width(12)
+					labelColor := t.TextMuted
+					if selected {
+						labelColor = t.Text
+					}
+					label := core.Text(c, it.label, core.LabelLarge).TextColor(labelColor)
+					if selected {
+						label = label.Bold()
+					}
+					label.TextColor(core.AnimatedColor(label, "comic-nav-label-"+it.key, labelColor))
+				}
+			})
+			if btn.Clicked() {
+				p.deferAction(func() { p.selectSection(it.id, svc) })
+			}
 		}
 		ui.Spacer(c).FillEqually()
 		ui.Divider(c).BorderColor(t.Border)
 		c.Key("comic-nav-settings")
-		settingsBtn := ui.Button(c, "").FillWidth().Height(52).BorderWidth(0).Radius(14).
-			PaddingX(8).Tooltip("设置").OnClick(func() { p.openScreen(screenSettings, svc) }).
-			Children(func() {
-				if wide {
-					ui.Spacer(c).Width(8)
-				}
-				ui.Column(c).Width(56).Height(32).Center().Radius(16).Children(func() {
-					ui.Text(c, "⚙").FontSize(16).TextColor(t.TextMuted)
-				})
-				if wide {
-					ui.Spacer(c).Width(12)
-					ui.Text(c, "设置").TextColor(t.TextMuted)
-				}
+		settingsBtn := ui.Button(c, "").Width(inner).Height(52).MarginX(core.Space12).
+			BorderWidth(0).Radius(core.RadiusPill).Padding(0).Background(t.Background).Tooltip("设置")
+		if !wide {
+			settingsBtn = settingsBtn.Justify(ui.Center)
+		} else {
+			settingsBtn = settingsBtn.Justify(ui.Start)
+		}
+		settingsBtn = settingsBtn.Children(func() {
+			if wide {
+				ui.Box(c).Width(8)
+			}
+			ui.Column(c).Width(56).Height(32).Center().Radius(core.RadiusPill).Children(func() {
+				ui.Text(c, "⚙").FontSize(20).TextColor(t.TextMuted).LineHeight(1)
 			})
-		settingsBtn = core.ApplyInteraction(settingsBtn, settingsBtn.Hovered(), settingsBtn.Pressed())
+			if wide {
+				ui.Box(c).Width(12)
+				core.Text(c, "设置", core.LabelLarge).TextColor(t.TextMuted)
+			}
+		})
+		if settingsBtn.Clicked() {
+			p.deferAction(func() { p.openScreen(screenSettings, svc) })
+		}
 	})
 }
 
 func (p *Page) confirmBar(c *ui.Context, t *ui.Theme) {
 	cf := p.confirm
-	ui.Column(c).Key("comic-confirm-bar").FillWidth().Padding(12, 16).Gap(8).Background(t.Surface).
-		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, cf.title).Bold()
-		ui.Text(c, cf.detail).TextColor(t.TextMuted)
-		ui.Row(c).Gap(8).Children(func() {
+	ui.Column(c).Key("comic-confirm-bar").FillWidth().Padding(12, 16, 12, 16).Gap(core.Space8).
+		Background(t.Surface).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).
+		Transition(core.PanelTransition()).Children(func() {
+		core.Text(c, cf.title, core.TitleMedium).TextColor(t.Text)
+		core.Text(c, cf.detail, core.BodyMedium).TextColor(t.TextMuted)
+		ui.Row(c).FillWidth().Justify(ui.End).Gap(core.Space8).Children(func() {
+			c.Key("comic-confirm-no")
+			btnNo := textButton(c, "取消")
+			if btnNo.Clicked() {
+				p.confirm = nil
+				p.status = "已取消操作"
+			}
 			c.Key("comic-confirm-yes")
-			if ui.Button(c, "确认").Clicked() {
+			btnYes := core.FilledButton(c, "确认")
+			if btnYes.Clicked() {
 				action := cf.action
 				p.confirm = nil
 				p.deferAction(action)
-			}
-			c.Key("comic-confirm-no")
-			if ui.Button(c, "取消").Clicked() {
-				p.confirm = nil
-				p.status = "已取消操作"
 			}
 		})
 	})
@@ -631,6 +662,20 @@ func (p *Page) currentBrowseKeyLocked() string {
 	return ""
 }
 
+func (p *Page) setBrowseSource(key string, svc ui.Services) {
+	p.mu.Lock()
+	if key == "" || p.browseSourceKey == key {
+		p.mu.Unlock()
+		return
+	}
+	p.browseSourceKey = key
+	p.status = "当前源：" + displaySource(key, p.sources)
+	p.bumpJobLocked()
+	p.deferAction(func() { p.loadSection(svc) })
+	p.mu.Unlock()
+	p.flushPending()
+}
+
 func (p *Page) cycleBrowseSource(svc ui.Services) {
 	p.mu.Lock()
 	var enabled []string
@@ -656,6 +701,16 @@ func (p *Page) cycleBrowseSource(svc ui.Services) {
 	p.deferAction(func() { p.loadSection(svc) })
 	p.mu.Unlock()
 	p.flushPending()
+}
+
+func enabledSources(sources []engine.SourceScript) []engine.SourceScript {
+	var out []engine.SourceScript
+	for _, s := range sources {
+		if s.Enabled {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func displaySource(key string, sources []engine.SourceScript) string {
@@ -835,17 +890,17 @@ func (p *Page) runSearch(svc ui.Services) {
 	})
 }
 
-// errorBanner renders an actionable error state with a retry/next step.
+// errorBanner renders an actionable inline error panel.
 func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func()) {
-	ui.Column(c).Key("comic-error-"+title).FillWidth().Gap(8).Padding(16).Radius(14).
-		Background(t.Surface).BorderWidth(1, 1, 1, 1).BorderColor(t.Danger).
+	ui.Column(c).Key("comic-error-" + title).FillWidth().Gap(core.Space8).Padding(core.Space16).
+		Radius(core.RadiusMD).Background(t.Danger.Mix(t.Surface, 0.88)).
 		Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, title).Bold().TextColor(t.Danger)
+		core.Text(c, title, core.BodyMedium).TextColor(t.Danger)
 		if retry != nil {
 			c.Key("comic-error-" + title)
-			if ui.Button(c, "重试").Clicked() {
-				fn := retry
-				p.deferAction(fn)
+			btn := core.TonalButton(c, "重试")
+			if btn.Clicked() {
+				p.deferAction(retry)
 			}
 		}
 	})
@@ -853,25 +908,9 @@ func (p *Page) errorBanner(c *ui.Context, t *ui.Theme, title string, retry func(
 
 // emptyState renders "why it is empty + what to do next".
 func (p *Page) emptyState(c *ui.Context, t *ui.Theme, title, next string, actionLabel string, action func()) {
-	ui.Column(c).Key("comic-empty-" + title).FillWidth().Gap(10).Padding(24).Radius(14).
-		Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, title).FontSize(17).Bold()
-		ui.Text(c, next).TextColor(t.TextMuted)
-		if actionLabel != "" && action != nil {
-			c.Key("comic-empty-" + title)
-			if ui.Button(c, actionLabel).Clicked() {
-				fn := action
-				p.deferAction(fn)
-			}
-		}
-	})
+	p.centeredMessage(c, t, "▤", title, next, actionLabel, action, false)
 }
 
 func (p *Page) statusLine(c *ui.Context, t *ui.Theme) {
-	if p.busy != "" {
-		busy := ui.Text(c, p.busy).TextColor(t.TextMuted)
-		core.PulseOpacity(busy, "comic-busy-pulse", 0.45, 1)
-	} else if p.status != "" {
-		ui.Text(c, p.status).TextColor(t.TextMuted)
-	}
+	p.statusBar(c, t)
 }
