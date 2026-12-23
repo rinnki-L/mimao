@@ -214,7 +214,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				idx := i
 				chapter := ch
 				c.Key(fmt.Sprintf("novel-chapter-%d", idx))
-				btn := ui.Button(c, chapter.Title).FillWidth().Transition(core.RowTransition(idx))
+				btn := ui.Button(c, chapter.Title).FillWidth().Transition(core.RowTransition())
 				bg := ui.Transparent
 				if p.detailProgress != nil && p.detailProgress.ChapterIndex == idx+1 {
 					bg = t.Accent

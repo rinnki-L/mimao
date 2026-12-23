@@ -161,7 +161,7 @@ func (p *Page) shelfCard(c *ui.Context, t *ui.Theme, key string, idx int, row da
 	c.Key(key)
 	card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(14).
 		Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-		Transition(core.RowTransition(idx))
+		Transition(core.RowTransition())
 	card = card.Children(func() {
 		ui.Text(c, row.Book.Title).Bold()
 		meta := row.Book.Author

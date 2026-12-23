@@ -220,7 +220,7 @@ func (s *Shell) homeView(c *ui.Context) {
 					card := ui.Column(c).Key(fmt.Sprintf("home-tile-%d", idx)).
 						FillEqually().Gap(8).Padding(18).Radius(core.RadiusLG).
 						Background(c.Theme().Surface).
-						Transition(core.RowTransition(idx)).Children(func() {
+						Transition(core.RowTransition()).Children(func() {
 						if idx == len(tiles) {
 							ui.Text(c, "统一书架").FontSize(18).Bold()
 							ui.Text(c, "跨模块进度与收藏").TextColor(c.Theme().TextMuted)
@@ -306,12 +306,12 @@ func (s *Shell) libraryView(c *ui.Context) {
 			_ = empty
 			return
 		}
-		for i, e := range s.entries {
+		for _, e := range s.entries {
 			entry := e
 			row := ui.Row(c).Key(fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName)).
 				FillWidth().Gap(12).Padding(12, 14).Radius(core.RadiusMD).
 				Background(c.Theme().Surface).AlignItems(ui.Center).
-				Transition(core.RowTransition(i)).Children(func() {
+				Transition(core.RowTransition()).Children(func() {
 				ui.Column(c).Gap(4).Children(func() {
 					ui.Text(c, entry.Title).Bold()
 					ui.Text(c, fmt.Sprintf("%s · %s", entry.MediaType, entry.SourceName)).

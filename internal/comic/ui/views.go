@@ -179,7 +179,7 @@ func (p *Page) libraryRow(c *ui.Context, t *ui.Theme, svc ui.Services, key strin
 	ref data.Ref, title, sub string, favLabel string, favFn func(), open func()) {
 	c.Key(key)
 	row := ui.Row(c).FillWidth().Gap(10).Padding(10, 12).Radius(12).
-		Background(t.Surface).AlignItems(ui.Center).Transition(core.RowTransition(idx)).Children(func() {
+		Background(t.Surface).AlignItems(ui.Center).Transition(core.RowTransition()).Children(func() {
 		ui.Column(c).Gap(3).Children(func() {
 			ui.Text(c, title).Bold()
 			if sub != "" {
@@ -269,7 +269,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for gi, g := range p.exploreGroups {
 			group := g
 			ui.Column(c).Key(fmt.Sprintf("comic-explore-group-%d", gi)).FillWidth().Gap(8).
-				Transition(core.RowTransition(gi)).Children(func() {
+				Transition(core.RowTransition()).Children(func() {
 				ui.Text(c, group.Title).FontSize(17).Bold()
 				if len(group.Diagnostics) > 0 {
 					ui.Text(c, "分区诊断："+strings.Join(group.Diagnostics, "；")).TextColor(t.TextMuted)
@@ -283,7 +283,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					it := item
 					key := fmt.Sprintf("comic-explore-%d-%d", gi, ci)
 					c.Key(key)
-					btn := ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition(ci))
+					btn := ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition())
 					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 					if btn.Clicked() {
 						hit := searchHit{Summary: it, SourceKey: p.currentBrowseKeyLocked()}
@@ -316,14 +316,14 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		for pi, part := range p.category.Parts {
 			pt := part
 			ui.Column(c).Key(fmt.Sprintf("comic-cat-part-%d", pi)).FillWidth().Gap(6).
-				Transition(core.RowTransition(pi)).Children(func() {
+				Transition(core.RowTransition()).Children(func() {
 				if pt.Name != "" {
 					ui.Text(c, pt.Name).Bold()
 				}
 				for ii, item := range pt.Items {
 					it := item
 					c.Key(fmt.Sprintf("comic-cat-%d-%d", pi, ii))
-					btn := ui.Button(c, it.Name).Transition(core.RowTransition(ii))
+					btn := ui.Button(c, it.Name).Transition(core.RowTransition())
 					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 					if btn.Clicked() {
 						item := it
@@ -341,7 +341,7 @@ func (p *Page) categoriesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				for ci, item := range p.catComics {
 					it := item
 					c.Key(fmt.Sprintf("comic-cat-hit-%d", ci))
-					btn := ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition(ci))
+					btn := ui.Button(c, it.Title).FillWidth().Transition(core.RowTransition())
 					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 					if btn.Clicked() {
 						hit := searchHit{Summary: it, SourceKey: p.currentBrowseKeyLocked()}
@@ -473,7 +473,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			chIdx := i
 			c.Key(fmt.Sprintf("comic-chapter-%d", i))
 			btn := ui.Button(c, fmt.Sprintf("%s · %s", ch.ID, ch.Title)).FillWidth().
-				Transition(core.RowTransition(i))
+				Transition(core.RowTransition())
 			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 			if btn.Clicked() {
 				idx := chIdx
@@ -619,7 +619,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			src := s
 			c.Key(fmt.Sprintf("comic-source-row-%d", i))
 			row := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).Background(t.Surface).
-				Transition(core.RowTransition(i)).Children(func() {
+				Transition(core.RowTransition()).Children(func() {
 				name := src.Name
 				if name == "" {
 					name = src.Key
@@ -715,7 +715,7 @@ func (p *Page) imageFavoritesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			fav := f
 			c.Key(fmt.Sprintf("comic-image-fav-%d", i))
 			row := ui.Row(c).FillWidth().Gap(10).Padding(10, 12).Radius(12).Background(t.Surface).
-				AlignItems(ui.Center).Transition(core.RowTransition(i)).Children(func() {
+				AlignItems(ui.Center).Transition(core.RowTransition()).Children(func() {
 				ui.Column(c).Gap(2).Children(func() {
 					ui.Text(c, fav.ComicTitle+" · "+fav.ChapterTitle+" 第"+fmt.Sprint(fav.Page)+"页").Bold()
 					ui.Text(c, fav.ImageURL).TextColor(t.TextMuted)

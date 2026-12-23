@@ -117,7 +117,7 @@ func (p *Page) discoverView(c *ui.Context) {
 				row := ui.Row(c).Key(fmt.Sprintf("rank-%s-%d", r.ID, i)).
 					FillWidth().Gap(12).Padding(12, 14).MarginBottom(8).
 					Radius(core.RadiusMD).Background(c.Theme().Surface).AlignItems(ui.Center).
-					Transition(core.RowTransition(i))
+					Transition(core.RowTransition())
 				row.Children(func() {
 					ui.Column(c).Gap(4).Children(func() {
 						ui.Text(c, r.Title).Bold()

@@ -1011,7 +1011,7 @@ func (p *Page) emptyStateAction(c *ui.Context, t *ui.Theme, why, next, label str
 func (p *Page) card(c *ui.Context, t *ui.Theme, key, title, subtitle string, idx int, action func()) {
 	c.Key(key)
 	card := ui.Button(c, "").FillWidth().BorderWidth(1).BorderColor(t.Border).Radius(12).
-		Padding(12, 14).OnClick(action).Transition(core.RowTransition(idx))
+		Padding(12, 14).OnClick(action).Transition(core.RowTransition())
 	card = card.Children(func() {
 		ui.Column(c).Gap(4).Children(func() {
 			ui.Text(c, title).Bold()

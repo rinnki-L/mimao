@@ -245,7 +245,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			c.Key(fmt.Sprintf("novel-local-%d", idx))
 			card := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
 				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.RowTransition(idx))
+				Transition(core.RowTransition())
 			card = card.Children(func() {
 				ui.Text(c, b.Title).Bold()
 				meta := joinDot(b.Author, b.Format.Label())

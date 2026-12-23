@@ -342,7 +342,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				c.Key(key)
 				card := ui.Column(c).Padding(12, 14).Gap(2).Radius(12).
 					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition(idx))
+					Transition(core.RowTransition())
 				card.Children(func() {
 					c.Key(key + "-value")
 					ui.Text(c, fmt.Sprintf("%d", n)).FontSize(20).Bold().
@@ -368,7 +368,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				c.Key(fmt.Sprintf("novel-conflict-%d", idx))
 				card := ui.Column(c).FillWidth().Gap(4).Padding(12).Radius(12).
 					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition(idx))
+					Transition(core.RowTransition())
 				card = card.Children(func() {
 					ui.Text(c, ch.title).Bold()
 					ui.Text(c, ch.detail).FontSize(12).TextColor(t.Warning)

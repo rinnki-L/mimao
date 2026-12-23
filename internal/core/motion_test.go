@@ -12,12 +12,21 @@ func TestMotionPresets(t *testing.T) {
 	if MotionFast >= MotionBase || MotionBase >= MotionPage || MotionPage >= MotionSlow {
 		t.Fatalf("motion durations must increase: %v %v %v %v", MotionFast, MotionBase, MotionPage, MotionSlow)
 	}
-	if Stagger(0) != 0 || Stagger(3) <= Stagger(2) || Stagger(999) != Stagger(MotionStaggerMax) {
-		t.Fatalf("unexpected stagger: %v %v %v", Stagger(0), Stagger(3), Stagger(999))
-	}
 	pt := PageTransition()
 	if pt.Enter == nil || pt.Exit == nil || pt.Duration != MotionPage || pt.AfterExits {
 		t.Fatalf("unexpected page transition: %+v", pt)
+	}
+	// Motion-driven style: incoming content is readable immediately, with no
+	// hidden first frame and no delayed introduction.
+	if pt.Enter.Opacity != 0 {
+		t.Fatalf("page transition must not start from invisible: %+v", pt.Enter)
+	}
+	row := RowTransition()
+	if row.Animation != nil {
+		t.Fatalf("row transition must not stagger or delay content: %+v", row)
+	}
+	if row.Enter != nil && row.Enter.Opacity != 0 {
+		t.Fatalf("row transition must not start from invisible: %+v", row.Enter)
 	}
 	panel := PanelTransition()
 	if panel.Enter == nil || panel.Exit == nil || panel.Duration != MotionBase {

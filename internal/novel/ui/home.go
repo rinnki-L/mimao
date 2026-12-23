@@ -49,7 +49,7 @@ func (p *Page) homeView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			c.Key(key)
 			card := ui.Column(c).FillEqually().Padding(14).Gap(4).Radius(14).
 				Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-				Transition(core.RowTransition(idx))
+				Transition(core.RowTransition())
 			card.Children(func() {
 				c.Key(key + "-value")
 				ui.Text(c, value).FontSize(22).Bold().

@@ -337,7 +337,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				c.Key(fmt.Sprintf("novel-source-%d", idx))
 				card := ui.Column(c).FillWidth().Gap(6).Padding(12).Radius(12).
 					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition(idx))
+					Transition(core.RowTransition())
 				card = card.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 						ui.Column(c).Grow(1).Gap(2).Children(func() {

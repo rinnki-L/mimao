@@ -398,7 +398,7 @@ func (p *Page) playlistListView(c *ui.Context) {
 		row := ui.Row(c).Key(fmt.Sprintf("playlist-%d-%d", item.CloudListID, i)).
 			FillWidth().Gap(12).Padding(12, 14).MarginBottom(8).
 			Radius(core.RadiusMD).Background(c.Theme().Surface).AlignItems(ui.Center).
-			Transition(core.RowTransition(i))
+			Transition(core.RowTransition())
 		row.Children(func() {
 			ui.Column(c).Gap(4).Children(func() {
 				ui.Text(c, item.Title).Bold()
@@ -448,7 +448,7 @@ func (p *Page) addSongsPanel(c *ui.Context, cloudListID int) {
 		for i, song := range p.addSongResults {
 			s := song
 			row := ui.Row(c).Key(fmt.Sprintf("add-song-%d", i)).
-				FillWidth().Gap(8).AlignItems(ui.Center).Transition(core.RowTransition(i))
+				FillWidth().Gap(8).AlignItems(ui.Center).Transition(core.RowTransition())
 			row.Children(func() {
 				ui.Text(c, s.Title+" — "+s.ArtistText())
 				ui.Spacer(c).FillEqually()

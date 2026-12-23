@@ -212,7 +212,7 @@ func (p *Page) playerView(c *ui.Context) {
 			item := ui.Row(c).Key(fmt.Sprintf("queue-%d", i)).
 				FillWidth().Gap(10).Padding(8, 12).MarginBottom(6).
 				Radius(core.RadiusSM).Background(t.Surface).AlignItems(ui.Center).
-				Transition(core.RowTransition(i))
+				Transition(core.RowTransition())
 			item.Children(func() {
 				ui.Text(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText()))
 				ui.Spacer(c).FillEqually()

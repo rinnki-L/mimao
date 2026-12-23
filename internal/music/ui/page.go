@@ -336,9 +336,8 @@ func (p *Page) sidebar(c *ui.Context) {
 				FontSize(12).TextColor(t.TextMuted)
 		} else {
 			ui.Scroll(c).Fill().Children(func() {
-				for i, pl := range p.playlists {
+				for _, pl := range p.playlists {
 					item := pl
-					idx := i
 					selected := p.section == secPlaylist && p.selectedPlaylist != nil &&
 						p.selectedPlaylist.CloudListID == item.CloudListID
 					bg := t.Background
@@ -347,7 +346,7 @@ func (p *Page) sidebar(c *ui.Context) {
 					}
 					btn := ui.Button(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).
 						Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID)).
-						FillWidth().Transition(core.RowTransition(idx))
+						FillWidth().Transition(core.RowTransition())
 					btn = btn.Background(core.AnimatedColor(btn, "sidebar-playlist-bg", bg))
 					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 					if btn.Clicked() {
@@ -599,7 +598,7 @@ func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, e
 	c.Key(key)
 	row := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).MarginBottom(8).
 		Radius(core.RadiusMD).Background(c.Theme().Surface).
-		Transition(core.RowTransition(index))
+		Transition(core.RowTransition())
 	row.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, song.Title).Bold()

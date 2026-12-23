@@ -187,7 +187,7 @@ func (p *Page) settingsView(c *ui.Context) {
 	ui.Column(c).FillWidth().Gap(12).Children(func() {
 		ui.Text(c, "设置").FontSize(18).Bold()
 		ui.Column(c).Key("settings-playback").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Transition(core.RowTransition(0)).Children(func() {
+			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
 			ui.Text(c, "播放与上报").Bold()
 			if ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）").Changed() {
 				if st := p.access.coreStore(); st != nil {
@@ -205,7 +205,7 @@ func (p *Page) settingsView(c *ui.Context) {
 			ui.Text(c, engineText).TextColor(t.TextMuted)
 		})
 		ui.Column(c).Key("settings-account").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Transition(core.RowTransition(1)).Children(func() {
+			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
 			ui.Text(c, "账号与同步").Bold()
 			ui.Text(c, p.identityStatus()).TextColor(t.TextMuted)
 			if ui.Button(c, "前往扫码登录").Clicked() {
@@ -213,7 +213,7 @@ func (p *Page) settingsView(c *ui.Context) {
 			}
 		})
 		ui.Column(c).Key("settings-unimplemented").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Transition(core.RowTransition(2)).Children(func() {
+			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
 			ui.Text(c, "尚未实现的能力").Bold()
 			ui.Text(c, "扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
 				TextColor(t.TextMuted)

@@ -131,7 +131,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				c.Key(fmt.Sprintf("novel-merged-%d", idx))
 				card := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).Radius(12).
 					Background(t.Surface).BorderWidth(1).BorderColor(t.Border).
-					Transition(core.RowTransition(idx))
+					Transition(core.RowTransition())
 				card = card.Children(func() {
 					ui.Text(c, book.Title).Bold()
 					if sub != "" {

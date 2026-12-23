@@ -399,7 +399,7 @@ func (p *Page) readerTOC(c *ui.Context, t *ui.Theme, r *readerState, svc ui.Serv
 					idx := i
 					chapter := ch
 					c.Key(fmt.Sprintf("novel-toc-%d", idx))
-					btn := ui.Button(c, chapter.Title).FillWidth().Transition(core.RowTransition(idx))
+					btn := ui.Button(c, chapter.Title).FillWidth().Transition(core.RowTransition())
 					bg := ui.Transparent
 					if idx == r.chapterIdx {
 						bg = t.Accent

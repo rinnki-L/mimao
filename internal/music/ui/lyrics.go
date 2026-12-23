@@ -338,7 +338,7 @@ func (p *Page) lyricsView(c *ui.Context) {
 				color = t.Accent
 			}
 			txt = txt.TextColor(core.AnimatedColor(txt, "lyric-color", color))
-			txt = txt.Padding(4, 8).Transition(core.RowTransition(i))
+			txt = txt.Padding(4, 8).Transition(core.RowTransition())
 		}
 	})
 }
