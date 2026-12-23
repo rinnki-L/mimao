@@ -222,25 +222,31 @@ func (p *Page) playlistForm(c *ui.Context) {
 	if !p.showPlaylistForm {
 		return
 	}
+	t := c.Theme()
 	label := "新建云歌单"
 	if p.formCloudID != 0 {
 		label = "修改歌单名称"
 	}
-	ui.Column(c).Key("playlist-form").FillWidth().Gap(8).Padding(14, 16).MarginBottom(12).
-		Radius(core.RadiusMD).Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, label).Bold()
-		ui.TextInput(c, &p.formTitle).Placeholder("歌单名称")
-		if p.formErr != "" {
-			ui.Text(c, p.formErr)
-		}
-		ui.Row(c).Gap(8).Children(func() {
-			if ui.Button(c, "保存").Clicked() {
-				p.submitPlaylistForm(svcOf(c))
+	ui.Column(c).Key("playlist-form").FillWidth().Gap(core.Space8).Padding(14, 16).
+		MarginBottom(core.Space12).Radius(core.RadiusLG).Background(t.Surface).
+		BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
+		Transition(core.PanelTransition()).Children(func() {
+		core.TitleMediumText(c, label).TextColor(t.Text)
+		ui.Column(c).FillWidth().Children(func() {
+			field := core.FilledField(c, &p.formTitle).Placeholder("歌单名称")
+			if field.Submitted() {
+				p.submitPlaylistForm(p.services)
 			}
-			if ui.Button(c, "取消").Clicked() {
+		})
+		if p.formErr != "" {
+			core.BodySmallText(c, p.formErr).TextColor(t.Danger)
+		}
+		ui.Row(c).Gap(core.Space8).Children(func() {
+			core.FilledButton(c, "保存", func() { p.submitPlaylistForm(p.services) })
+			core.TextButton(c, "取消", func() {
 				p.showPlaylistForm = false
 				p.formErr = ""
-			}
+			})
 		})
 	})
 }
@@ -288,62 +294,62 @@ func (p *Page) submitPlaylistForm(svc ui.Services) {
 }
 
 func (p *Page) playlistView(c *ui.Context) {
-	ui.Column(c).FillWidth().Gap(10).Children(func() {
+	t := c.Theme()
+	ui.Column(c).FillWidth().Padding(12, 16, 24, 16).Gap(core.Space12).Children(func() {
 		p.playlistForm(c)
 		if p.playlistWriteErr != "" {
-			ui.Row(c).Key("playlist-write-err").FillWidth().Gap(10).Padding(10, 14).
-				Radius(core.RadiusSM).Background(c.Theme().Surface).Transition(core.PanelTransition()).
-				Children(func() {
-					ui.Text(c, p.playlistWriteErr+"。请确认已登录酷狗账号后重试。")
-					ui.Spacer(c).FillEqually()
-					btn := ui.Button(c, "知道了")
-					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-					if btn.Clicked() {
-						p.playlistWriteErr = ""
-					}
-				})
+			core.SnackBar(c, p.playlistWriteErr+"。请确认已登录酷狗账号后重试。", "知道了", func() {
+				p.playlistWriteErr = ""
+				p.services.Invalidate()
+			}).Key("playlist-write-err")
 		}
 		if p.selectedPlaylist == nil {
-			ui.Column(c).Key("playlist-list").FillWidth().Gap(10).
+			ui.Column(c).Key("playlist-list").FillWidth().Gap(core.Space12).
 				Transition(core.PanelTransition()).Children(func() {
 				p.playlistListView(c)
 			})
 			return
 		}
 		pl := p.selectedPlaylist
-		ui.Column(c).Key(fmt.Sprintf("playlist-detail-%d", pl.CloudListID)).FillWidth().Gap(10).
-			Transition(core.DrawerTransition()).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-				ui.Text(c, fmt.Sprintf("%s（%d 首）", pl.Title, pl.SongCount)).FontSize(18).Bold()
-				ui.Spacer(c).FillEqually()
-				if ui.Button(c, "返回列表").Clicked() {
+		ui.Column(c).Key(fmt.Sprintf("playlist-detail-%d", pl.CloudListID)).FillWidth().
+			Gap(core.Space12).Transition(core.DrawerTransition()).Children(func() {
+			// Flutter _buildHeader: 96 cover r10 + 16 gap, titleLarge title,
+			// bodySmall muted count, 8 gap, divider, 4 gap.
+			ui.Row(c).FillWidth().Gap(core.Space16).AlignItems(ui.Center).Children(func() {
+				coverThumb(c, 96, core.RadiusSM, "♫", 36)
+				ui.Column(c).Grow(1).Gap(core.Space4).Children(func() {
+					core.TitleLargeText(c, fmt.Sprintf("%s（%d 首）", pl.Title, pl.SongCount)).MaxLines(2)
+				})
+			})
+			ui.Row(c).FillWidth().Gap(core.Space8).Wrap().AlignItems(ui.Center).Children(func() {
+				core.TextButton(c, "返回列表", func() {
 					p.selectedPlaylist = nil
 					p.section = secPlaylist
-				}
-				if ui.Button(c, "改名").Clicked() {
-					p.openPlaylistForm(pl.CloudListID)
-				}
-				if ui.Button(c, "删除歌单").Clicked() {
+				})
+				core.TonalButton(c, "改名", func() { p.openPlaylistForm(pl.CloudListID) })
+				core.OutlinedButton(c, "删除歌单", func() {
 					p.askConfirm(&confirmRequest{
 						kind:        "deletePlaylist",
 						title:       "删除云歌单",
 						message:     "确定删除歌单「" + pl.Title + "」？此操作不可撤销。",
 						cloudListID: pl.CloudListID,
 					})
-				}
-				if ui.Button(c, "加歌").Clicked() {
-					p.showAddSongs = !p.showAddSongs
-				}
+				})
+				core.TonalButton(c, "加歌", func() { p.showAddSongs = !p.showAddSongs })
 			})
+			ui.Divider(c)
 			if p.showAddSongs {
 				p.addSongsPanel(c, pl.CloudListID)
 			}
 			if p.playlistErr != nil {
-				p.errorState(c, p.playlistErr, func() { p.loadCloudTracks(svcOf(c), pl.CloudListID) })
+				p.errorState(c, p.playlistErr, func() { p.loadCloudTracks(p.services, pl.CloudListID) })
 				return
 			}
 			if p.playlistLoading {
-				core.PulseOpacity(ui.Text(c, "正在加载云歌单曲目…").TextColor(c.Theme().TextMuted), "playlist-tracks-loading", 0.45, 1)
+				ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(core.Space24).Children(func() {
+					core.PulseOpacity(core.BodyMediumText(c, "正在加载云歌单曲目…").TextColor(t.TextMuted),
+						"playlist-tracks-loading", 0.45, 1)
+				})
 				return
 			}
 			if len(p.cloudTracks) == 0 {
@@ -354,7 +360,7 @@ func (p *Page) playlistView(c *ui.Context) {
 			for i, tr := range p.cloudTracks {
 				track := tr
 				p.songRow(c, fmt.Sprintf("cloud-track-%d", i), i, track.Song, func() {
-					if ui.Button(c, "移出").Clicked() {
+					core.TextButton(c, "移出", func() {
 						p.askConfirm(&confirmRequest{
 							kind:        "removeTrack",
 							title:       "移出曲目",
@@ -362,7 +368,7 @@ func (p *Page) playlistView(c *ui.Context) {
 							cloudListID: pl.CloudListID,
 							fileID:      track.FileID,
 						})
-					}
+					})
 				})
 			}
 		})
@@ -370,22 +376,21 @@ func (p *Page) playlistView(c *ui.Context) {
 }
 
 func (p *Page) playlistListView(c *ui.Context) {
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "云歌单").FontSize(18).Bold()
-		ui.Spacer(c).FillEqually()
-		if ui.Button(c, "刷新").Clicked() {
-			p.loadPlaylists(svcOf(c))
-		}
-		if ui.Button(c, "新建歌单").Clicked() {
-			p.openPlaylistForm(0)
-		}
+	t := c.Theme()
+	ui.Row(c).FillWidth().Gap(core.Space8).AlignItems(ui.Center).Children(func() {
+		core.TitleLargeText(c, "云歌单").Grow(1)
+		core.TextButton(c, "刷新", func() { p.loadPlaylists(p.services) })
+		core.Fab(c, "新建歌单", func() { p.openPlaylistForm(0) })
 	})
 	if p.playlistErr != nil {
-		p.errorState(c, p.playlistErr, func() { p.loadPlaylists(svcOf(c)) })
+		p.errorState(c, p.playlistErr, func() { p.loadPlaylists(p.services) })
 		return
 	}
 	if p.playlistLoading && len(p.playlists) == 0 {
-		core.PulseOpacity(ui.Text(c, "正在加载云歌单…").TextColor(c.Theme().TextMuted), "playlists-loading", 0.45, 1)
+		ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(core.Space24).Children(func() {
+			core.PulseOpacity(core.BodyMediumText(c, "正在加载云歌单…").TextColor(t.TextMuted),
+				"playlists-loading", 0.45, 1)
+		})
 		return
 	}
 	if len(p.playlists) == 0 {
@@ -395,68 +400,74 @@ func (p *Page) playlistListView(c *ui.Context) {
 	}
 	for i, pl := range p.playlists {
 		item := pl
-		row := ui.Row(c).Key(fmt.Sprintf("playlist-%d-%d", item.CloudListID, i)).
-			FillWidth().Gap(12).Padding(12, 14).MarginBottom(8).
-			Radius(core.RadiusMD).Background(c.Theme().Surface).AlignItems(ui.Center).
+		// Flutter wide playlist card: r20, padding 12/8, 56 cover r10,
+		// title + "N首 · creator" subtitle, trailing privacy chip/menu.
+		row := ui.Column(c).Key(fmt.Sprintf("playlist-%d-%d", item.CloudListID, i)).
+			FillWidth().Gap(core.Space4).Padding(8, 12).MarginBottom(core.Space8).
+			Radius(core.RadiusLG).Background(t.Surface).
+			BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
 			Transition(core.RowTransition())
 		row.Children(func() {
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Text(c, item.Title).Bold()
-				ui.Text(c, fmt.Sprintf("%d 首", item.SongCount)).
-					FontSize(12).TextColor(c.Theme().TextMuted)
-			})
-			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "打开").Clicked() {
-				p.openPlaylist(item)
-			}
-			if ui.Button(c, "改名").Clicked() {
-				p.openPlaylistForm(item.CloudListID)
-			}
-			if ui.Button(c, "删除歌单").Clicked() {
-				p.askConfirm(&confirmRequest{
-					kind:        "deletePlaylist",
-					title:       "删除云歌单",
-					message:     "确定删除歌单「" + item.Title + "」？此操作不可撤销。",
-					cloudListID: item.CloudListID,
+			ui.Row(c).FillWidth().Gap(core.Space12).AlignItems(ui.Center).Children(func() {
+				coverThumb(c, 56, core.RadiusSM, "♫", 24)
+				ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
+					core.BodyMediumText(c, item.Title).MaxLines(1)
+					core.BodySmallText(c, fmt.Sprintf("%d 首", item.SongCount)).
+						TextColor(t.TextMuted).MaxLines(1)
 				})
-			}
+				core.TextButton(c, "打开", func() { p.openPlaylist(item) })
+				core.TextButton(c, "改名", func() { p.openPlaylistForm(item.CloudListID) })
+				core.TextButton(c, "删除歌单", func() {
+					p.askConfirm(&confirmRequest{
+						kind:        "deletePlaylist",
+						title:       "删除云歌单",
+						message:     "确定删除歌单「" + item.Title + "」？此操作不可撤销。",
+						cloudListID: item.CloudListID,
+					})
+				})
+			})
 		})
 		core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 	}
 }
 
 func (p *Page) addSongsPanel(c *ui.Context, cloudListID int) {
-	ui.Column(c).Key("add-songs-panel").FillWidth().Gap(8).Padding(12, 14).MarginBottom(10).
-		Radius(core.RadiusMD).Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, "搜索曲目加入歌单").Bold()
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			if ui.TextInput(c, &p.addSongQuery).Placeholder("歌名或歌手").Label("加歌搜索输入框").Submitted() {
-				p.searchAddSongs(svcOf(c))
-			}
-			if ui.Button(c, "查找").Clicked() {
-				p.searchAddSongs(svcOf(c))
-			}
+	t := c.Theme()
+	ui.Column(c).Key("add-songs-panel").FillWidth().Gap(core.Space8).
+		Padding(12, 14).MarginBottom(core.Space10).
+		Radius(core.RadiusLG).Background(t.Surface).
+		BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
+		Transition(core.PanelTransition()).Children(func() {
+		core.TitleSmallText(c, "搜索曲目加入歌单").TextColor(t.Text)
+		ui.Row(c).FillWidth().Gap(core.Space8).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Children(func() {
+				field := core.FilledField(c, &p.addSongQuery).Placeholder("歌名或歌手").
+					Label("加歌搜索输入框")
+				if field.Submitted() {
+					p.searchAddSongs(p.services)
+				}
+			})
+			core.TonalButton(c, "查找", func() { p.searchAddSongs(p.services) })
 		})
 		if p.addSongErr != nil {
-			ui.Text(c, actionableError(p.addSongErr))
+			core.BodySmallText(c, actionableError(p.addSongErr)).TextColor(t.Danger)
 			return
 		}
 		if p.addSongLoading {
-			core.PulseOpacity(ui.Text(c, "正在查找曲目…").TextColor(c.Theme().TextMuted), "add-song-loading", 0.45, 1)
+			core.PulseOpacity(core.BodyMediumText(c, "正在查找曲目…").TextColor(t.TextMuted),
+				"add-song-loading", 0.45, 1)
 			return
 		}
 		for i, song := range p.addSongResults {
 			s := song
 			row := ui.Row(c).Key(fmt.Sprintf("add-song-%d", i)).
-				FillWidth().Gap(8).AlignItems(ui.Center).Transition(core.RowTransition())
+				FillWidth().Gap(core.Space8).Padding(4, 2).AlignItems(ui.Center).
+				Transition(core.RowTransition())
 			row.Children(func() {
-				ui.Text(c, s.Title+" — "+s.ArtistText())
-				ui.Spacer(c).FillEqually()
-				btn := ui.Button(c, "加入此歌单")
-				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-				if btn.Clicked() {
-					p.addSongToPlaylist(svcOf(c), cloudListID, s)
-				}
+				core.BodyMediumText(c, s.Title+" — "+s.ArtistText()).Grow(1).MaxLines(1)
+				core.TonalButton(c, "加入此歌单", func() {
+					p.addSongToPlaylist(p.services, cloudListID, s)
+				})
 			})
 			core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 		}

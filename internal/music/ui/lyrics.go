@@ -284,61 +284,66 @@ func sortLyricLines(lines []lyricLine) {
 
 func (p *Page) lyricsView(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).FillWidth().Gap(10).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "歌词"+" · "+p.lyricTitle).FontSize(18).Bold()
-			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "刷新歌词").Clicked() {
-				p.loadLyrics(svcOf(c), p.lyricSongKey, p.lyricTitle)
+	ui.Column(c).FillWidth().Children(func() {
+		// Flutter LyricView: centered lines 20/26 (1.3), 8 vertical padding,
+		// active line primary + bold.
+		ui.Column(c).FillWidth().Padding(12, 16, 4, 16).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(core.Space4).Children(func() {
+				core.TitleLargeText(c, "歌词"+" · "+p.lyricTitle).Grow(1)
+				core.TextButton(c, "刷新歌词", func() {
+					p.loadLyrics(p.services, p.lyricSongKey, p.lyricTitle)
+				})
+				core.TextButton(c, "返回播放页", func() { p.section = secPlayer })
+			})
+		})
+		ui.Column(c).FillWidth().Padding(8, 16, 24, 16).AlignItems(ui.Center).Children(func() {
+			if p.lyricSongKey == "" && p.lyricErr == "" {
+				p.emptyState(c, "还没有选中要显示歌词的曲目",
+					"先在搜索结果或播放队列里点「播放」，歌词会按当前进度高亮对应行。")
+				return
 			}
-			if ui.Button(c, "返回播放页").Clicked() {
-				p.section = secPlayer
+			if p.lyricErr != "" {
+				p.errorState(c, fmt.Errorf("%s", p.lyricErr), func() {
+					p.loadLyrics(p.services, p.lyricSongKey, p.lyricTitle)
+				})
+				return
+			}
+			if p.lyricLoading {
+				core.PulseOpacity(core.BodyMediumText(c, "正在加载歌词…").TextColor(t.TextMuted),
+					"lyrics-loading", 0.45, 1)
+				return
+			}
+			if len(p.lyricLines) == 0 {
+				p.emptyState(c, "没有获取到歌词",
+					"该曲目可能未提供歌词，或歌词服务暂不可用；点「刷新歌词」重试。")
+				return
+			}
+			pos := time.Duration(0)
+			if st := p.access.player(); st != nil {
+				pos = st.State().Snapshot.Position
+			}
+			active := -1
+			for i, line := range p.lyricLines {
+				if line.At <= pos {
+					active = i
+				}
+			}
+			if st := p.access.player(); st != nil && !st.State().CanPlay {
+				core.BodySmallText(c, noEngineNotice+" 进度不会自动前进。").TextColor(t.TextMuted)
+			}
+			for i, line := range p.lyricLines {
+				idx := i
+				c.Key(fmt.Sprintf("lyric-%d", idx))
+				role := lyricRole()
+				color := t.TextMuted
+				if i == active {
+					role.Bold = true
+					color = t.Accent
+				}
+				txt := core.Text(c, line.Text, role).TextAlign(ui.Center).Padding(8)
+				txt = txt.TextColor(core.AnimatedColor(txt, "lyric-color", color))
+				txt = txt.Transition(core.RowTransition())
 			}
 		})
-		if p.lyricSongKey == "" && p.lyricErr == "" {
-			p.emptyState(c, "还没有选中要显示歌词的曲目",
-				"先在搜索结果或播放队列里点「播放」，歌词会按当前进度高亮对应行。")
-			return
-		}
-		if p.lyricErr != "" {
-			p.errorState(c, fmt.Errorf("%s", p.lyricErr), func() {
-				p.loadLyrics(svcOf(c), p.lyricSongKey, p.lyricTitle)
-			})
-			return
-		}
-		if p.lyricLoading {
-			core.PulseOpacity(ui.Text(c, "正在加载歌词…").TextColor(t.TextMuted), "lyrics-loading", 0.45, 1)
-			return
-		}
-		if len(p.lyricLines) == 0 {
-			p.emptyState(c, "没有获取到歌词",
-				"该曲目可能未提供歌词，或歌词服务暂不可用；点「刷新歌词」重试。")
-			return
-		}
-		pos := time.Duration(0)
-		if st := p.access.player(); st != nil {
-			pos = st.State().Snapshot.Position
-		}
-		active := -1
-		for i, line := range p.lyricLines {
-			if line.At <= pos {
-				active = i
-			}
-		}
-		if st := p.access.player(); st != nil && !st.State().CanPlay {
-			ui.Text(c, noEngineNotice+" 进度不会自动前进。").TextColor(t.TextMuted)
-		}
-		for i, line := range p.lyricLines {
-			idx := i
-			c.Key(fmt.Sprintf("lyric-%d", idx))
-			txt := ui.Text(c, line.Text)
-			color := t.TextMuted
-			if i == active {
-				txt = txt.Bold()
-				color = t.Accent
-			}
-			txt = txt.TextColor(core.AnimatedColor(txt, "lyric-color", color))
-			txt = txt.Padding(4, 8).Transition(core.RowTransition())
-		}
 	})
 }

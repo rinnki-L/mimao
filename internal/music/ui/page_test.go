@@ -140,7 +140,7 @@ func TestSidebarSectionSwitching(t *testing.T) {
 	}
 	if !tester.HasText("请先登录酷狗账号后播放") {
 		// The hint appears on the account page; check it after switching.
-		if err := tester.Click("账号与登录"); err != nil {
+		if err := tester.Click("音乐账号"); err != nil {
 			t.Fatal(err)
 		}
 		tester.Frame()
@@ -169,7 +169,7 @@ func TestSidebarSectionSwitching(t *testing.T) {
 	if !tester.HasText("听歌上报") || !tester.HasText("播放引擎") {
 		t.Fatalf("settings section missing copy: %v", tester.Texts())
 	}
-	if err := tester.Click("账号与登录"); err != nil {
+	if err := tester.Click("音乐账号"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()

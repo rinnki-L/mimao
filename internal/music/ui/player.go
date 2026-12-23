@@ -50,6 +50,10 @@ func (p *Page) playSong(svc ui.Services, song models.Song) {
 	})
 }
 
+// miniBar mirrors Flutter MusicMiniPlayer: outer padding 6/4/6/8, glass panel
+// r14, 12/8/8/0 padding, 40 cover thumb, 108-wide centered transport buttons,
+// right-aligned mode / queue / favorite, and a 16-high progress strip with
+// 6 top padding. Hidden when no song is current (Flutter returns shrink).
 func (p *Page) miniBar(c *ui.Context) {
 	st := p.access.player()
 	if st == nil {
@@ -57,39 +61,65 @@ func (p *Page) miniBar(c *ui.Context) {
 	}
 	state := st.State()
 	song, hasSong := st.CurrentSong()
+	if !hasSong {
+		return
+	}
 	t := c.Theme()
-	ui.Row(c).FillWidth().Padding(10, 18).Gap(12).AlignItems(ui.Center).
-		Background(t.Surface).Children(func() {
-		if hasSong {
-			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, song.Title).Bold()
-				ui.Text(c, song.ArtistText()).FontSize(12).TextColor(t.TextMuted)
+	outer := ui.Column(c).FillWidth().Padding(4, 6, 8, 6)
+	prog := core.AnimatedValue(outer, "mini-progress", float32(fraction(state.Snapshot.Position, state.Snapshot.Duration)))
+	outer.Children(func() {
+		panel := ui.Column(c).FillWidth().Radius(core.RadiusMD).Background(t.Surface).
+			BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
+			Shadow(0, 2, 6, 0, ui.RGBA(0, 0, 0, 0.12)).
+			Padding(8, 8, 0, 12).Gap(core.Space6)
+		panel.Children(func() {
+			ui.Row(c).FillWidth().Gap(core.Space8).AlignItems(ui.Center).Children(func() {
+				// Left: 40 cover + title/artist, equal share of spare width.
+				left := ui.Row(c).Grow(1).Gap(core.Space8).AlignItems(ui.Center)
+				left.Children(func() {
+					coverThumb(c, 40, core.RadiusSM, "♪", 18)
+					ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
+						core.BodyMediumText(c, song.Title).MaxLines(1)
+						core.BodySmallText(c, song.ArtistText()).TextColor(t.TextMuted).MaxLines(1)
+					})
+				})
+				left = left.OnClick(func() { p.section = secPlayer })
+				// Center: previous / play-pause / next.
+				ui.Row(c).AlignItems(ui.Center).Gap(core.Space4).Children(func() {
+					core.TextButton(c, "上一首", func() {
+						p.runPlayer(p.services, func(s *player.Store) error { return s.Previous(context.Background()) })
+					})
+					playBtn := p.playPauseButton(c, "mini", state.Snapshot.Playing)
+					if playBtn.Clicked() {
+						p.runPlayer(p.services, func(s *player.Store) error { return s.Toggle(context.Background()) })
+					}
+					core.TextButton(c, "下一首", func() {
+						p.runPlayer(p.services, func(s *player.Store) error { return s.Next(context.Background()) })
+					})
+				})
+				// Right: mode + open player page (fixed-width editable slot in
+				// Flutter is an Expanded alignEnd row).
+				right := ui.Row(c).Grow(1).AlignItems(ui.Center).Gap(core.Space4)
+				right.Children(func() {
+					ui.Spacer(c).FillEqually()
+					core.BodySmallText(c, modeName(state.PlayMode)).TextColor(t.TextMuted)
+					core.TextButton(c, "模式", func() {
+						st.CyclePlayMode()
+						p.services.Invalidate()
+					})
+					if !state.CanPlay {
+						ui.Badge(c, "音频解码引擎待接入")
+					}
+					core.TextButton(c, "打开播放页", func() { p.section = secPlayer })
+				})
 			})
-		} else {
-			ui.Text(c, "尚未选择曲目").TextColor(t.TextMuted)
-		}
-		if !state.CanPlay {
-			ui.Badge(c, "音频解码引擎待接入")
-		}
-		ui.Spacer(c).FillEqually()
-		if ui.Button(c, "上一首").Clicked() {
-			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Previous(context.Background()) })
-		}
-		playBtn := p.playPauseButton(c, "mini", state.Snapshot.Playing)
-		if playBtn.Clicked() {
-			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Toggle(context.Background()) })
-		}
-		if ui.Button(c, "下一首").Clicked() {
-			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Next(context.Background()) })
-		}
-		ui.Text(c, modeName(state.PlayMode)).FontSize(12).TextColor(t.TextMuted)
-		if ui.Button(c, "模式").Clicked() {
-			st.CyclePlayMode()
-			svcOf(c).Invalidate()
-		}
-		if ui.Button(c, "打开播放页").Clicked() {
-			p.section = secPlayer
-		}
+			// Bottom: 6 top gap + 16-high visual strip inside the 28 hit zone.
+			ui.Column(c).FillWidth().PaddingTop(core.Space6).Children(func() {
+				ui.Row(c).FillWidth().Height(16).AlignItems(ui.Center).Children(func() {
+					ui.Progress(c, float64(prog)).FillWidth()
+				})
+			})
+		})
 	})
 }
 
@@ -114,10 +144,16 @@ func (p *Page) playPauseButton(c *ui.Context, prefix string, playing bool) ui.El
 	if playing {
 		label = "暂停"
 	}
-	btn := ui.Button(c, label).Key(prefix + "-play-pause-" + label).Transition(core.PanelTransition())
+	var btn ui.Element
+	c.Key(prefix + "-play-pause-" + label)
+	btn = core.FilledButton(c, label).Transition(core.PanelTransition())
 	return core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 }
 
+// playerView mirrors Flutter MusicPlayerPage structure: dark-stage layout
+// (left 200 circular disc + title/artist, right lyric strip), transport row
+// (tonal previous/next + filled play), progress + timestamps, error/retry,
+// and queue rows.
 func (p *Page) playerView(c *ui.Context) {
 	st := p.access.player()
 	if st == nil {
@@ -129,27 +165,64 @@ func (p *Page) playerView(c *ui.Context) {
 	t := c.Theme()
 	pos := state.Snapshot.Position
 	dur := state.Snapshot.Duration
-	root := ui.Column(c).Key("player-view").FillWidth().Gap(14)
+	root := ui.Column(c).Key("player-view").FillWidth().Gap(core.Space16).
+		Padding(16, 24, 24, 24).Radius(core.RadiusLG).Background(t.Surface)
 	progress := core.AnimatedValue(root, "player-progress", float32(fraction(pos, dur)))
 	volume := core.AnimatedValue(root, "player-volume", float32(state.Volume))
 	root.Children(func() {
 		if !state.CanPlay {
-			ui.Column(c).Key("player-engine-notice").FillWidth().Gap(4).Padding(12, 14).Radius(core.RadiusMD).
-				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, noEngineNotice).Bold()
-				ui.Text(c, "进度、音量、播放模式与切歌按钮已连接 player.Store；接入原生解码引擎后即可出声。").
+			ui.Column(c).Key("player-engine-notice").FillWidth().Gap(core.Space4).
+				Padding(12, 14).Radius(core.RadiusMD).Background(t.SurfacePressed).
+				Transition(core.PanelTransition()).Children(func() {
+				core.TitleSmallText(c, noEngineNotice).TextColor(t.Text)
+				core.BodySmallText(c, "进度、音量、播放模式与切歌按钮已连接 player.Store；接入原生解码引擎后即可出声。").
 					TextColor(t.TextMuted)
 			})
 		}
 		if state.Error != "" {
 			ui.Row(c).Key("player-error").FillWidth().Padding(10, 14).Radius(core.RadiusSM).
-				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, state.Error+"。请确认已登录酷狗账号、网络可用，再点「重试播放」。")
+				Background(t.SurfacePressed).Transition(core.PanelTransition()).Children(func() {
+				core.BodySmallText(c, state.Error+"。请确认已登录酷狗账号、网络可用，再点「重试播放」。").
+					TextColor(t.Danger)
 			})
 		}
 		if hasSong {
-			ui.Text(c, song.Title).FontSize(22).Bold()
-			ui.Text(c, song.ArtistText()+" · "+song.AlbumTitle).TextColor(t.TextMuted)
+			// Expanded top region: left disc column + 20 gap + lyric column.
+			ui.Row(c).FillWidth().Gap(core.Space20).AlignItems(ui.Center).Children(func() {
+				ui.Column(c).AlignItems(ui.Center).Gap(core.Space12).Children(func() {
+					coverThumb(c, 200, core.RadiusPill, "♪", 72)
+					ui.Column(c).Width(200).AlignItems(ui.Center).Gap(core.Space6).Children(func() {
+						core.TitleLargeText(c, song.Title).TextAlign(ui.Center).MaxLines(2)
+						sub := song.ArtistText()
+						if song.AlbumTitle != "" {
+							sub += " · " + song.AlbumTitle
+						}
+						core.BodyMediumText(c, sub).TextColor(t.TextMuted).TextAlign(ui.Center).MaxLines(1)
+					})
+				})
+				ui.Column(c).Grow(1).AlignItems(ui.Center).Padding(core.Space16).Children(func() {
+					if len(p.lyricLines) == 0 {
+						core.BodyMediumText(c, "暂无歌词").TextColor(t.TextMuted)
+						return
+					}
+					active := -1
+					for i, line := range p.lyricLines {
+						if line.At <= pos {
+							active = i
+						}
+					}
+					for i, line := range p.lyricLines {
+						role := lyricRole()
+						color := t.TextMuted
+						if i == active {
+							role.Bold = true
+							color = t.Accent
+						}
+						core.Text(c, line.Text, role).TextColor(color).
+							TextAlign(ui.Center).Padding(8)
+					}
+				})
+			})
 		} else if state.CanPlay {
 			p.emptyState(c, "播放页还没有曲目",
 				"在搜索结果、发现或歌单里点「播放」加入队列；解码引擎已就绪，播放即可出声。")
@@ -157,70 +230,69 @@ func (p *Page) playerView(c *ui.Context) {
 			p.emptyState(c, "播放页还没有曲目",
 				"在搜索结果、发现或歌单里点「播放」加入队列；播放控制已就绪，但解码引擎待接入。")
 		}
-		ui.Row(c).FillWidth().Gap(10).Children(func() {
-			if ui.Button(c, "上一首").Clicked() {
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Previous(context.Background()) })
-			}
+		// Transport row: tonal previous/next + filled play/pause.
+		ui.Row(c).FillWidth().Gap(core.Space12).Wrap().AlignItems(ui.Center).Children(func() {
+			core.TonalButton(c, "上一首", func() {
+				p.runPlayer(p.services, func(s *player.Store) error { return s.Previous(context.Background()) })
+			})
 			playBtn := p.playPauseButton(c, "player", state.Snapshot.Playing)
 			if playBtn.Clicked() {
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Toggle(context.Background()) })
+				p.runPlayer(p.services, func(s *player.Store) error { return s.Toggle(context.Background()) })
 			}
-			if ui.Button(c, "下一首").Clicked() {
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Next(context.Background()) })
-			}
-			if ui.Button(c, "重试播放").Clicked() {
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Retry(context.Background()) })
-			}
-			if ui.Button(c, "模式："+modeName(state.PlayMode)).Clicked() {
+			core.TonalButton(c, "下一首", func() {
+				p.runPlayer(p.services, func(s *player.Store) error { return s.Next(context.Background()) })
+			})
+			core.OutlinedButton(c, "重试播放", func() {
+				p.runPlayer(p.services, func(s *player.Store) error { return s.Retry(context.Background()) })
+			})
+			core.TextButton(c, "模式："+modeName(state.PlayMode), func() {
 				st.CyclePlayMode()
-				svcOf(c).Invalidate()
-			}
-			if ui.Button(c, "打开歌词").Clicked() {
-				p.openLyrics()
-			}
+				p.services.Invalidate()
+			})
+			core.TextButton(c, "打开歌词", func() { p.openLyrics() })
 		})
-		ui.Text(c, fmt.Sprintf("进度 %s / %s", formatDuration(pos), formatDuration(dur))).
+		core.BodyMediumText(c, fmt.Sprintf("进度 %s / %s", formatDuration(pos), formatDuration(dur))).
 			TextColor(t.TextMuted).
 			ContentTransition(ui.ContentTransition{Numeric: true, Animation: playerContentAnimation})
-		ui.Progress(c, float64(progress))
+		ui.Progress(c, float64(progress)).FillWidth()
 		c.Key("player-seek")
 		if ui.Slider(c, &p.seekPercent, 0, 100).Changed() {
 			if dur > 0 {
 				target := time.Duration(p.seekPercent / 100 * float64(dur))
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.SeekTo(context.Background(), target) })
+				p.runPlayer(p.services, func(s *player.Store) error { return s.SeekTo(context.Background(), target) })
 			}
 		}
-		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("音量 %d%%", int(volume*100+0.5))).TextColor(t.TextMuted)
-			c.Key("player-volume")
-			if ui.Slider(c, &p.volumePercent, 0, 100).Changed() {
-				vol := p.volumePercent / 100
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.SetVolume(context.Background(), vol) })
-			}
-			if ui.Button(c, "静音").Clicked() {
-				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.ToggleMute(context.Background()) })
-			}
+		ui.Row(c).FillWidth().Gap(core.Space10).AlignItems(ui.Center).Children(func() {
+			core.BodyMediumText(c, fmt.Sprintf("音量 %d%%", int(volume*100+0.5))).TextColor(t.TextMuted)
+			ui.Column(c).Grow(1).Children(func() {
+				c.Key("player-volume")
+				if ui.Slider(c, &p.volumePercent, 0, 100).Changed() {
+					vol := p.volumePercent / 100
+					p.runPlayer(p.services, func(s *player.Store) error { return s.SetVolume(context.Background(), vol) })
+				}
+			})
+			core.TextButton(c, "静音", func() {
+				p.runPlayer(p.services, func(s *player.Store) error { return s.ToggleMute(context.Background()) })
+			})
 		})
 		if len(state.Queue) == 0 {
 			p.emptyState(c, "播放队列为空", "点「播放」添加曲目；队列切到末尾不会自动回绕。")
 			return
 		}
-		ui.Text(c, "播放队列").Bold()
+		core.TitleMediumText(c, "播放队列").TextColor(t.Text)
 		for i, q := range state.Queue {
 			idx := i
 			row := q
 			item := ui.Row(c).Key(fmt.Sprintf("queue-%d", i)).
-				FillWidth().Gap(10).Padding(8, 12).MarginBottom(6).
-				Radius(core.RadiusSM).Background(t.Surface).AlignItems(ui.Center).
+				FillWidth().Gap(core.Space10).Padding(8, 12).MarginBottom(core.Space6).
+				Radius(core.RadiusSM).Background(t.Background).AlignItems(ui.Center).
 				Transition(core.RowTransition())
 			item.Children(func() {
-				ui.Text(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText()))
-				ui.Spacer(c).FillEqually()
-				btn := ui.Button(c, "切到这首")
-				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-				if btn.Clicked() {
-					p.runPlayer(svcOf(c), func(s *player.Store) error { return s.PlayAt(context.Background(), idx) })
-				}
+				coverThumb(c, 40, core.RadiusSM, "♪", 18)
+				core.BodyMediumText(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText())).Grow(1).MaxLines(1)
+				core.TextButton(c, "切到这首", func() {
+					p.runPlayer(p.services, func(s *player.Store) error { return s.PlayAt(context.Background(), idx) })
+				})
 			})
 			core.ApplyInteraction(item, item.Hovered(), item.Pressed())
 		}

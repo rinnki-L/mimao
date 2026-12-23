@@ -13,53 +13,69 @@ import (
 
 func (p *Page) accountView(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).FillWidth().Gap(12).Children(func() {
-		ui.Text(c, "账号与登录").FontSize(18).Bold()
-		ui.Text(c, p.identityStatus())
+	// Flutter account center: 12 all-round padding, r20 surfaceContainerLow
+	// cards with titleMedium headings, 14/16 body padding.
+	ui.Column(c).FillWidth().Padding(core.Space12).Gap(core.Space12).Children(func() {
+		core.TitleLargeText(c, "账号与登录").TextColor(t.Text)
+		ui.Column(c).Key("account-profile").FillWidth().Gap(core.Space8).
+			Padding(14, 16).Radius(core.RadiusLG).Background(t.Surface).
+			Transition(core.PanelTransition()).Children(func() {
+			ui.Row(c).FillWidth().Gap(core.Space12).AlignItems(ui.Center).Children(func() {
+				coverThumb(c, 56, core.RadiusPill, "♪", 24)
+				ui.Column(c).Grow(1).Gap(core.Space4).Children(func() {
+					core.BodyMediumText(c, p.identityStatus()).TextColor(t.Text)
+					if p.identity.HasAccount() {
+						core.BodySmallText(c, "已绑定账号 ID："+itoa(p.identity.UserID)).TextColor(t.TextMuted)
+					} else {
+						core.BodySmallText(c, "匿名设备可以搜索曲目与浏览榜单，但不能播放或管理云歌单。").
+							TextColor(t.TextMuted)
+					}
+				})
+			})
+		})
 		if !p.identity.HasAccount() {
-			ui.Column(c).Key("account-anon-warning").FillWidth().Gap(4).Padding(14, 16).Radius(core.RadiusMD).
-				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, "请先登录酷狗账号后播放").Bold()
-				ui.Text(c, "匿名设备可以搜索曲目与浏览榜单，但不能播放或管理云歌单。").
+			ui.Column(c).Key("account-anon-warning").FillWidth().Gap(core.Space4).
+				Padding(14, 16).Radius(core.RadiusLG).Background(t.Surface).
+				Transition(core.PanelTransition()).Children(func() {
+				core.TitleSmallText(c, "请先登录酷狗账号后播放").TextColor(t.Text)
+				core.BodySmallText(c, "匿名设备可以搜索曲目与浏览榜单，但不能播放或管理云歌单。").
 					TextColor(t.TextMuted)
 			})
-		} else {
-			ui.Text(c, "已绑定账号 ID："+itoa(p.identity.UserID)).TextColor(t.TextMuted)
 		}
-		ui.Row(c).Gap(8).Wrap().Children(func() {
-			if ui.Button(c, "生成登录二维码").Clicked() {
-				p.startQrLogin(svcOf(c))
-			}
-			if ui.Button(c, "检查扫码状态").Clicked() {
-				p.pollQrLogin(svcOf(c))
-			}
-			if ui.Button(c, "刷新身份").Clicked() {
+		ui.Row(c).Gap(core.Space8).Wrap().AlignItems(ui.Center).Children(func() {
+			core.TonalButton(c, "生成登录二维码", func() { p.startQrLogin(p.services) })
+			core.OutlinedButton(c, "检查扫码状态", func() { p.pollQrLogin(p.services) })
+			core.TextButton(c, "刷新身份", func() {
 				p.reloadIdentity()
-				p.loadPlaylists(svcOf(c))
-			}
+				p.loadPlaylists(p.services)
+			})
 			if p.identity.HasAccount() {
-				if ui.Button(c, "清除本地登录态").Clicked() {
-					p.clearAccount(svcOf(c))
-				}
+				core.OutlinedButton(c, "清除本地登录态", func() { p.clearAccount(p.services) })
 			}
 		})
 		if p.qrErr != "" {
-			ui.Row(c).Key("account-qr-err").FillWidth().Padding(10, 14).Radius(core.RadiusSM).
-				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, p.qrErr+"。请检查网络后点「生成登录二维码」重试。")
-			})
+			ui.Row(c).Key("account-qr-err").FillWidth().Padding(10, 14).
+				Radius(core.RadiusSM).Background(t.Surface).Transition(core.PanelTransition()).
+				Children(func() {
+					core.BodySmallText(c, p.qrErr+"。请检查网络后点「生成登录二维码」重试。").
+						TextColor(t.Danger)
+				})
 		}
 		if p.qr != nil {
-			ui.Column(c).Key("account-qr-panel").Gap(8).Padding(14, 16).Radius(core.RadiusMD).
-				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-				ui.Text(c, "扫码登录状态："+p.qrStatus).Bold()
+			ui.Column(c).Key("account-qr-panel").FillWidth().Gap(core.Space8).
+				Padding(14, 16).Radius(core.RadiusLG).Background(t.Surface).
+				Transition(core.PanelTransition()).Children(func() {
+				core.TitleSmallText(c, "扫码登录状态："+p.qrStatus).TextColor(t.Text)
 				if p.qrImage != nil {
-					ui.Image(c, p.qrImage).Size(180, 180)
+					// Flutter QrCodeImage: 220x220, fit contain.
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+						ui.Image(c, p.qrImage).Size(220, 220)
+					})
 				} else {
-					ui.Text(c, "二维码图片暂不可用；请用手机酷狗扫码后点「检查扫码状态」。").
+					core.BodySmallText(c, "二维码图片暂不可用；请用手机酷狗扫码后点「检查扫码状态」。").
 						TextColor(t.TextMuted)
 				}
-				ui.Text(c, "真窗扫码交互尚未验收；授权结果通过酷狗二维码状态端点确认。").
+				core.BodySmallText(c, "真窗扫码交互尚未验收；授权结果通过酷狗二维码状态端点确认。").
 					TextColor(t.TextMuted)
 			})
 		}
@@ -184,39 +200,37 @@ func (p *Page) settingsView(c *ui.Context) {
 	if st := p.access.player(); st != nil {
 		canPlay = st.State().CanPlay
 	}
-	ui.Column(c).FillWidth().Gap(12).Children(func() {
-		ui.Text(c, "设置").FontSize(18).Bold()
-		ui.Column(c).Key("settings-playback").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
-			ui.Text(c, "播放与上报").Bold()
-			if ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）").Changed() {
-				if st := p.access.coreStore(); st != nil {
-					v := "0"
-					if p.listenReport {
-						v = "1"
+	// Flutter MusicModuleSettings: 16/12/16/24 padding, max width 720
+	// centered, _SettingsCard r20 with 14/14/14/12 padding and 12 bottom gap.
+	ui.Column(c).FillWidth().Padding(12, 16, 24, 16).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).MaxWidth(720).FillWidth().Gap(core.Space12).Children(func() {
+			core.TitleLargeText(c, "设置").TextColor(t.Text)
+			settingsCard(c, "settings-playback", "播放与上报", "上报、歌词开关与显示方式", func() {
+				if ui.Switch(c, &p.listenReport).
+					Label("听歌上报（开启时上报听歌记录；播放出声后生效）").Changed() {
+					if st := p.access.coreStore(); st != nil {
+						v := "0"
+						if p.listenReport {
+							v = "1"
+						}
+						_ = st.SetSetting("music_listen_report", v)
 					}
-					_ = st.SetSetting("music_listen_report", v)
 				}
-			}
-			engineText := "播放引擎未接入：当前不会出声。"
-			if canPlay {
-				engineText = "播放引擎：MyGo audio（mp3/flac/aac/vorbis/mp4），首次播放时加载解码器。"
-			}
-			ui.Text(c, engineText).TextColor(t.TextMuted)
-		})
-		ui.Column(c).Key("settings-account").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
-			ui.Text(c, "账号与同步").Bold()
-			ui.Text(c, p.identityStatus()).TextColor(t.TextMuted)
-			if ui.Button(c, "前往扫码登录").Clicked() {
-				p.selectSection(secAccount)
-			}
-		})
-		ui.Column(c).Key("settings-unimplemented").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Transition(core.RowTransition()).Children(func() {
-			ui.Text(c, "尚未实现的能力").Bold()
-			ui.Text(c, "扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
-				TextColor(t.TextMuted)
+				engineText := "播放引擎未接入：当前不会出声。"
+				if canPlay {
+					engineText = "播放引擎：MyGo audio（mp3/flac/aac/vorbis/mp4），首次播放时加载解码器。"
+				}
+				core.BodySmallText(c, engineText).TextColor(t.TextMuted)
+			})
+			settingsCard(c, "settings-account", "账号与同步", "扫码登录后同步数据", func() {
+				core.BodySmallText(c, p.identityStatus()).TextColor(t.TextMuted)
+				core.TextButton(c, "前往扫码登录", func() { p.selectSection(secAccount) })
+			})
+			settingsCard(c, "settings-unimplemented", "尚未实现的能力", "", func() {
+				core.BodySmallText(c,
+					"扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
+					TextColor(t.TextMuted)
+			})
 		})
 	})
 }

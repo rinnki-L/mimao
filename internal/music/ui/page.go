@@ -231,19 +231,17 @@ func (p *Page) View(c *ui.Context) {
 	p.drain()
 	p.ensureInitialLoads(c.Services())
 	t := c.Theme()
-	ui.Row(c).Fill().Children(func() {
+	ui.Row(c).Fill().Background(t.Background).Children(func() {
 		p.sidebar(c)
 		ui.Column(c).Fill().Children(func() {
 			p.header(c)
-			ui.Scroll(c).Fill().Padding(16, 20).Children(func() {
+			ui.Scroll(c).Fill().Children(func() {
 				if p.statusNote != "" {
-					ui.Row(c).Key("music-status-note").FillWidth().Gap(10).Padding(10, 14).MarginBottom(12).
-						Radius(core.RadiusSM).Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
-						ui.Text(c, p.statusNote).TextColor(t.TextMuted)
-						ui.Spacer(c).FillEqually()
-						if ui.Button(c, "知道了").Clicked() {
+					ui.Column(c).FillWidth().Padding(12, 16, 0, 16).Children(func() {
+						core.SnackBar(c, p.statusNote, "知道了", func() {
 							p.statusNote = ""
-						}
+							p.services.Invalidate()
+						}).Key("music-status-note")
 					})
 				}
 				ui.Column(c).Key(p.contentKey()).FillWidth().Transition(core.PageTransition()).Children(func() {
@@ -298,92 +296,112 @@ func (p *Page) reloadIdentity() {
 
 func (p *Page) sidebar(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).Width(232).FillHeight().Padding(14, 12).Gap(8).
-		Background(t.Surface).Children(func() {
-		accountBg := t.Background
-		if p.section == secAccount {
-			accountBg = t.Accent
-		}
-		card := ui.Column(c).Key("account-card").FillWidth().Gap(4).Padding(12, 12).
-			Radius(core.RadiusMD)
-		card = card.Background(core.AnimatedColor(card, "account-card-bg", accountBg))
-		card.Children(func() {
-			ui.Text(c, "音乐账号").Bold()
-			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
-			btn := ui.Button(c, "账号与登录").FillWidth()
-			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-			if btn.Clicked() {
-				p.selectSection(secAccount)
+	// Flutter _MusicSidebar: 240 wide (>=720 window), surface background,
+	// 1px outlineVariant right border.
+	ui.Column(c).Key("music-sidebar").Width(240).FillHeight().
+		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).
+		Background(t.Background).Children(func() {
+		ui.Box(c).Height(12)
+		// Account card (Flutter _accountCard / MusicSidebarAccountCard):
+		// outer padding LTRB 12/0/12/8, height 56, r14, surfaceContainerLow
+		// (secondaryContainer when selected); whole card taps into account.
+		ui.Column(c).Padding(0, 12, 8, 12).Children(func() {
+			accountBg := t.Surface
+			if p.section == secAccount {
+				accountBg = secondaryContainer(t)
 			}
+			card := ui.Row(c).Key("account-card").FillWidth().Height(56).PaddingX(10).Gap(10).
+				AlignItems(ui.Center).Radius(core.RadiusMD).Transition(core.RowTransition())
+			card = card.Background(core.AnimatedColor(card, "account-card-bg", accountBg))
+			card.Children(func() {
+				coverThumb(c, 36, core.RadiusPill, "♪", 18)
+				ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
+					core.TitleSmallText(c, "音乐账号").MaxLines(1)
+					core.BodySmallText(c, p.identityStatus()).TextColor(t.TextMuted).MaxLines(1)
+				})
+			})
+			card = card.OnClick(func() { p.selectSection(secAccount) })
+			core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 		})
-		ui.Spacer(c).Height(4)
-		p.navRow(c, "discover", "发现", secDiscover)
-		p.navRow(c, "favorites", "我喜欢", secFavorites)
-		p.navRow(c, "history", "播放历史", secHistory)
-		ui.Divider(c)
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "云歌单").Bold()
-			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "刷新").Clicked() {
-				p.loadPlaylists(c.Services())
-			}
-			if ui.Button(c, "新建").Clicked() {
-				p.openPlaylistForm(0)
-			}
+		p.navRow(c, "discover", "✦", "发现", secDiscover)
+		p.navRow(c, "favorites", "♥", "我喜欢", secFavorites)
+		p.navRow(c, "history", "◷", "播放历史", secHistory)
+		ui.Column(c).Padding(4, 4, 0, 16).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+				core.TitleSmallText(c, "云歌单").Grow(1)
+				core.TextButton(c, "刷新", func() { p.loadPlaylists(c.Services()) })
+				core.TextButton(c, "新建", func() { p.openPlaylistForm(0) })
+			})
 		})
 		if len(p.playlists) == 0 {
-			ui.Text(c, "登录后点「刷新」同步云歌单，或点「新建」创建。").
-				FontSize(12).TextColor(t.TextMuted)
+			ui.Column(c).Padding(8, 16, 8, 16).Children(func() {
+				core.BodySmallText(c, "登录后点「刷新」同步云歌单，或点「新建」创建。").
+					TextColor(t.TextMuted)
+			})
 		} else {
-			ui.Scroll(c).Fill().Children(func() {
+			ui.Scroll(c).Fill().PaddingTop(4).PaddingBottom(12).Children(func() {
 				for _, pl := range p.playlists {
 					item := pl
 					selected := p.section == secPlaylist && p.selectedPlaylist != nil &&
 						p.selectedPlaylist.CloudListID == item.CloudListID
 					bg := t.Background
 					if selected {
-						bg = t.Accent
+						bg = secondaryContainer(t)
 					}
-					btn := ui.Button(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).
-						Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID)).
-						FillWidth().Transition(core.RowTransition())
-					btn = btn.Background(core.AnimatedColor(btn, "sidebar-playlist-bg", bg))
-					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-					if btn.Clicked() {
-						p.openPlaylist(item)
-					}
+					row := ui.Row(c).Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID)).
+						FillWidth().Height(44).Padding(0, 12).Gap(10).AlignItems(ui.Center).
+						Radius(core.RadiusSM).Transition(core.RowTransition())
+					row = row.Background(core.AnimatedColor(row, "sidebar-playlist-bg", bg))
+					row.Children(func() {
+						coverThumb(c, 32, core.RadiusSM, "♫", 16)
+						core.BodyMediumText(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).Grow(1).MaxLines(1)
+					})
+					row = row.OnClick(func() { p.openPlaylist(item) })
+					core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 				}
 			})
 		}
 		ui.Spacer(c).FillEqually()
-		settingsBg := t.Background
-		if p.section == secSettings {
-			settingsBg = t.Accent
-		}
-		settingsBtn := ui.Button(c, "设置").Key("nav-settings").FillWidth()
-		settingsBtn = settingsBtn.Background(core.AnimatedColor(settingsBtn, "nav-bg-settings", settingsBg))
-		settingsBtn = core.ApplyInteraction(settingsBtn, settingsBtn.Hovered(), settingsBtn.Pressed())
-		if settingsBtn.Clicked() {
-			p.selectSection(secSettings)
-		}
+		ui.Divider(c)
+		p.navRow(c, "settings", "⚙", "设置", secSettings)
 	})
 }
 
-func (p *Page) navRow(c *ui.Context, key, label string, target section) {
-	bg := c.Theme().Background
-	if p.section == target {
-		bg = c.Theme().Accent
+func (p *Page) navRow(c *ui.Context, key, glyph, label string, target section) {
+	t := c.Theme()
+	selected := p.section == target
+	fg := t.TextMuted
+	role := core.LabelLarge
+	if selected {
+		fg = t.Text
+		role.Bold = true
 	}
-	btn := ui.Button(c, label).Key("nav-" + key).FillWidth()
-	btn = btn.Background(core.AnimatedColor(btn, "nav-bg-"+key, bg))
-	btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-	if btn.Clicked() {
-		p.selectSection(target)
-	}
+	ui.Column(c).PaddingLeft(12).PaddingRight(12).Children(func() {
+		// Flutter _destinationRow: 52 high pill, 8 left inset, 56x32 icon
+		// indicator pill (secondaryContainer when selected), 12 gap, labelLarge.
+		row := ui.Row(c).Key("nav-" + key).FillWidth().Height(52).Radius(core.RadiusPill).
+			AlignItems(ui.Center).Gap(12).Background(t.Background)
+		row.Children(func() {
+			ui.Box(c).Width(8)
+			indicator := ui.Row(c).Width(56).Height(32).Radius(core.RadiusPill).Center()
+			if selected {
+				indicator = indicator.Background(secondaryContainer(t))
+			}
+			indicator.Children(func() {
+				ui.Text(c, glyph).FontSize(16).TextColor(fg)
+			})
+			core.Text(c, label, role).TextColor(fg)
+		})
+		row = row.OnClick(func() { p.selectSection(target) })
+		core.ApplyInteraction(row, row.Hovered(), row.Pressed())
+	})
 }
 
 func (p *Page) selectSection(s section) {
 	p.section = s
+	if s != secPlaylist {
+		p.selectedPlaylist = nil
+	}
 	switch s {
 	case secFavorites, secHistory, secDiscover, secAccount, secSettings:
 		p.returnSection = s
@@ -401,26 +419,18 @@ func (p *Page) selectSection(s section) {
 }
 
 func (p *Page) header(c *ui.Context) {
-	ui.Row(c).FillWidth().Padding(10, 20).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, p.sectionTitle()).FontSize(17).Bold()
+	t := c.Theme()
+	ui.Row(c).FillWidth().Padding(8, 16).Gap(core.Space4).AlignItems(ui.Center).
+		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Background(t.Background).Children(func() {
+		core.TitleLargeText(c, p.sectionTitle())
 		ui.Spacer(c).FillEqually()
-		if ui.Button(c, "去搜索").Clicked() {
-			p.selectSection(secSearch)
-		}
-		if ui.Button(c, "播放页").Clicked() {
-			p.section = secPlayer
-		}
-		if ui.Button(c, "歌词").Clicked() {
-			p.openLyrics()
-		}
+		core.TextButton(c, "去搜索", func() { p.selectSection(secSearch) })
+		core.TextButton(c, "播放页", func() { p.section = secPlayer })
+		core.TextButton(c, "歌词", func() { p.openLyrics() })
 		if p.section != secDiscover {
-			if ui.Button(c, "返回发现").Clicked() {
-				p.selectSection(secDiscover)
-			}
+			core.TextButton(c, "返回发现", func() { p.selectSection(secDiscover) })
 		}
-		if ui.Button(c, "刷新").Clicked() {
-			p.refreshCurrent(svcOf(c))
-		}
+		core.TextButton(c, "刷新", func() { p.refreshCurrent(svcOf(c)) })
 	})
 }
 
@@ -541,30 +551,26 @@ func (p *Page) confirmations(c *ui.Context) {
 }
 
 func (p *Page) emptyState(c *ui.Context, title, next string) {
-	ui.Column(c).Key(fmt.Sprintf("empty-%d-%s", p.section, title)).Gap(8).Padding(24).Radius(core.RadiusLG).
-		Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, title).FontSize(17).Bold()
-		ui.Text(c, next).TextColor(c.Theme().TextMuted)
+	t := c.Theme()
+	ui.Column(c).Key(fmt.Sprintf("empty-%d-%s", p.section, title)).FillWidth().
+		Gap(core.Space8).Padding(core.Space24).AlignItems(ui.Center).
+		Background(t.Background).Transition(core.PanelTransition()).Children(func() {
+		core.TitleSmallText(c, title).TextColor(t.Text)
+		core.BodyMediumText(c, next).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})
 }
 
 func (p *Page) errorState(c *ui.Context, err error, retry func()) {
-	ui.Column(c).Key(fmt.Sprintf("error-%d", p.section)).Gap(8).Padding(24).Radius(core.RadiusLG).
-		Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
-		ui.Text(c, "加载失败").FontSize(17).Bold()
-		ui.Text(c, actionableError(err))
+	t := c.Theme()
+	ui.Column(c).Key(fmt.Sprintf("error-%d", p.section)).FillWidth().
+		Gap(core.Space12).Padding(core.Space24).AlignItems(ui.Center).
+		Background(t.Background).Transition(core.PanelTransition()).Children(func() {
+		core.TitleMediumText(c, "加载失败").TextColor(t.Text)
+		core.BodyMediumText(c, actionableError(err)).TextColor(t.TextMuted).TextAlign(ui.Center)
 		if retry != nil {
-			btn := ui.Button(c, "重试")
-			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-			if btn.Clicked() {
-				retry()
-			}
+			core.OutlinedButton(c, "重试", retry)
 		}
-		btn := ui.Button(c, "切换到发现页")
-		btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
-		if btn.Clicked() {
-			p.selectSection(secDiscover)
-		}
+		core.OutlinedButton(c, "切换到发现页", func() { p.selectSection(secDiscover) })
 	})
 }
 
@@ -587,8 +593,12 @@ func actionableError(err error) string {
 	return err.Error() + "。请点「重试」，失败持续时切换到其他分区。"
 }
 
-// songRow renders a track with quality badge and per-row actions.
+// songRow renders a track as a Flutter MusicSongCard row: r20 card with a
+// subtle 1px outlineVariant/50% hairline + elevation-1 shadow, 14/16 padding,
+// 44x44 cover thumb, bodyLarge title, bodyMedium muted artist·album and the
+// quality badge, duration on the trailing edge, plus per-row actions.
 func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, extra ...func()) {
+	t := c.Theme()
 	ref, err := models.MusicRefOf(song)
 	id := ""
 	if err == nil {
@@ -596,56 +606,55 @@ func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, e
 	}
 	isCollected := id != "" && p.collected[id]
 	c.Key(key)
-	row := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).MarginBottom(8).
-		Radius(core.RadiusMD).Background(c.Theme().Surface).
+	row := ui.Column(c).FillWidth().Gap(core.Space6).Padding(12, 16).MarginBottom(core.Space8).
+		Radius(core.RadiusLG).Background(t.Surface).
+		BorderWidth(1).BorderColor(ui.RGBA(t.Border.R, t.Border.G, t.Border.B, 0.5)).
+		Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.10)).
 		Transition(core.RowTransition())
 	row.Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, song.Title).Bold()
-			ui.Badge(c, qualityTag(song))
-			ui.Spacer(c).FillEqually()
-			if song.DurationMs != nil {
-				ui.Text(c, formatDuration(time.Duration(*song.DurationMs)*time.Millisecond)).
-					TextColor(c.Theme().TextMuted)
-			}
+		ui.Row(c).FillWidth().Gap(core.Space12).AlignItems(ui.Center).Children(func() {
+			coverThumb(c, 44, core.RadiusSM, "♪", 20)
+			ui.Column(c).Grow(1).Gap(core.Space2).Children(func() {
+				ui.Row(c).FillWidth().Gap(core.Space8).AlignItems(ui.Center).Children(func() {
+					core.BodyLargeText(c, song.Title).MaxLines(1)
+					ui.Badge(c, qualityTag(song))
+					ui.Spacer(c).FillEqually()
+					if song.DurationMs != nil {
+						core.BodySmallText(c, formatDuration(time.Duration(*song.DurationMs)*time.Millisecond)).
+							TextColor(t.TextMuted)
+					}
+				})
+				sub := song.ArtistText()
+				if song.AlbumTitle != "" {
+					sub += " · " + song.AlbumTitle
+				}
+				if sub != "" {
+					core.BodyMediumText(c, sub).TextColor(t.TextMuted).MaxLines(1)
+				}
+			})
 		})
-		sub := song.ArtistText()
-		if song.AlbumTitle != "" {
-			sub += " · " + song.AlbumTitle
-		}
-		if sub != "" {
-			ui.Text(c, sub).FontSize(12).TextColor(c.Theme().TextMuted)
-		}
-		ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
-			if ui.Button(c, "播放").Clicked() {
-				p.playSong(svcOf(c), song)
-			}
+		ui.Row(c).FillWidth().Gap(core.Space4).Wrap().AlignItems(ui.Center).Children(func() {
+			core.TextButton(c, "播放", func() { p.playSong(svcOf(c), song) })
 			if id != "" {
 				label := "收藏"
 				if isCollected {
 					label = "已收藏"
 				}
-				if ui.Button(c, label).Clicked() {
-					p.toggleCollect(svcOf(c), song, isCollected)
-				}
+				core.TonalButton(c, label, func() { p.toggleCollect(svcOf(c), song, isCollected) })
 			}
 			if isNumeric(song.AlbumID) {
-				if ui.Button(c, "专辑").Clicked() {
-					p.openAlbum(svcOf(c), song.AlbumID, song.Title)
-				}
+				core.TextButton(c, "专辑", func() { p.openAlbum(svcOf(c), song.AlbumID, song.Title) })
 			}
 			for _, a := range song.Artists {
 				if a.ID != nil {
 					artistID, artistName := *a.ID, a.Name
-					if ui.Button(c, "歌手:"+artistName).Clicked() {
+					core.TextButton(c, "歌手:"+artistName, func() {
 						p.openArtist(svcOf(c), artistID, artistName)
-					}
+					})
 					break
 				}
 			}
-			if ui.Button(c, "歌词").Clicked() {
-				p.openLyricsFor(svcOf(c), song)
-			}
+			core.TextButton(c, "歌词", func() { p.openLyricsFor(svcOf(c), song) })
 			ui.Spacer(c).FillEqually()
 			for _, fn := range extra {
 				fn()
