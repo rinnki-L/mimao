@@ -38,7 +38,10 @@ type Chapter struct {
 	URL      string
 }
 
-// Source is one audiobook provider.
+// Source is one audiobook provider. Sources must return every album they can
+// resolve; whether the upstream site marks an album paid or free is metadata,
+// not a playback gate. 飞鸟 resolves paid titles through its own backend, and
+// the mimao integration follows the same rule so a paid result stays playable.
 type Source interface {
 	ID() string
 	Name() string

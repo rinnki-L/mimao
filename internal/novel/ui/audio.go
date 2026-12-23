@@ -131,8 +131,8 @@ func (p *Page) audioResults(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				card.Children(func() {
 					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, b.Title).Bold().Grow(1)
-						if b.Free {
-							ui.Badge(c, "免费")
+						if b.SourceName != "" {
+							ui.Badge(c, b.SourceName)
 						}
 					})
 					sub := b.Author
