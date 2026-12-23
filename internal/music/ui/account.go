@@ -186,7 +186,15 @@ func (p *Page) settingsView(c *ui.Context) {
 		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
 			Background(t.Surface).Children(func() {
 			ui.Text(c, "播放与上报").Bold()
-			ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）")
+			if ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）").Changed() {
+				if st := p.access.coreStore(); st != nil {
+					v := "0"
+					if p.listenReport {
+						v = "1"
+					}
+					_ = st.SetSetting("music_listen_report", v)
+				}
+			}
 			engineText := "播放引擎未接入：当前不会出声。"
 			if canPlay {
 				engineText = "播放引擎：MyGo audio（mp3/flac/aac/vorbis/mp4），首次播放时加载解码器。"

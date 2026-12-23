@@ -154,6 +154,12 @@ func NewPage(m any) *Page {
 
 func newPage(m any) *Page {
 	acc := moduleAccess{raw: m}
+	listenReport := true
+	if st := acc.coreStore(); st != nil {
+		if v, ok, _ := st.GetSetting("music_listen_report"); ok {
+			listenReport = v != "0"
+		}
+	}
 	return &Page{
 		module:        m,
 		access:        acc,
@@ -162,7 +168,7 @@ func newPage(m any) *Page {
 		section:       secDiscover,
 		returnSection: secDiscover,
 		collected:     make(map[string]bool),
-		listenReport:  true,
+		listenReport:  listenReport,
 	}
 }
 

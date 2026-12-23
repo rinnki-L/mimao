@@ -89,6 +89,9 @@ func (m *Module) Init(deps core.Deps) error {
 	return nil
 }
 
+// CoreStore exposes the shared store so the UI can persist its own settings.
+func (m *Module) CoreStore() *core.Store { return m.coreStore }
+
 // View renders the MyGo native UI of the music module.
 func (m *Module) View(c *ui.Context) {
 	musicui.NewPage(m).View(c)

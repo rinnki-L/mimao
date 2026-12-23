@@ -91,6 +91,17 @@ func (a moduleAccess) store() localStore {
 // field so the UI can read its own authoritative music_* tables. The single
 // unsafe read is confined to this function; without it the UI could not show
 // persisted favorites/history without widening package music's API.
+type settingsProvider interface {
+	CoreStore() *core.Store
+}
+
+func (a moduleAccess) coreStore() *core.Store {
+	if sp, ok := a.raw.(settingsProvider); ok {
+		return sp.CoreStore()
+	}
+	return nil
+}
+
 func (a moduleAccess) db() *sql.DB {
 	v := exportedField(reflect.ValueOf(a.raw), "coreStore")
 	if !v.IsValid() || !v.CanAddr() || v.Type() != reflect.TypeOf((*core.Store)(nil)) {
