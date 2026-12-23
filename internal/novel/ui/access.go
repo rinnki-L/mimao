@@ -10,6 +10,7 @@ import (
 	"context"
 	"reflect"
 
+	"github.com/rinnki-L/mimao/internal/novel/audio"
 	"github.com/rinnki-L/mimao/internal/novel/data"
 	"github.com/rinnki-L/mimao/internal/novel/engine"
 	"github.com/rinnki-L/mimao/internal/novel/local"
@@ -61,6 +62,16 @@ func (a moduleAccess) engine() engine.NovelOnlineEngine {
 
 func (a moduleAccess) search() *search.Session {
 	v, _ := a.field("Search").(*search.Session)
+	return v
+}
+
+func (a moduleAccess) audioPlayer() *audio.Player {
+	v, _ := a.field("Audio").(*audio.Player)
+	return v
+}
+
+func (a moduleAccess) audioSources() []audio.Source {
+	v, _ := a.field("Sources").([]audio.Source)
 	return v
 }
 

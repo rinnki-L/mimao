@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/rinnki-L/mimao/internal/core"
+	"github.com/rinnki-L/mimao/internal/novel/audio"
 	"github.com/rinnki-L/mimao/internal/novel/data"
 	"github.com/rinnki-L/mimao/internal/novel/engine"
 	"github.com/rinnki-L/mimao/internal/novel/local"
@@ -19,11 +20,13 @@ import (
 
 // Module implements core.Module.
 type Module struct {
-	deps   core.Deps
-	Store  *data.Store
-	Local  *local.Service
-	Engine engine.NovelOnlineEngine
-	Search *search.Session
+	deps    core.Deps
+	Store   *data.Store
+	Local   *local.Service
+	Engine  engine.NovelOnlineEngine
+	Search  *search.Session
+	Audio   *audio.Player
+	Sources []audio.Source
 }
 
 var _ core.Module = (*Module)(nil)
@@ -47,6 +50,8 @@ func (m *Module) Init(deps core.Deps) error {
 	m.Local = localSvc
 	m.Engine = &engine.LocalEngine{Local: localSvc, Online: legado}
 	m.Search = search.NewSession(m.Engine)
+	m.Audio = audio.NewPlayer(deps.HTTP)
+	m.Sources = audio.DefaultSources(deps.HTTP)
 	return nil
 }
 

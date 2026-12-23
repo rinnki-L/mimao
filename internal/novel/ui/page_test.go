@@ -47,6 +47,10 @@ func (f *fakeSite) RoundTrip(req *http.Request) (*http.Response, error) {
 		body = `<div id="content"><p>这是第一段。</p><p>这是第二段。</p></div>`
 	case "/chapter/2":
 		body = `<div id="content"><p>这是第二章正文。</p></div>`
+	case "/api/v3/voice/book":
+		body = `{"code":0,"data":{"list":[{"id":3331832,"name":"好书快读（1年级）","cover":"http://c/1.jpg","total":2,"extra":{"author":"主播A"}}]}}`
+	case "/voice/album/units":
+		body = `{"code":0,"data":{"total":2,"list":[{"id":1,"title":"第一章 红旗飞扬","duration":60,"file":"http://a/1.m4a"},{"id":2,"title":"第二章 爱的传递","duration":61,"file":"http://a/2.m4a"}]}}`
 	default:
 		status = http.StatusNotFound
 		body = "not found"
@@ -518,4 +522,25 @@ func TestMotionPageTransitionSettles(t *testing.T) {
 	if !bytes.Equal(settled.Pix, again.Pix) {
 		t.Fatal("page transition did not settle after advancing the clock")
 	}
+}
+
+func TestAudioSourceSearchAndChapters(t *testing.T) {
+	m := newTestModule(t, &fakeSite{})
+	tester := ui.NewTester(m.View, 1100, 760)
+	tester.Frame()
+	waitFor(t, tester, "home", func() bool { return tester.HasText("还没有阅读记录") })
+
+	click(t, tester, "听书")
+	waitFor(t, tester, "audio section", func() bool {
+		return tester.HasText("飞鸟听书源 · 搜索、章节与音频播放")
+	})
+	typeInto(t, tester, "搜索书名", "好书快读")
+	click(t, tester, "搜索")
+	waitFor(t, tester, "audio results", func() bool {
+		return tester.HasText("好书快读（1年级）") && tester.HasText("主播A")
+	})
+	click(t, tester, "好书快读（1年级）")
+	waitFor(t, tester, "audio chapters", func() bool {
+		return tester.HasText("第一章 红旗飞扬") && tester.HasText("第二章 爱的传递")
+	})
 }

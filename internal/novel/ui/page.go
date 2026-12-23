@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/rinnki-L/mimao/internal/core"
+	"github.com/rinnki-L/mimao/internal/novel/audio"
 	"github.com/rinnki-L/mimao/internal/novel/backup"
 	"github.com/rinnki-L/mimao/internal/novel/data"
 	"github.com/rinnki-L/mimao/internal/novel/engine"
@@ -26,6 +27,7 @@ const (
 	secShelf
 	secDiscover
 	secSubscribe
+	secAudio
 	secProfile
 )
 
@@ -83,6 +85,8 @@ const (
 	jobBackupExecute
 	jobCollect
 	jobSettings
+	jobAudioSearch
+	jobAudioDetail
 )
 
 type confirmState struct {
@@ -150,6 +154,11 @@ type jobResult struct {
 	backupExport       string
 	backupJournal      *backup.Journal
 	clearBackupJournal bool
+
+	audioBooks    []audio.Book
+	audioBook     audio.Book
+	audioChapters []audio.Chapter
+	audioErr      string
 }
 
 type readerPrefs struct {
@@ -275,6 +284,19 @@ type Page struct {
 	backupJournal *backup.Journal
 	backupErr     string
 	backupStatus  string
+
+	audioQuery string
+	audioStage int // 0 = search results, 1 = chapters
+	audioBusy  bool
+	audioWired bool
+	audioSnap  audio.Snapshot
+	audioSpeed float64
+
+	audioBooks    []audio.Book
+	audioBook     audio.Book
+	audioChapters []audio.Chapter
+	audioErr      string
+	audioSource   int
 }
 
 // pages keeps one persistent Page per *novel.Module so repeated View calls
@@ -627,6 +649,21 @@ func (p *Page) applyResultLocked(res jobResult) {
 		if res.progress != nil {
 			p.progress = res.progress
 		}
+	case jobAudioSearch:
+		p.audioBusy = false
+		p.audioErr = res.audioErr
+		p.audioBooks = res.audioBooks
+		if res.audioErr == "" {
+			p.audioStage = 0
+		}
+	case jobAudioDetail:
+		p.audioBusy = false
+		p.audioErr = res.audioErr
+		if res.audioBook.ID != "" {
+			p.audioBook = res.audioBook
+			p.audioChapters = res.audioChapters
+			p.audioStage = 1
+		}
 	case jobSettings:
 		if res.err != "" {
 			p.errMsg = res.err
@@ -642,6 +679,17 @@ func (p *Page) View(c *ui.Context) {
 		p.wired = true
 		if s := p.m.search(); s != nil {
 			s.OnChanged = func() { svc.Invalidate() }
+		}
+	}
+	if !p.audioWired {
+		p.audioWired = true
+		if pl := p.m.audioPlayer(); pl != nil {
+			pl.Subscribe(func(s audio.Snapshot) {
+				p.mu.Lock()
+				p.audioSnap = s
+				p.mu.Unlock()
+				svc.Invalidate()
+			})
 		}
 	}
 	start := !p.started
@@ -822,6 +870,7 @@ var navItems = []navItem{
 	{key: "shelf", label: "书架", glyph: "▤", id: secShelf},
 	{key: "discover", label: "发现", glyph: "◎", id: secDiscover},
 	{key: "subscribe", label: "订阅", glyph: "✦", id: secSubscribe},
+	{key: "audio", label: "听书", glyph: "♫", id: secAudio},
 	{key: "profile", label: "我的", glyph: "☰", id: secProfile},
 }
 
@@ -841,6 +890,8 @@ func (p *Page) selectSection(id sectionID, svc ui.Services) {
 		p.loadSources(svc)
 	case secSubscribe:
 		p.loadHome(svc)
+	case secAudio:
+		p.audioErr = ""
 	case secProfile:
 		p.loadHome(svc)
 	}
@@ -969,6 +1020,8 @@ func (p *Page) sectionView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		p.discoverView(c, t, svc)
 	case secSubscribe:
 		p.subscribeView(c, t, svc)
+	case secAudio:
+		p.audioView(c, t, svc)
 	case secProfile:
 		p.profileView(c, t, svc)
 	}
