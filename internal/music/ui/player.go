@@ -75,11 +75,8 @@ func (p *Page) miniBar(c *ui.Context) {
 		if ui.Button(c, "上一首").Clicked() {
 			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Previous(context.Background()) })
 		}
-		playLabel := "播放"
-		if state.Snapshot.Playing {
-			playLabel = "暂停"
-		}
-		if ui.Button(c, playLabel).Clicked() {
+		playBtn := p.playPauseButton(c, "mini", state.Snapshot.Playing)
+		if playBtn.Clicked() {
 			p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Toggle(context.Background()) })
 		}
 		if ui.Button(c, "下一首").Clicked() {
@@ -107,6 +104,20 @@ func modeName(m player.PlayMode) string {
 	}
 }
 
+// playerContentAnimation keeps progress time text rolling with the shared
+// motion tokens.
+var playerContentAnimation = &ui.Animation{Duration: core.MotionBase, Ease: core.CurveStandard}
+
+// playPauseButton swaps the play/pause label with a panel transition.
+func (p *Page) playPauseButton(c *ui.Context, prefix string, playing bool) ui.Element {
+	label := "播放"
+	if playing {
+		label = "暂停"
+	}
+	btn := ui.Button(c, label).Key(prefix + "-play-pause-" + label).Transition(core.PanelTransition())
+	return core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+}
+
 func (p *Page) playerView(c *ui.Context) {
 	st := p.access.player()
 	if st == nil {
@@ -116,17 +127,25 @@ func (p *Page) playerView(c *ui.Context) {
 	state := st.State()
 	song, hasSong := st.CurrentSong()
 	t := c.Theme()
-	ui.Column(c).FillWidth().Gap(14).Children(func() {
+	pos := state.Snapshot.Position
+	dur := state.Snapshot.Duration
+	root := ui.Column(c).Key("player-view").FillWidth().Gap(14)
+	progress := core.AnimatedValue(root, "player-progress", float32(fraction(pos, dur)))
+	volume := core.AnimatedValue(root, "player-volume", float32(state.Volume))
+	root.Children(func() {
 		if !state.CanPlay {
-			ui.Column(c).FillWidth().Gap(4).Padding(12, 14).Radius(core.RadiusMD).
-				Background(t.Surface).Children(func() {
+			ui.Column(c).Key("player-engine-notice").FillWidth().Gap(4).Padding(12, 14).Radius(core.RadiusMD).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, noEngineNotice).Bold()
 				ui.Text(c, "进度、音量、播放模式与切歌按钮已连接 player.Store；接入原生解码引擎后即可出声。").
 					TextColor(t.TextMuted)
 			})
 		}
 		if state.Error != "" {
-			ui.Text(c, state.Error+"。请确认已登录酷狗账号、网络可用，再点「重试播放」。")
+			ui.Row(c).Key("player-error").FillWidth().Padding(10, 14).Radius(core.RadiusSM).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
+				ui.Text(c, state.Error+"。请确认已登录酷狗账号、网络可用，再点「重试播放」。")
+			})
 		}
 		if hasSong {
 			ui.Text(c, song.Title).FontSize(22).Bold()
@@ -142,11 +161,8 @@ func (p *Page) playerView(c *ui.Context) {
 			if ui.Button(c, "上一首").Clicked() {
 				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Previous(context.Background()) })
 			}
-			playLabel := "播放"
-			if state.Snapshot.Playing {
-				playLabel = "暂停"
-			}
-			if ui.Button(c, playLabel).Clicked() {
+			playBtn := p.playPauseButton(c, "player", state.Snapshot.Playing)
+			if playBtn.Clicked() {
 				p.runPlayer(svcOf(c), func(s *player.Store) error { return s.Toggle(context.Background()) })
 			}
 			if ui.Button(c, "下一首").Clicked() {
@@ -163,11 +179,10 @@ func (p *Page) playerView(c *ui.Context) {
 				p.openLyrics()
 			}
 		})
-		pos := state.Snapshot.Position
-		dur := state.Snapshot.Duration
 		ui.Text(c, fmt.Sprintf("进度 %s / %s", formatDuration(pos), formatDuration(dur))).
-			TextColor(t.TextMuted)
-		ui.Progress(c, fraction(pos, dur))
+			TextColor(t.TextMuted).
+			ContentTransition(ui.ContentTransition{Numeric: true, Animation: playerContentAnimation})
+		ui.Progress(c, float64(progress))
 		c.Key("player-seek")
 		if ui.Slider(c, &p.seekPercent, 0, 100).Changed() {
 			if dur > 0 {
@@ -176,7 +191,7 @@ func (p *Page) playerView(c *ui.Context) {
 			}
 		}
 		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("音量 %d%%", int(state.Volume*100))).TextColor(t.TextMuted)
+			ui.Text(c, fmt.Sprintf("音量 %d%%", int(volume*100+0.5))).TextColor(t.TextMuted)
 			c.Key("player-volume")
 			if ui.Slider(c, &p.volumePercent, 0, 100).Changed() {
 				vol := p.volumePercent / 100
@@ -194,15 +209,20 @@ func (p *Page) playerView(c *ui.Context) {
 		for i, q := range state.Queue {
 			idx := i
 			row := q
-			c.Key(fmt.Sprintf("queue-%d", i))
-			ui.Row(c).FillWidth().Gap(10).Padding(8, 12).MarginBottom(6).
-				Radius(core.RadiusSM).Background(t.Surface).AlignItems(ui.Center).Children(func() {
+			item := ui.Row(c).Key(fmt.Sprintf("queue-%d", i)).
+				FillWidth().Gap(10).Padding(8, 12).MarginBottom(6).
+				Radius(core.RadiusSM).Background(t.Surface).AlignItems(ui.Center).
+				Transition(core.RowTransition(i))
+			item.Children(func() {
 				ui.Text(c, fmt.Sprintf("%d. %s — %s", idx+1, row.Title, row.ArtistText()))
 				ui.Spacer(c).FillEqually()
-				if ui.Button(c, "切到这首").Clicked() {
+				btn := ui.Button(c, "切到这首")
+				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				if btn.Clicked() {
 					p.runPlayer(svcOf(c), func(s *player.Store) error { return s.PlayAt(context.Background(), idx) })
 				}
 			})
+			core.ApplyInteraction(item, item.Hovered(), item.Pressed())
 		}
 	})
 }

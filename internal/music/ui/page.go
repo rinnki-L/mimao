@@ -237,8 +237,8 @@ func (p *Page) View(c *ui.Context) {
 			p.header(c)
 			ui.Scroll(c).Fill().Padding(16, 20).Children(func() {
 				if p.statusNote != "" {
-					ui.Row(c).FillWidth().Gap(10).Padding(10, 14).MarginBottom(12).
-						Radius(core.RadiusSM).Background(t.Surface).Children(func() {
+					ui.Row(c).Key("music-status-note").FillWidth().Gap(10).Padding(10, 14).MarginBottom(12).
+						Radius(core.RadiusSM).Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 						ui.Text(c, p.statusNote).TextColor(t.TextMuted)
 						ui.Spacer(c).FillEqually()
 						if ui.Button(c, "知道了").Clicked() {
@@ -246,12 +246,23 @@ func (p *Page) View(c *ui.Context) {
 						}
 					})
 				}
-				p.content(c)
+				ui.Column(c).Key(p.contentKey()).FillWidth().Transition(core.PageTransition()).Children(func() {
+					p.content(c)
+				})
 			})
 			p.miniBar(c)
 		})
 	})
 	p.confirmations(c)
+}
+
+// contentKey gives the main content container a stable identity per
+// section (and per discover tab), so page transitions can animate swaps.
+func (p *Page) contentKey() string {
+	if p.section == secDiscover {
+		return fmt.Sprintf("music-content-%d-tab-%d", p.section, p.discoverTab)
+	}
+	return fmt.Sprintf("music-content-%d", p.section)
 }
 
 func (p *Page) ensureInitialLoads(svc ui.Services) {
@@ -289,11 +300,19 @@ func (p *Page) sidebar(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Width(232).FillHeight().Padding(14, 12).Gap(8).
 		Background(t.Surface).Children(func() {
-		ui.Column(c).Key("account-card").FillWidth().Gap(4).Padding(12, 12).
-			Radius(core.RadiusMD).Background(t.Background).Children(func() {
+		accountBg := t.Background
+		if p.section == secAccount {
+			accountBg = t.Accent
+		}
+		card := ui.Column(c).Key("account-card").FillWidth().Gap(4).Padding(12, 12).
+			Radius(core.RadiusMD)
+		card = card.Background(core.AnimatedColor(card, "account-card-bg", accountBg))
+		card.Children(func() {
 			ui.Text(c, "音乐账号").Bold()
 			ui.Text(c, p.identityStatus()).FontSize(12).TextColor(t.TextMuted)
-			if ui.Button(c, "账号与登录").FillWidth().Clicked() {
+			btn := ui.Button(c, "账号与登录").FillWidth()
+			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+			if btn.Clicked() {
 				p.selectSection(secAccount)
 			}
 		})
@@ -317,36 +336,49 @@ func (p *Page) sidebar(c *ui.Context) {
 				FontSize(12).TextColor(t.TextMuted)
 		} else {
 			ui.Scroll(c).Fill().Children(func() {
-				for _, pl := range p.playlists {
+				for i, pl := range p.playlists {
 					item := pl
-					c.Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID))
+					idx := i
 					selected := p.section == secPlaylist && p.selectedPlaylist != nil &&
 						p.selectedPlaylist.CloudListID == item.CloudListID
 					bg := t.Background
 					if selected {
 						bg = t.Accent
 					}
-					if ui.Button(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).
-						FillWidth().Background(bg).Clicked() {
+					btn := ui.Button(c, fmt.Sprintf("%s (%d)", item.Title, item.SongCount)).
+						Key(fmt.Sprintf("sidebar-playlist-%d", item.CloudListID)).
+						FillWidth().Transition(core.RowTransition(idx))
+					btn = btn.Background(core.AnimatedColor(btn, "sidebar-playlist-bg", bg))
+					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+					if btn.Clicked() {
 						p.openPlaylist(item)
 					}
 				}
 			})
 		}
 		ui.Spacer(c).FillEqually()
-		if ui.Button(c, "设置").FillWidth().Clicked() {
+		settingsBg := t.Background
+		if p.section == secSettings {
+			settingsBg = t.Accent
+		}
+		settingsBtn := ui.Button(c, "设置").Key("nav-settings").FillWidth()
+		settingsBtn = settingsBtn.Background(core.AnimatedColor(settingsBtn, "nav-bg-settings", settingsBg))
+		settingsBtn = core.ApplyInteraction(settingsBtn, settingsBtn.Hovered(), settingsBtn.Pressed())
+		if settingsBtn.Clicked() {
 			p.selectSection(secSettings)
 		}
 	})
 }
 
 func (p *Page) navRow(c *ui.Context, key, label string, target section) {
-	c.Key("nav-" + key)
 	bg := c.Theme().Background
 	if p.section == target {
 		bg = c.Theme().Accent
 	}
-	if ui.Button(c, label).FillWidth().Background(bg).Clicked() {
+	btn := ui.Button(c, label).Key("nav-" + key).FillWidth()
+	btn = btn.Background(core.AnimatedColor(btn, "nav-bg-"+key, bg))
+	btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+	if btn.Clicked() {
 		p.selectSection(target)
 	}
 }
@@ -510,24 +542,28 @@ func (p *Page) confirmations(c *ui.Context) {
 }
 
 func (p *Page) emptyState(c *ui.Context, title, next string) {
-	ui.Column(c).Gap(8).Padding(24).Radius(core.RadiusLG).
-		Background(c.Theme().Surface).Children(func() {
+	ui.Column(c).Key(fmt.Sprintf("empty-%d-%s", p.section, title)).Gap(8).Padding(24).Radius(core.RadiusLG).
+		Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, title).FontSize(17).Bold()
 		ui.Text(c, next).TextColor(c.Theme().TextMuted)
 	})
 }
 
 func (p *Page) errorState(c *ui.Context, err error, retry func()) {
-	ui.Column(c).Gap(8).Padding(24).Radius(core.RadiusLG).
-		Background(c.Theme().Surface).Children(func() {
+	ui.Column(c).Key(fmt.Sprintf("error-%d", p.section)).Gap(8).Padding(24).Radius(core.RadiusLG).
+		Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
 		ui.Text(c, "加载失败").FontSize(17).Bold()
 		ui.Text(c, actionableError(err))
 		if retry != nil {
-			if ui.Button(c, "重试").Clicked() {
+			btn := ui.Button(c, "重试")
+			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+			if btn.Clicked() {
 				retry()
 			}
 		}
-		if ui.Button(c, "切换到发现页").Clicked() {
+		btn := ui.Button(c, "切换到发现页")
+		btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+		if btn.Clicked() {
 			p.selectSection(secDiscover)
 		}
 	})
@@ -553,7 +589,7 @@ func actionableError(err error) string {
 }
 
 // songRow renders a track with quality badge and per-row actions.
-func (p *Page) songRow(c *ui.Context, key string, song models.Song, extra ...func()) {
+func (p *Page) songRow(c *ui.Context, key string, index int, song models.Song, extra ...func()) {
 	ref, err := models.MusicRefOf(song)
 	id := ""
 	if err == nil {
@@ -561,8 +597,10 @@ func (p *Page) songRow(c *ui.Context, key string, song models.Song, extra ...fun
 	}
 	isCollected := id != "" && p.collected[id]
 	c.Key(key)
-	ui.Column(c).FillWidth().Gap(6).Padding(12, 14).MarginBottom(8).
-		Radius(core.RadiusMD).Background(c.Theme().Surface).Children(func() {
+	row := ui.Column(c).FillWidth().Gap(6).Padding(12, 14).MarginBottom(8).
+		Radius(core.RadiusMD).Background(c.Theme().Surface).
+		Transition(core.RowTransition(index))
+	row.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, song.Title).Bold()
 			ui.Badge(c, qualityTag(song))
@@ -615,6 +653,7 @@ func (p *Page) songRow(c *ui.Context, key string, song models.Song, extra ...fun
 			}
 		})
 	})
+	core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 }
 
 // qualityTag shows the highest quality available among the song's resources.

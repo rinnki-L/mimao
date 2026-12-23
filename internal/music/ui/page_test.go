@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/rinnki-L/mimao/internal/core"
@@ -285,6 +286,31 @@ func TestErrorStateIsActionableAndStaleSearchIgnored(t *testing.T) {
 	}
 	if tester.HasText("共 1 首") {
 		t.Fatalf("stale search result leaked: %v", tester.Texts())
+	}
+}
+
+func TestSectionSwitchAnimatesAndSettles(t *testing.T) {
+	m := newTestModule(t, newFakeTransport())
+	tester := ui.NewTester(m.View, 1100, 760)
+	tester.Frame()
+	// Let the initial async loads and their rebuilds settle first, so the
+	// pending frames observed after the click belong to the page swap.
+	tester.Advance(200 * time.Millisecond)
+	if err := tester.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	if !tester.HasText("听歌上报") {
+		t.Fatalf("settings section not shown after click: %v", tester.Texts())
+	}
+	if !tester.FramePending() {
+		t.Fatal("switching sections should start the page transition")
+	}
+	tester.Advance(2 * time.Second)
+	if tester.FramePending() {
+		t.Fatal("page transition did not settle after advancing the clock")
+	}
+	if !tester.HasText("听歌上报") || !tester.HasText("播放引擎") {
+		t.Fatalf("settings content missing after transition settled: %v", tester.Texts())
 	}
 }
 

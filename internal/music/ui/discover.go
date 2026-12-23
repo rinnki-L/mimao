@@ -34,7 +34,7 @@ func (p *Page) searchView(c *ui.Context) {
 			return
 		}
 		if p.searchLoading {
-			ui.Text(c, "正在搜索…").TextColor(c.Theme().TextMuted)
+			core.PulseOpacity(ui.Text(c, "正在搜索…").TextColor(c.Theme().TextMuted), "search-loading", 0.45, 1)
 			return
 		}
 		if len(p.searchResults) == 0 {
@@ -45,7 +45,7 @@ func (p *Page) searchView(c *ui.Context) {
 		ui.Text(c, fmt.Sprintf("共 %d 首", len(p.searchResults))).TextColor(c.Theme().TextMuted)
 		for i, song := range p.searchResults {
 			s := song
-			p.songRow(c, fmt.Sprintf("search-%s-%d", p.searchKeyword, i), s)
+			p.songRow(c, fmt.Sprintf("search-%s-%d", p.searchKeyword, i), i, s)
 		}
 	})
 }
@@ -93,7 +93,7 @@ func (p *Page) discoverView(c *ui.Context) {
 			return
 		}
 		if p.discoverLoading {
-			ui.Text(c, "正在加载发现内容…").TextColor(c.Theme().TextMuted)
+			core.PulseOpacity(ui.Text(c, "正在加载发现内容…").TextColor(c.Theme().TextMuted), "discover-loading", 0.45, 1)
 			return
 		}
 		switch p.discoverTab {
@@ -104,7 +104,7 @@ func (p *Page) discoverView(c *ui.Context) {
 				return
 			}
 			for i, song := range p.discoverSongs {
-				p.songRow(c, fmt.Sprintf("discover-%d", i), song)
+				p.songRow(c, fmt.Sprintf("discover-%d", i), i, song)
 			}
 		case 1:
 			if len(p.discoverRanks) == 0 {
@@ -114,9 +114,11 @@ func (p *Page) discoverView(c *ui.Context) {
 			}
 			for i, rank := range p.discoverRanks {
 				r := rank
-				c.Key(fmt.Sprintf("rank-%s-%d", r.ID, i))
-				ui.Row(c).FillWidth().Gap(12).Padding(12, 14).MarginBottom(8).
-					Radius(core.RadiusMD).Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
+				row := ui.Row(c).Key(fmt.Sprintf("rank-%s-%d", r.ID, i)).
+					FillWidth().Gap(12).Padding(12, 14).MarginBottom(8).
+					Radius(core.RadiusMD).Background(c.Theme().Surface).AlignItems(ui.Center).
+					Transition(core.RowTransition(i))
+				row.Children(func() {
 					ui.Column(c).Gap(4).Children(func() {
 						ui.Text(c, r.Title).Bold()
 						if r.Subtitle != "" || r.TopSongName != "" {
@@ -125,10 +127,13 @@ func (p *Page) discoverView(c *ui.Context) {
 						}
 					})
 					ui.Spacer(c).FillEqually()
-					if ui.Button(c, "查看榜单").Clicked() {
+					btn := ui.Button(c, "查看榜单")
+					btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+					if btn.Clicked() {
 						p.openRank(svcOf(c), r)
 					}
 				})
+				core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 			}
 		default:
 			if len(p.discoverSongs) == 0 {
@@ -137,7 +142,7 @@ func (p *Page) discoverView(c *ui.Context) {
 				return
 			}
 			for i, song := range p.discoverSongs {
-				p.songRow(c, fmt.Sprintf("daily-%d", i), song)
+				p.songRow(c, fmt.Sprintf("daily-%d", i), i, song)
 			}
 		}
 	})
@@ -245,7 +250,7 @@ func (p *Page) rankView(c *ui.Context) {
 			return
 		}
 		if p.discoverLoading {
-			ui.Text(c, "正在加载榜单曲目…").TextColor(c.Theme().TextMuted)
+			core.PulseOpacity(ui.Text(c, "正在加载榜单曲目…").TextColor(c.Theme().TextMuted), "rank-loading", 0.45, 1)
 			return
 		}
 		if len(p.rankSongs) == 0 {
@@ -253,7 +258,7 @@ func (p *Page) rankView(c *ui.Context) {
 			return
 		}
 		for i, row := range p.rankSongs {
-			p.songRow(c, fmt.Sprintf("rank-song-%d", i), row.Song)
+			p.songRow(c, fmt.Sprintf("rank-song-%d", i), i, row.Song)
 		}
 	})
 }
@@ -322,7 +327,7 @@ func (p *Page) albumView(c *ui.Context) {
 			return
 		}
 		if p.catalogLoading {
-			ui.Text(c, "正在加载专辑…").TextColor(c.Theme().TextMuted)
+			core.PulseOpacity(ui.Text(c, "正在加载专辑…").TextColor(c.Theme().TextMuted), "album-loading", 0.45, 1)
 			return
 		}
 		if len(p.albumTracks) == 0 {
@@ -330,7 +335,7 @@ func (p *Page) albumView(c *ui.Context) {
 			return
 		}
 		for i, track := range p.albumTracks {
-			p.songRow(c, fmt.Sprintf("album-track-%d", i), track.Song)
+			p.songRow(c, fmt.Sprintf("album-track-%d", i), i, track.Song)
 		}
 	})
 }
@@ -389,7 +394,7 @@ func (p *Page) artistView(c *ui.Context) {
 			return
 		}
 		if p.catalogLoading {
-			ui.Text(c, "正在加载歌手…").TextColor(c.Theme().TextMuted)
+			core.PulseOpacity(ui.Text(c, "正在加载歌手…").TextColor(c.Theme().TextMuted), "artist-loading", 0.45, 1)
 			return
 		}
 		if len(p.artistSongs) == 0 {
@@ -397,7 +402,7 @@ func (p *Page) artistView(c *ui.Context) {
 			return
 		}
 		for i, row := range p.artistSongs {
-			p.songRow(c, fmt.Sprintf("artist-song-%d", i), row.Song)
+			p.songRow(c, fmt.Sprintf("artist-song-%d", i), i, row.Song)
 		}
 	})
 }
@@ -429,7 +434,7 @@ func (p *Page) libraryView(c *ui.Context, favorites bool) {
 			if favorites {
 				prefix = "fav"
 			}
-			p.songRow(c, fmt.Sprintf("%s-%d", prefix, i), song)
+			p.songRow(c, fmt.Sprintf("%s-%d", prefix, i), i, song)
 		}
 	})
 }

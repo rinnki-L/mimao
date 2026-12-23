@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/music/api"
 	"github.com/rinnki-L/mimao/internal/music/client"
 	"github.com/rinnki-L/mimao/internal/music/models"
@@ -306,7 +307,7 @@ func (p *Page) lyricsView(c *ui.Context) {
 			return
 		}
 		if p.lyricLoading {
-			ui.Text(c, "正在加载歌词…").TextColor(t.TextMuted)
+			core.PulseOpacity(ui.Text(c, "正在加载歌词…").TextColor(t.TextMuted), "lyrics-loading", 0.45, 1)
 			return
 		}
 		if len(p.lyricLines) == 0 {
@@ -331,12 +332,13 @@ func (p *Page) lyricsView(c *ui.Context) {
 			idx := i
 			c.Key(fmt.Sprintf("lyric-%d", idx))
 			txt := ui.Text(c, line.Text)
+			color := t.TextMuted
 			if i == active {
-				txt = txt.Bold().TextColor(t.Accent)
-			} else {
-				txt = txt.TextColor(t.TextMuted)
+				txt = txt.Bold()
+				color = t.Accent
 			}
-			txt.Padding(4, 8)
+			txt = txt.TextColor(core.AnimatedColor(txt, "lyric-color", color))
+			txt = txt.Padding(4, 8).Transition(core.RowTransition(i))
 		}
 	})
 }

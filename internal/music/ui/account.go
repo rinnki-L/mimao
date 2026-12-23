@@ -17,8 +17,8 @@ func (p *Page) accountView(c *ui.Context) {
 		ui.Text(c, "账号与登录").FontSize(18).Bold()
 		ui.Text(c, p.identityStatus())
 		if !p.identity.HasAccount() {
-			ui.Column(c).FillWidth().Gap(4).Padding(14, 16).Radius(core.RadiusMD).
-				Background(t.Surface).Children(func() {
+			ui.Column(c).Key("account-anon-warning").FillWidth().Gap(4).Padding(14, 16).Radius(core.RadiusMD).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "请先登录酷狗账号后播放").Bold()
 				ui.Text(c, "匿名设备可以搜索曲目与浏览榜单，但不能播放或管理云歌单。").
 					TextColor(t.TextMuted)
@@ -44,11 +44,14 @@ func (p *Page) accountView(c *ui.Context) {
 			}
 		})
 		if p.qrErr != "" {
-			ui.Text(c, p.qrErr+"。请检查网络后点「生成登录二维码」重试。")
+			ui.Row(c).Key("account-qr-err").FillWidth().Padding(10, 14).Radius(core.RadiusSM).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
+				ui.Text(c, p.qrErr+"。请检查网络后点「生成登录二维码」重试。")
+			})
 		}
 		if p.qr != nil {
-			ui.Column(c).Gap(8).Padding(14, 16).Radius(core.RadiusMD).
-				Background(t.Surface).Children(func() {
+			ui.Column(c).Key("account-qr-panel").Gap(8).Padding(14, 16).Radius(core.RadiusMD).
+				Background(t.Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "扫码登录状态："+p.qrStatus).Bold()
 				if p.qrImage != nil {
 					ui.Image(c, p.qrImage).Size(180, 180)
@@ -183,8 +186,8 @@ func (p *Page) settingsView(c *ui.Context) {
 	}
 	ui.Column(c).FillWidth().Gap(12).Children(func() {
 		ui.Text(c, "设置").FontSize(18).Bold()
-		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Children(func() {
+		ui.Column(c).Key("settings-playback").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
+			Background(t.Surface).Transition(core.RowTransition(0)).Children(func() {
 			ui.Text(c, "播放与上报").Bold()
 			if ui.Switch(c, &p.listenReport).Label("听歌上报（开启时上报听歌记录；播放出声后生效）").Changed() {
 				if st := p.access.coreStore(); st != nil {
@@ -201,16 +204,16 @@ func (p *Page) settingsView(c *ui.Context) {
 			}
 			ui.Text(c, engineText).TextColor(t.TextMuted)
 		})
-		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Children(func() {
+		ui.Column(c).Key("settings-account").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
+			Background(t.Surface).Transition(core.RowTransition(1)).Children(func() {
 			ui.Text(c, "账号与同步").Bold()
 			ui.Text(c, p.identityStatus()).TextColor(t.TextMuted)
 			if ui.Button(c, "前往扫码登录").Clicked() {
 				p.selectSection(secAccount)
 			}
 		})
-		ui.Column(c).FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
-			Background(t.Surface).Children(func() {
+		ui.Column(c).Key("settings-unimplemented").FillWidth().Gap(6).Padding(14, 16).Radius(core.RadiusMD).
+			Background(t.Surface).Transition(core.RowTransition(2)).Children(func() {
 			ui.Text(c, "尚未实现的能力").Bold()
 			ui.Text(c, "扫码登录真窗验收、全局热键、后台播放与 SMTC、音效商城/耳机匹配/听歌识曲（已下线）。").
 				TextColor(t.TextMuted)
