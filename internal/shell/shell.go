@@ -133,35 +133,64 @@ func (s *Shell) themeFor(c *ui.Context) *ui.Theme {
 	return t
 }
 
+// navButton renders a button with motion-driven hover/press feedback.
+func navButton(c *ui.Context, label string, primary bool, onClick func()) {
+	var e ui.Element
+	if primary {
+		e = ui.PrimaryButton(c, label)
+	} else {
+		e = ui.Button(c, label)
+	}
+	e = core.ApplyInteraction(e, e.Hovered(), e.Pressed())
+	if e.Clicked() {
+		onClick()
+	}
+}
+
 // View builds one frame of the shell on the UI thread.
 func (s *Shell) View(c *ui.Context) {
-	ui.Themed(c, s.themeFor(c)).Fill().Children(func() {
+	theme := s.themeFor(c)
+	ui.Themed(c, theme).Fill().Children(func() {
+		// A hairline accent bar that glides between seed colors.
+		strip := ui.Box(c).FillWidth().Height(3)
+		strip.Background(core.AnimatedColor(strip, "shell-accent", theme.Accent))
+
 		ui.Row(c).FillWidth().Padding(14, 20).Gap(16).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "mimao").FontSize(22).Bold()
-			if ui.Button(c, "入口").Clicked() {
-				s.state = StateHome
-			}
-			if ui.Button(c, "书架").Clicked() {
+			navButton(c, "入口", false, func() { s.state = StateHome })
+			navButton(c, "书架", false, func() {
 				s.refreshEntries()
 				s.state = StateLibrary
-			}
-			if ui.Button(c, "模块").Clicked() {
+			})
+			navButton(c, "模块", false, func() {
 				if s.activeID == "" && len(s.modules) > 0 {
 					s.activeID = s.modules[0].ID()
 				}
 				s.state = StateModule
-			}
+			})
 			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "设置").Clicked() {
-				s.settings = !s.settings
-			}
+			navButton(c, "设置", false, func() { s.settings = !s.settings })
 		})
+
 		ui.Row(c).Fill().Children(func() {
-			s.body(c)
+			s.bodyWithTransition(c)
 			if s.settings {
 				s.settingsPanel(c)
 			}
 		})
+	})
+}
+
+func (s *Shell) bodyWithTransition(c *ui.Context) {
+	key := "shell-body-home"
+	switch s.state {
+	case StateModule:
+		key = "shell-body-module-" + s.activeID
+	case StateLibrary:
+		key = "shell-body-library"
+	}
+	ui.Column(c).Key(key).Fill().Transition(core.PageTransition()).Children(func() {
+		s.body(c)
 	})
 }
 
@@ -185,29 +214,31 @@ func (s *Shell) homeView(c *ui.Context) {
 		tiles = append(tiles, s.modules...)
 		// A final tile opens the unified timeline.
 		for i := 0; i < len(tiles)+1; i += 3 {
-			row := ui.Row(c).FillWidth().Gap(14).MarginBottom(14)
-			row.Children(func() {
+			ui.Row(c).FillWidth().Gap(14).MarginBottom(14).Children(func() {
 				for j := i; j < i+3 && j <= len(tiles); j++ {
 					idx := j
-					ui.Column(c).FillEqually().Gap(8).Padding(18).Radius(core.RadiusLG).
-						Background(c.Theme().Surface).Children(func() {
+					card := ui.Column(c).Key(fmt.Sprintf("home-tile-%d", idx)).
+						FillEqually().Gap(8).Padding(18).Radius(core.RadiusLG).
+						Background(c.Theme().Surface).
+						Transition(core.RowTransition(idx)).Children(func() {
 						if idx == len(tiles) {
 							ui.Text(c, "统一书架").FontSize(18).Bold()
 							ui.Text(c, "跨模块进度与收藏").TextColor(c.Theme().TextMuted)
-							if ui.Button(c, "打开书架").Clicked() {
+							navButton(c, "打开书架", false, func() {
 								s.refreshEntries()
 								s.state = StateLibrary
-							}
+							})
 							return
 						}
 						m := tiles[idx]
 						ui.Text(c, m.Name()).FontSize(18).Bold()
-						if ui.PrimaryButton(c, "进入").Clicked() {
+						navButton(c, "进入", true, func() {
 							s.activeID = m.ID()
 							_ = s.store.SetSetting("active_module", m.ID())
 							s.state = StateModule
-						}
+						})
 					})
+					core.ApplyInteraction(card, card.Hovered(), card.Pressed())
 				}
 			})
 		}
@@ -230,17 +261,22 @@ func (s *Shell) moduleView(c *ui.Context) {
 	ui.Row(c).Fill().Children(func() {
 		ui.Column(c).Width(190).FillHeight().Padding(12, 14).Gap(8).
 			Background(c.Theme().Surface).Children(func() {
-			for _, m := range s.modules {
+			for i, m := range s.modules {
 				mod := m
-				if ui.Button(c, mod.Name()).FillWidth().Clicked() {
+				selected := mod.ID() == active.ID()
+				btn := ui.Button(c, mod.Name()).Key(fmt.Sprintf("shell-mod-%d", i)).FillWidth()
+				if selected {
+					btn = btn.Background(core.AnimatedColor(btn, "shell-mod-bg-"+mod.ID(), c.Theme().Accent)).
+						TextColor(c.Theme().AccentText)
+				}
+				btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+				if btn.Clicked() {
 					s.activeID = mod.ID()
 					_ = s.store.SetSetting("active_module", mod.ID())
 				}
 			}
 			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "设置").FillWidth().Clicked() {
-				s.settings = !s.settings
-			}
+			navButton(c, "设置", false, func() { s.settings = !s.settings })
 		})
 		ui.Column(c).Fill().Children(func() {
 			active.View(c)
@@ -253,29 +289,29 @@ func (s *Shell) libraryView(c *ui.Context) {
 		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "统一书架").FontSize(20).Bold()
 			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "刷新").Clicked() {
-				s.refreshEntries()
-			}
+			navButton(c, "刷新", false, func() { s.refreshEntries() })
 		})
 		if s.entriesErr != nil {
 			ui.Text(c, "读取书架失败："+s.entriesErr.Error()+"。请检查应用支持目录下的 mimao.db 是否可写。")
 			return
 		}
 		if len(s.entries) == 0 {
-			ui.Column(c).Gap(10).Padding(20).Radius(core.RadiusLG).Background(c.Theme().Surface).Children(func() {
+			empty := ui.Column(c).Key("library-empty").Gap(10).Padding(20).Radius(core.RadiusLG).
+				Background(c.Theme().Surface).Transition(core.PanelTransition()).Children(func() {
 				ui.Text(c, "书架还是空的").FontSize(17).Bold()
 				ui.Text(c, "还没有收藏或阅读记录；进入任意模块收藏作品或打开一次，进度会自动汇总到这里。").
 					TextColor(c.Theme().TextMuted)
-				if ui.Button(c, "返回入口页").Clicked() {
-					s.state = StateHome
-				}
+				navButton(c, "返回入口页", false, func() { s.state = StateHome })
 			})
+			_ = empty
 			return
 		}
-		for _, e := range s.entries {
+		for i, e := range s.entries {
 			entry := e
-			ui.Row(c).FillWidth().Gap(12).Padding(12, 14).Radius(core.RadiusMD).
-				Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
+			row := ui.Row(c).Key(fmt.Sprintf("library-row-%s-%s-%s", entry.MediaType, entry.ID, entry.SourceName)).
+				FillWidth().Gap(12).Padding(12, 14).Radius(core.RadiusMD).
+				Background(c.Theme().Surface).AlignItems(ui.Center).
+				Transition(core.RowTransition(i)).Children(func() {
 				ui.Column(c).Gap(4).Children(func() {
 					ui.Text(c, entry.Title).Bold()
 					ui.Text(c, fmt.Sprintf("%s · %s", entry.MediaType, entry.SourceName)).
@@ -292,20 +328,19 @@ func (s *Shell) libraryView(c *ui.Context) {
 					ui.Text(c, entry.LastOpenedAt.Local().Format(time.RFC3339)).TextColor(c.Theme().TextMuted)
 				}
 			})
+			core.ApplyInteraction(row, row.Hovered(), row.Pressed())
 			ui.Spacer(c).Height(8)
 		}
 	})
 }
 
 func (s *Shell) settingsPanel(c *ui.Context) {
-	ui.Column(c).Width(320).FillHeight().Padding(18, 20).Gap(14).
-		Background(c.Theme().Surface).Children(func() {
+	ui.Column(c).Key("shell-settings").Width(320).FillHeight().Padding(18, 20).Gap(14).
+		Background(c.Theme().Surface).Transition(core.DrawerTransition()).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "设置").FontSize(18).Bold()
 			ui.Spacer(c).FillEqually()
-			if ui.Button(c, "关闭").Clicked() {
-				s.settings = false
-			}
+			navButton(c, "关闭", false, func() { s.settings = false })
 		})
 		ui.Text(c, "外观").Bold()
 		c.Key("theme-mode")
@@ -316,14 +351,30 @@ func (s *Shell) settingsPanel(c *ui.Context) {
 		for _, seed := range core.SeedColors {
 			key := seed.Key
 			label := seed.Label
-			if ui.Button(c, label).FillWidth().Clicked() {
+			selected := s.seed == key
+			btn := ui.Button(c, label).Key("seed-" + key).FillWidth()
+			if selected {
+				btn = btn.Background(core.AnimatedColor(btn, "seed-bg-"+key, seed.Color)).
+					TextColor(c.Theme().AccentText)
+			}
+			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+			if btn.Clicked() {
 				s.seed = key
 				s.persistTheme()
 			}
 		}
-		if ui.Button(c, "跟随系统强调色").FillWidth().Clicked() {
-			s.seed = "system"
-			s.persistTheme()
+		{
+			selected := s.seed == "system"
+			btn := ui.Button(c, "跟随系统强调色").Key("seed-system").FillWidth()
+			if selected {
+				btn = btn.Background(core.AnimatedColor(btn, "seed-bg-system", c.Theme().Accent)).
+					TextColor(c.Theme().AccentText)
+			}
+			btn = core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
+			if btn.Clicked() {
+				s.seed = "system"
+				s.persistTheme()
+			}
 		}
 		ui.Text(c, "已注册模块").Bold()
 		if len(s.modules) == 0 {
