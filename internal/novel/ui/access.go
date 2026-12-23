@@ -8,8 +8,11 @@ package novelui
 
 import (
 	"context"
+	"net/http"
 	"reflect"
+	"sync"
 
+	"github.com/rinnki-L/mimao/internal/core"
 	"github.com/rinnki-L/mimao/internal/novel/audio"
 	"github.com/rinnki-L/mimao/internal/novel/data"
 	"github.com/rinnki-L/mimao/internal/novel/engine"
@@ -73,6 +76,23 @@ func (a moduleAccess) audioPlayer() *audio.Player {
 func (a moduleAccess) audioSources() []audio.Source {
 	v, _ := a.field("Sources").([]audio.Source)
 	return v
+}
+
+// coverHTTP is the lazily-created fallback client used only for cover images
+// when the module is a test double that does not expose a Deps.HTTP field.
+var (
+	coverHTTPOnce sync.Once
+	coverHTTP     *http.Client
+)
+
+// httpClient returns the module's injected HTTP client when it exports one
+// (production *novel.Module may add it later), otherwise a shared fallback.
+func (a moduleAccess) httpClient() *http.Client {
+	if c, ok := a.field("HTTP").(*http.Client); ok && c != nil {
+		return c
+	}
+	coverHTTPOnce.Do(func() { coverHTTP = core.NewHTTPClient() })
+	return coverHTTP
 }
 
 func (a moduleAccess) sourceList(ctx context.Context) ([]source.BookSource, error) {

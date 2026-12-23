@@ -50,11 +50,11 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 
 		// Scope bar mirrors _ScopeBar: surfaceContainerHighest-ish r14,
 		// padding (14,12,12,12), filter glyph + scope text + sort chips.
-		scopeBar := ui.Column(c).FillWidth().Gap(0).Padding(12, 14).
+		scopeBar := ui.Column(c).FillWidth().Gap(0).Padding(core.Space12, 14).
 			Radius(core.RadiusMD).Background(t.SurfacePressed.Mix(t.Background, 0.35))
 		scopeBar.Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-				ui.Text(c, "⌕").FontSize(18).TextColor(t.Accent).LineHeight(1)
+				ui.Icon(c, core.IconSearch).FontSize(core.IconSM).TextColor(t.Accent)
 				ui.Column(c).Grow(1).Gap(2).Children(func() {
 					novelText(c, "搜索范围："+p.scope.Describe(len(p.sources)), core.BodyMedium).
 						TextColor(t.Text)
@@ -131,7 +131,7 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			core.TitleSmall).TextColor(t.Text)
 		vSpace(c, 10)
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(8).PaddingBottom(24).Children(func() {
+			ui.Column(c).FillWidth().Gap(8).PaddingBottom(core.Space24).Children(func() {
 				for i, mb := range p.merged {
 					idx := i
 					book := mb.DisplayBook()
@@ -149,10 +149,10 @@ func (p *Page) discoverView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					}
 					// _MergedBookRow: card padding (12,10,8,10); cover 44x64,
 					// 12 gap, titleSmall title, bodySmall author, tag wrap.
-					card := novelCard(c, key).Padding(10, 8, 10, 12)
+					card := novelCard(c, key).Padding(core.Space10, core.Space8, core.Space10, core.Space12)
 					card.Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(12).Children(func() {
-							novelCover(c, t, book.Title, 44, 64, core.RadiusMD)
+							novelCoverImg(c, t, book.Title, p.coverSrc(book.CoverURL, svc.Invalidate), 44, 64, core.RadiusMD)
 							ui.Column(c).Grow(1).Gap(0).Children(func() {
 								novelText(c, book.Title, core.TitleSmall).TextColor(t.Text).MaxLines(1)
 								vSpace(c, 2)

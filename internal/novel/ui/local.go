@@ -159,7 +159,7 @@ func (p *Page) deleteLocalBook(book local.Book, svc ui.Services) {
 func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
 		c.Key("novel-local-top")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(12).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(core.Space12).Children(func() {
 			c.Key("novel-local-back")
 			core.TextButton(c, "← 返回", func() { p.backToSection(svc) })
 			novelText(c, fmt.Sprintf("本地书导入（%d）", len(p.locals)), core.TitleLarge).
@@ -169,12 +169,12 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(12).PaddingBottom(24).Children(func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(core.Space24).Children(func() {
 				// Import card: NovelCard padding 20, wrap pick buttons 8,
 				// filled path field + filled import button (10 gap).
 				importBox := novelCard(c, "novel-local-import-box")
 				importBox.Children(func() {
-					novelSectionHeader(c, t, "▤", "", "导入本地书（TXT / EPUB / Markdown）", nil)
+					novelSectionHeader(c, t, core.IconBook, "", "导入本地书（TXT / EPUB / Markdown）", nil)
 					vSpace(c, 6)
 					novelText(c, "导入时会自动嗅探编码并按内置 TXT 规则分章；同一个路径重复导入会更新目录并保留阅读进度。",
 						core.BodySmall).TextColor(t.TextMuted)
@@ -217,7 +217,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				})
 
 				if p.localErr != "" {
-					card := ui.Column(c).FillWidth().Gap(0).Padding(12, 16).Radius(core.RadiusMD).
+					card := ui.Column(c).FillWidth().Gap(0).Padding(core.Space12, core.Space16).Radius(core.RadiusMD).
 						Background(t.Danger.Mix(t.Surface, 0.88)).Key("novel-local-error")
 					card.Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
@@ -225,7 +225,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 								TextColor(t.Danger).Grow(1)
 							c.Key("novel-local-error-dismiss")
 							b := ui.Button(c, "知道了").BorderWidth(0).Radius(core.RadiusPill).
-								Padding(6, 12).TextColor(t.Text)
+								Padding(core.Space6, core.Space12).TextColor(t.Text)
 							b = core.ApplyInteraction(b, b.Hovered(), b.Pressed()).OnClick(func() {
 								p.mu.Lock()
 								p.localErr = ""
@@ -257,7 +257,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					// _FileSummaryCard: section header + tag wrap + path.
 					card := novelCard(c, key)
 					card.Children(func() {
-						novelSectionHeader(c, t, "▤", "", b.Title, nil)
+						novelSectionHeader(c, t, core.IconBook, "", b.Title, nil)
 						vSpace(c, 10)
 						ui.Row(c).Wrap().Gap(8).Children(func() {
 							novelTag(c, t, b.Format.Label(), true)
@@ -276,7 +276,7 @@ func (p *Page) localView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							})
 							c.Key(fmt.Sprintf("novel-local-%d-delete", idx))
 							del := ui.Button(c, "删除记录").BorderWidth(0).Radius(core.RadiusPill).
-								Padding(10, 16).TextColor(t.Danger).OnClick(func() {
+								Padding(core.Space10, core.Space16).TextColor(t.Danger).OnClick(func() {
 								p.setConfirm(&confirmState{
 									title:  "删除本地书记录？",
 									detail: "只会从 mimao 移除《" + b.Title + "》的导入记录与书架条目，磁盘上的原文件不会被删除。",

@@ -267,7 +267,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
 		// AppBar-style top row: back + title + refresh/export actions.
 		c.Key("novel-sources-top")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(12).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(core.Space12).Children(func() {
 			c.Key("novel-sources-back")
 			core.TextButton(c, "← 返回", func() { p.backToSection(svc) })
 			novelText(c, fmt.Sprintf("书源管理（%d）", len(p.sources)), core.TitleLarge).
@@ -279,7 +279,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		})
 
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(12).PaddingBottom(24).Children(func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(core.Space24).Children(func() {
 				// Import card: NovelCard padding 20 + filled r10 textarea.
 				importBox := novelCard(c, "novel-sources-import-box")
 				importBox.Children(func() {
@@ -293,7 +293,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				})
 
 				if p.sourceErr != "" {
-					card := ui.Column(c).FillWidth().Gap(0).Padding(12, 16).Radius(core.RadiusMD).
+					card := ui.Column(c).FillWidth().Gap(0).Padding(core.Space12, core.Space16).Radius(core.RadiusMD).
 						Background(t.Danger.Mix(t.Surface, 0.88)).Key("novel-sources-error")
 					card.Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
@@ -301,7 +301,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 								core.BodySmall).TextColor(t.Danger).Grow(1)
 							c.Key("novel-sources-error-dismiss")
 							b := ui.Button(c, "知道了").BorderWidth(0).Radius(core.RadiusPill).
-								Padding(6, 12).TextColor(t.Text)
+								Padding(core.Space6, core.Space12).TextColor(t.Text)
 							b = core.ApplyInteraction(b, b.Hovered(), b.Pressed()).OnClick(func() {
 								p.mu.Lock()
 								p.sourceErr = ""
@@ -314,7 +314,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				}
 
 				if len(p.sourceIssues) > 0 {
-					issues := novelCard(c, "novel-source-issues").Padding(16)
+					issues := novelCard(c, "novel-source-issues").Padding(core.Space16)
 					issues.Children(func() {
 						novelText(c, fmt.Sprintf("校验结果（%d 条）", len(p.sourceIssues)),
 							core.TitleSmall).TextColor(t.Text)
@@ -343,7 +343,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					key := fmt.Sprintf("novel-source-%d", idx)
 					// NovelSourceCard: padding (16,14,10,14), badge 44,
 					// 14 gap, titleSmall name + tags, bodySmall url.
-					card := novelCard(c, key).Padding(14, 10, 14, 16)
+					card := novelCard(c, key).Padding(14, core.Space10, 14, core.Space16)
 					card.Children(func() {
 						ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(14).Children(func() {
 							novelSourceBadge(c, t, s.Name, 44)
@@ -384,7 +384,7 @@ func (p *Page) sourcesView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							})
 							c.Key(fmt.Sprintf("novel-source-%d-delete", idx))
 							del := ui.Button(c, "删除").BorderWidth(0).Radius(core.RadiusPill).
-								Padding(10, 16).TextColor(t.Danger).OnClick(func() {
+								Padding(core.Space10, core.Space16).TextColor(t.Danger).OnClick(func() {
 								p.setConfirm(&confirmState{
 									title:  "删除书源？",
 									detail: "将删除书源「" + s.Name + "」及其解析规则；已收藏的书仍保留在书架。",

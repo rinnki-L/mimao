@@ -68,7 +68,7 @@ func (p *Page) audioView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					if selected {
 						label = "● " + label
 					}
-					btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(8, 16)
+					btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(core.Space8, core.Space16)
 					bg := t.SurfacePressed
 					if selected {
 						bg = t.Accent
@@ -121,19 +121,19 @@ func (p *Page) audioResults(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	}
 	novelText(c, fmt.Sprintf("共 %d 个结果", len(p.audioBooks)), core.TitleSmall).TextColor(t.Text)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(8).PaddingBottom(12).Children(func() {
+		ui.Column(c).FillWidth().Gap(8).PaddingBottom(core.Space12).Children(func() {
 			for i, book := range p.audioBooks {
 				b := book
 				idx := i
 				key := fmt.Sprintf("novel-audio-book-%d", idx)
 				// Result row mirrors merged-book row: card padding
 				// (12,10,8,10), cover 44x64, 12 gap, titleSmall + tags.
-				card := novelCard(c, key).Padding(10, 8, 10, 12).OnClick(func() {
+				card := novelCard(c, key).Padding(core.Space10, core.Space8, core.Space10, core.Space12).OnClick(func() {
 					p.loadAudioDetail(b, svc)
 				})
 				card.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(12).Children(func() {
-						novelCover(c, t, b.Title, 44, 64, core.RadiusMD)
+						novelCoverImg(c, t, b.Title, p.coverSrc(b.CoverURL, svc.Invalidate), 44, 64, core.RadiusMD)
 						ui.Column(c).Grow(1).Gap(0).Children(func() {
 							ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 								novelText(c, b.Title, core.TitleSmall).TextColor(t.Text).Grow(1).MaxLines(1)
@@ -198,7 +198,7 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	vSpace(c, 10)
 	novelText(c, fmt.Sprintf("共 %d 集", len(p.audioChapters)), core.TitleSmall).TextColor(t.Text)
 	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(2).PaddingBottom(12).Children(func() {
+		ui.Column(c).FillWidth().Gap(2).PaddingBottom(core.Space12).Children(func() {
 			for i, ch := range p.audioChapters {
 				chapter := ch
 				idx := i
@@ -208,7 +208,7 @@ func (p *Page) audioChaptersView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				// Catalog-style dense row: h8 v10, r10, selected tint.
 				label := fmt.Sprintf("%d. %s", chapter.Index, chapter.Title)
 				btn := ui.Button(c, label).FillWidth().BorderWidth(0).Radius(core.RadiusSM).
-					Padding(10, 8).Transition(core.RowTransition())
+					Padding(core.Space10, core.Space8).Transition(core.RowTransition())
 				if selected {
 					btn = btn.Background(t.Accent.Mix(t.Surface, 0.86)).TextColor(t.Accent)
 				} else {
@@ -236,7 +236,7 @@ func (p *Page) audioPlayerBar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		title = snap.Book.Title
 	}
 	// Mini-player bar: card r20 padding (12,16), 10 gap.
-	bar := novelCard(c, "novel-audio-player").Padding(12, 16)
+	bar := novelCard(c, "novel-audio-player").Padding(core.Space12, core.Space16)
 	bar.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {
@@ -266,7 +266,7 @@ func (p *Page) audioPlayerBar(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			})
 			c.Key("novel-audio-speed")
 			speed := ui.Button(c, fmt.Sprintf("%.1fx", p.audioSpeed)).BorderWidth(1).
-				BorderColor(t.Border).Radius(core.RadiusPill).Padding(6, 12).OnClick(func() {
+				BorderColor(t.Border).Radius(core.RadiusPill).Padding(core.Space6, core.Space12).OnClick(func() {
 				p.audioSpeed = nextSpeed(p.audioSpeed)
 				go func(s float64) {
 					if pl := p.m.audioPlayer(); pl != nil {

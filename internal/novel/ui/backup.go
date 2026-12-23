@@ -194,7 +194,7 @@ func orEmptyText(s string) string {
 }
 
 func backupErrorCard(c *ui.Context, t *ui.Theme, key, text string, dismiss func()) {
-	card := ui.Column(c).FillWidth().Gap(0).Padding(12, 16).Radius(core.RadiusMD).
+	card := ui.Column(c).FillWidth().Gap(0).Padding(core.Space12, core.Space16).Radius(core.RadiusMD).
 		Background(t.Danger.Mix(t.Surface, 0.88)).Key(key)
 	card.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
@@ -207,24 +207,24 @@ func backupErrorCard(c *ui.Context, t *ui.Theme, key, text string, dismiss func(
 func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
 		c.Key("novel-backup-top")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(6).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(core.Space6).Children(func() {
 			c.Key("novel-backup-back")
 			core.TextButton(c, "← 返回", func() { p.backToSection(svc) })
 			novelText(c, "备份与同步", core.TitleLarge).TextColor(t.Text).Grow(1).MaxLines(1)
 			c.Key("novel-backup-reload")
 			core.TextButton(c, "刷新本地快照", func() { p.loadBackup(svc) })
 		})
-		ui.Column(c).FillWidth().PaddingBottom(12).Children(func() {
+		ui.Column(c).FillWidth().PaddingBottom(core.Space12).Children(func() {
 			novelText(c, "本地快照来自当前书架、阅读进度、书源与阅读偏好；远端 JSON 来自其他设备导出的完整备份。",
 				core.BodySmall).TextColor(t.TextMuted)
 		})
 
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(12).PaddingBottom(32).Children(func() {
+			ui.Column(c).FillWidth().Gap(12).PaddingBottom(core.Space32).Children(func() {
 				// Export card.
 				exportBox := novelCard(c, "novel-backup-export-box")
 				exportBox.Children(func() {
-					novelSectionHeader(c, t, "⤓", "", "导出本地完整备份", nil)
+					novelSectionHeader(c, t, core.IconDownload, "", "导出本地完整备份", nil)
 					vSpace(c, 10)
 					ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 						c.Key("novel-backup-export-btn")
@@ -248,7 +248,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				// Remote merge preview card.
 				remoteBox := novelCard(c, "novel-backup-remote-box")
 				remoteBox.Children(func() {
-					novelSectionHeader(c, t, "⇄", "", "远端备份合并预览", nil)
+					novelSectionHeader(c, t, core.IconCloud, "", "远端备份合并预览", nil)
 					vSpace(c, 10)
 					c.Key("novel-backup-remote")
 					novelTextArea(c, t, &p.backupRemoteJSON, "远端备份 JSON",
@@ -287,7 +287,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				// Execute / undo card.
 				execBox := novelCard(c, "novel-backup-exec-box")
 				execBox.Children(func() {
-					novelSectionHeader(c, t, "⇧", "", "备份执行", nil)
+					novelSectionHeader(c, t, core.IconCheck, "", "备份执行", nil)
 					vSpace(c, 8)
 					if p.backupJournal == nil {
 						novelText(c, "预览与冲突选择已就绪；执行会把计划写入数据库并记录 journal，可撤销回滚。",
@@ -310,7 +310,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						})
 						c.Key("novel-backup-undo")
 						undo := ui.Button(c, "撤销（回滚）").BorderWidth(1).BorderColor(t.Border).
-							Radius(core.RadiusPill).Padding(10, 20).
+							Radius(core.RadiusPill).Padding(core.Space10, core.Space20).
 							Disabled(p.backupJournal == nil).OnClick(func() {
 							p.setConfirm(&confirmState{
 								title:  "撤销本次恢复？",
@@ -345,7 +345,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 					stat := func(idx int, key, label string, n int) {
 						pill := ui.Row(c).AlignItems(ui.Center).Gap(4).Radius(core.RadiusPill).
-							Background(t.SurfacePressed).Padding(6, 12).Key(key)
+							Background(t.SurfacePressed).Padding(core.Space6, core.Space12).Key(key)
 						pill.Children(func() {
 							novelText(c, label, core.BodySmall).TextColor(t.TextMuted)
 							c.Key(key + "-value")
@@ -376,7 +376,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 						// Restore preview conflict card: Card padding
 						// (12,10,10,10), titleSmall title, bodySmall detail,
 						// local/remote bodySmall, segmented bool toggle.
-						card := novelCard(c, key).Padding(10, 10, 10, 12)
+						card := novelCard(c, key).Padding(core.Space10, core.Space10, core.Space10, core.Space12)
 						card.Children(func() {
 							novelText(c, ch.title, core.TitleSmall).TextColor(t.Text)
 							vSpace(c, 2)
@@ -388,7 +388,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 							ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
 								c.Key(fmt.Sprintf("novel-conflict-%d-local", idx))
 								localBtn := ui.Button(c, "保留本地").BorderWidth(1).BorderColor(t.Border).
-									Radius(core.RadiusPill).Padding(8, 16)
+									Radius(core.RadiusPill).Padding(core.Space8, core.Space16)
 								localTarget := t.Surface
 								if !ch.useRemote {
 									localTarget = t.Accent
@@ -408,7 +408,7 @@ func (p *Page) backupView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 								core.ApplyInteraction(localBtn, localBtn.Hovered(), localBtn.Pressed())
 								c.Key(fmt.Sprintf("novel-conflict-%d-remote", idx))
 								remoteBtn := ui.Button(c, "使用远端").BorderWidth(1).BorderColor(t.Border).
-									Radius(core.RadiusPill).Padding(8, 16)
+									Radius(core.RadiusPill).Padding(core.Space8, core.Space16)
 								remoteTarget := t.Surface
 								if ch.useRemote {
 									remoteTarget = t.Accent

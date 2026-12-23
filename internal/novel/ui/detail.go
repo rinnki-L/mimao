@@ -97,7 +97,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 	ui.Column(c).FillWidth().FillHeight().Gap(0).Children(func() {
 		// AppBar-like top row (back + 刷新).
 		c.Key("novel-detail-top")
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(8).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).PaddingBottom(core.Space8).Children(func() {
 			c.Key("novel-detail-back")
 			core.TextButton(c, "← 返回", func() { p.backToSection(svc) })
 			ui.Spacer(c).FillEqually()
@@ -132,7 +132,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 			title = p.detailTitle
 		}
 		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(0).PaddingBottom(16).Children(func() {
+			ui.Column(c).FillWidth().Gap(0).PaddingBottom(core.Space16).Children(func() {
 				// _DetailHero: 168px cover (2:3 = 252px), 24 gap, title
 				// headlineSmall, 6 gap author, 10 gap tags, 18 gap progress,
 				// 20 gap action buttons.
@@ -225,13 +225,13 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				contentW := novelContentWidth(c, 980)
 				if contentW < 640 {
 					ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(0).Children(func() {
-						novelCover(c, t, title, 168, 252, core.RadiusMD)
+						novelCoverImg(c, t, title, p.coverSrc(d.CoverURL, svc.Invalidate), 168, 252, core.RadiusMD)
 						vSpace(c, 18)
 						buildInfo(false)
 					})
 				} else {
 					ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(24).Children(func() {
-						novelCover(c, t, title, 168, 252, core.RadiusMD)
+						novelCoverImg(c, t, title, p.coverSrc(d.CoverURL, svc.Invalidate), 168, 252, core.RadiusMD)
 						buildInfo(true)
 					})
 				}
@@ -240,7 +240,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 					vSpace(c, 16)
 					intro := novelCard(c, "novel-detail-intro")
 					intro.Children(func() {
-						novelSectionHeader(c, t, "▤", "", "简介", nil)
+						novelSectionHeader(c, t, core.IconBook, "", "简介", nil)
 						vSpace(c, 10)
 						novelText(c, d.Intro, core.BodyMedium).TextColor(t.Text)
 					})
@@ -249,7 +249,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				vSpace(c, 20)
 				progressCard := novelCard(c, "novel-detail-history")
 				progressCard.Children(func() {
-					novelSectionHeader(c, t, "◷", "", "本地阅读记录", nil)
+					novelSectionHeader(c, t, core.IconHistory, "", "本地阅读记录", nil)
 					vSpace(c, 12)
 					if p.detailProgress == nil {
 						novelText(c, "这本书还没有阅读记录。开始阅读后，章节进度会出现在这里。",
@@ -277,7 +277,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				// "目录（N 章）"), dense rows h8 v10, 46px index column.
 				toc := novelCard(c, "novel-detail-toc")
 				toc.Children(func() {
-					novelSectionHeader(c, t, "☰", "",
+					novelSectionHeader(c, t, core.IconPlaylist, "",
 						fmt.Sprintf("目录（%d 章）", len(d.Chapters)), nil)
 					vSpace(c, 8)
 					if len(d.Chapters) == 0 {
@@ -292,7 +292,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 								c.Key(fmt.Sprintf("novel-chapter-%d", idx))
 								selected := p.detailProgress != nil && p.detailProgress.ChapterIndex == idx+1
 								row := ui.Button(c, "").FillWidth().BorderWidth(0).Radius(core.RadiusSM).
-									Padding(10, 8).Transition(core.RowTransition()).OnClick(func() { p.startReading(idx, svc) })
+									Padding(core.Space10, core.Space8).Transition(core.RowTransition()).OnClick(func() { p.startReading(idx, svc) })
 								bg := ui.Transparent
 								if selected {
 									bg = t.Accent.Mix(t.Surface, 0.86)
@@ -316,7 +316,7 @@ func (p *Page) detailView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 											e = e.Bold()
 										}
 										if chapter.IsVip {
-											ui.Text(c, "VIP").FontSize(11).TextColor(t.TextMuted).LineHeight(1)
+											core.Text(c, "VIP", core.LabelSmall).TextColor(t.TextMuted)
 										}
 									})
 								})

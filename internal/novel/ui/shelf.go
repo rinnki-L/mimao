@@ -112,7 +112,7 @@ func (p *Page) shelfView(c *ui.Context, t *ui.Theme, svc ui.Services) {
 				label := name
 				key := shelfLayoutKeys[i]
 				c.Key(fmt.Sprintf("novel-layout-%d", i))
-				btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(8, 16).
+				btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(core.Space8, core.Space16).
 					OnClick(func() {
 						p.mu.Lock()
 						p.shelfLayout = idx
@@ -196,7 +196,7 @@ func miniTextButton(c *ui.Context, label string, fg ui.Color, key string, action
 	if key != "" {
 		c.Key(key)
 	}
-	btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(4, 10).
+	btn := ui.Button(c, label).BorderWidth(0).Radius(core.RadiusPill).Padding(core.Space4, core.Space10).
 		TextColor(fg).OnClick(action)
 	core.ApplyInteraction(btn, btn.Hovered(), btn.Pressed())
 }
@@ -218,12 +218,12 @@ func (p *Page) shelfSubtitle(row data.ShelfRow) string {
 func (p *Page) shelfBookCard(c *ui.Context, t *ui.Theme, key string, row data.ShelfRow, svc ui.Services, coverH float32, cardBg bool) {
 	var card ui.Element
 	if cardBg {
-		card = novelCard(c, key).Radius(core.RadiusMD).Padding(8, 10, 10, 10).Gap(0)
+		card = novelCard(c, key).Radius(core.RadiusMD).Padding(core.Space8, core.Space10, core.Space10, core.Space10).Gap(0)
 	} else {
 		card = ui.Column(c).FillWidth().Gap(0).Key(key)
 	}
 	card.Children(func() {
-		cover := novelCover(c, t, row.Book.Title, 0, coverH, core.RadiusMD).FillWidth()
+		cover := novelCoverImg(c, t, row.Book.Title, p.coverSrc(row.Book.CoverURL, svc.Invalidate), 0, coverH, core.RadiusMD).FillWidth()
 		_ = cover
 		vSpace(c, 8)
 		novelText(c, row.Book.Title, core.BodyMedium).TextColor(t.Text).MaxLines(2)
@@ -263,14 +263,14 @@ func (p *Page) shelfGrid(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc u
 }
 
 func (p *Page) shelfList(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc ui.Services) {
-	ui.Column(c).FillWidth().Gap(8).PaddingBottom(24).Children(func() {
+	ui.Column(c).FillWidth().Gap(8).PaddingBottom(core.Space24).Children(func() {
 		for i, row := range rows {
 			key := fmt.Sprintf("novel-list-%d", i)
 			// ShelfListRow: r14 card, padding 10, cover 56x81, 14 gap.
-			card := novelCard(c, key).Radius(core.RadiusMD).Padding(10).Gap(0)
+			card := novelCard(c, key).Radius(core.RadiusMD).Padding(core.Space10).Gap(0)
 			card.Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(14).Children(func() {
-					novelCover(c, t, row.Book.Title, 56, 81, core.RadiusMD)
+					novelCoverImg(c, t, row.Book.Title, p.coverSrc(row.Book.CoverURL, svc.Invalidate), 56, 81, core.RadiusMD)
 					ui.Column(c).Grow(1).Gap(0).Children(func() {
 						novelText(c, row.Book.Title, core.TitleSmall).TextColor(t.Text).MaxLines(1)
 						vSpace(c, 4)
@@ -300,7 +300,7 @@ func (p *Page) shelfList(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, svc u
 							})
 						})
 					})
-					ui.Text(c, "›").FontSize(18).TextColor(t.TextMuted).LineHeight(1)
+					ui.Icon(c, core.IconChevron).FontSize(core.IconSM).TextColor(t.TextMuted)
 				})
 			})
 		}
@@ -365,14 +365,14 @@ func (p *Page) shelfFolders(c *ui.Context, t *ui.Theme, rows []data.ShelfRow, sv
 	cols := shelfAutoColumns(width)
 	itemW := (width - 16*float32(cols-1)) / float32(cols)
 	coverH := itemW * 1.5
-	ui.Column(c).FillWidth().Gap(0).PaddingBottom(24).Children(func() {
+	ui.Column(c).FillWidth().Gap(0).PaddingBottom(core.Space24).Children(func() {
 		for _, name := range folderOrder {
 			folder := name
 			items := folders[folder]
 			// ShelfSectionHeader: folder icon 18, titleSmall, count, chevron.
-			header := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(6, 2)
+			header := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(core.Space6, core.Space2)
 			header.Children(func() {
-				ui.Text(c, "▱").FontSize(18).TextColor(t.TextMuted).LineHeight(1)
+				ui.Icon(c, core.IconFolder).FontSize(core.IconSM).TextColor(t.TextMuted)
 				novelText(c, fmt.Sprintf("%s（%d）", folder, len(items)), core.TitleSmall).
 					TextColor(t.Text)
 			})
