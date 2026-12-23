@@ -5,7 +5,6 @@ package novel
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/egoist/mygo/ui"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/rinnki-L/mimao/internal/novel/local"
 	"github.com/rinnki-L/mimao/internal/novel/search"
 	"github.com/rinnki-L/mimao/internal/novel/source"
+	novelui "github.com/rinnki-L/mimao/internal/novel/ui"
 )
 
 // Module implements core.Module.
@@ -58,30 +58,7 @@ func (m *Module) SourceList(ctx context.Context) ([]source.BookSource, error) {
 	return m.Store.ListSources(ctx)
 }
 
-// View builds a minimal placeholder frame; batch 2 replaces it with the full UI.
+// View renders the novel module's native MyGo UI.
 func (m *Module) View(c *ui.Context) {
-	ui.Themed(c, c.Theme()).Fill().Children(func() {
-		ui.Column(c).Fill().Padding(24).Gap(10).Children(func() {
-			ui.Text(c, "小说").FontSize(22).Bold()
-			ui.Text(c, "业务内核已就绪：Legado 书源引擎 · 本地书 · 跨源搜索 · 备份合并")
-			srcCount, shelfCount := m.counts()
-			ui.Text(c, fmt.Sprintf("书源 %d · 书架 %d", srcCount, shelfCount)).TextColor(c.Theme().TextMuted)
-		})
-	})
-}
-
-func (m *Module) counts() (int, int) {
-	if m.Store == nil {
-		return 0, 0
-	}
-	ctx := context.Background()
-	sources, err := m.Store.ListSources(ctx)
-	if err != nil {
-		return 0, 0
-	}
-	shelf, err := m.Store.ListShelf(ctx)
-	if err != nil {
-		return len(sources), 0
-	}
-	return len(sources), len(shelf)
+	novelui.NewPage(m).View(c)
 }
