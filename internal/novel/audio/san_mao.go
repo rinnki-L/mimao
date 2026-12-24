@@ -191,7 +191,11 @@ func (s *SanMaoSource) Search(ctx context.Context, keyword string) ([]Book, erro
 	if body.Data == nil || body.Data.Books == nil {
 		return nil, errors.New("三毛听书: 没有搜索到数据，请换个关键词")
 	}
-	books := make([]Book, 0, len(body.Data.Books))
+	type rankedBook struct {
+		book  Book
+		human bool
+	}
+	ranked := make([]rankedBook, 0, len(body.Data.Books))
 	for _, it := range body.Data.Books {
 		if flexString(it.IsAudio) != "1" {
 			continue
@@ -204,16 +208,30 @@ func (s *SanMaoSource) Search(ctx context.Context, keyword string) ([]Book, erro
 		author := firstNonEmpty(strings.TrimSpace(it.OriginalAuthor), strings.TrimSpace(it.Author))
 		// 不按免费/付费或会员标记过滤：搜索结果全部保留，能否取到
 		// 音频地址由 Stream 决定，拿不到时返回明确错误。
-		books = append(books, Book{
-			ID:         id,
-			Title:      title,
-			Author:     author,
-			CoverURL:   it.ImageLink,
-			Intro:      sanMaoStripHTML(it.Intro),
-			SourceID:   sanMaoID,
-			SourceName: sanMaoName,
-			Free:       true,
+		ranked = append(ranked, rankedBook{
+			book: Book{
+				ID:         id,
+				Title:      title,
+				Author:     author,
+				CoverURL:   it.ImageLink,
+				Intro:      sanMaoStripHTML(it.Intro),
+				SourceID:   sanMaoID,
+				SourceName: sanMaoName,
+				Free:       true,
+			},
+			// 原始 author 字段带“（主播：…）”的是真人朗读；AI 朗读的
+			// original_author 与 author 都是原著作者，没有主播标记。
+			human: strings.Contains(it.Author, "主播"),
 		})
+	}
+	// 三毛返回的 AI 朗读专辑常常排在真人专辑前面，默认第一集取不到音频。
+	// 把真人朗读专辑稳定地排到前面，其余顺序保持不变。
+	sort.SliceStable(ranked, func(i, j int) bool {
+		return ranked[i].human && !ranked[j].human
+	})
+	books := make([]Book, 0, len(ranked))
+	for _, it := range ranked {
+		books = append(books, it.book)
 	}
 	return books, nil
 }

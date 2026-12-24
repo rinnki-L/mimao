@@ -16,13 +16,16 @@ func TestXiaoLanErSearchDetailAndStream(t *testing.T) {
 		if r.Header.Get("Cookie") == "" {
 			t.Fatal("search must send session cookie")
 		}
-		_, _ = w.Write([]byte(`{"status":0,"list":[{"id":58792,"name":"红楼梦","announcer":"主播甲","cover":"https://c/1.jpg","desc":"简介","sections":120}]}`))
+		_, _ = w.Write([]byte(`{"status":0,"data":{"bookResult":{"count":1,"list":[{"id":58792,"name":"红楼梦","announcer":"主播甲","cover":"https://c/1.jpg","desc":"简介","sections":120}]}}}`))
 	})
 	mux.HandleFunc("/menu", func(w http.ResponseWriter, r *http.Request) {
-		if got := r.URL.Query().Get("ablumnId"); got != "58792" {
-			t.Fatalf("ablumnId = %q", got)
+		if got := r.URL.Query().Get("bookId"); got != "58792" {
+			t.Fatalf("bookId = %q", got)
 		}
-		_, _ = w.Write([]byte(`{"status":0,"list":[{"sectionId":13405804,"section":1,"name":"第一回","length":60}]}`))
+		if r.Header.Get("Cookie") == "" {
+			t.Fatal("menu must send session cookie")
+		}
+		_, _ = w.Write([]byte(`{"status":0,"sections":1,"list":[{"id":13405804,"sectionId":"13405804","section":1,"name":"第一回","length":60,"payType":0}]}`))
 	})
 	mux.HandleFunc("/play", func(w http.ResponseWriter, r *http.Request) {
 		if got := r.URL.Query().Get("section"); got != "1" {
@@ -30,6 +33,9 @@ func TestXiaoLanErSearchDetailAndStream(t *testing.T) {
 		}
 		if got := r.URL.Query().Get("resId"); got != "13405804" {
 			t.Fatalf("resId = %q", got)
+		}
+		if got := r.URL.Query().Get("entityType"); got != "3" {
+			t.Fatalf("entityType = %q", got)
 		}
 		if r.Header.Get("Cookie") == "" {
 			t.Fatal("stream must send session cookie")

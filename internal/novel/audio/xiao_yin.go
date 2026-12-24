@@ -20,9 +20,9 @@ const (
 	xiaoYinID   = "xiaoyin"
 	xiaoYinName = "小音听书"
 
-	xiaoYinSearchURL = "https://m.mekui.com/api/search/ecms"
-	xiaoYinDetailURL = "https://m.mekui.com/ecmsapi/index.php"
-	xiaoYinStreamURL = "https://m.mekui.com/ecmsapi/index.php"
+	xiaoYinSearchURL = "https://m.shuyinfm.com/ecmsapi/index.php"
+	xiaoYinDetailURL = "https://m.shuyinfm.com/ecmsapi/index.php"
+	xiaoYinStreamURL = "https://m.shuyinfm.com/ecmsapi/index.php"
 	xiaoYinCoverBase = "https://m.shuyinfm.com"
 
 	// 飞鸟听书内置的签名盐，generateToken 用它在排序后的参数末尾拼接 token=。
@@ -73,6 +73,8 @@ func (s *XiaoYinSource) get(ctx context.Context, rawURL string) ([]byte, error) 
 		ua = xiaoYinUserAgent
 	}
 	req.Header.Set("User-Agent", ua)
+	req.Header.Set("Referer", "https://m.shuyinfm.com/")
+	req.Header.Set("Accept", "application/json, text/plain, */*")
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -102,14 +104,14 @@ type xiaoYinSearchResp struct {
 	Code    json.RawMessage `json:"code"`
 	Message string          `json:"message"`
 	Data    *struct {
-		List []struct {
+		Total int `json:"total"`
+		List  []struct {
+			ID       json.RawMessage `json:"id"`
 			Title    string          `json:"title"`
-			TitleURL string          `json:"titleurl"`
 			Player   string          `json:"player"`
 			TitlePic string          `json:"titlepic"`
 			MovieSay string          `json:"moviesay"`
 			FileType string          `json:"filetype"`
-			IsSerial json.RawMessage `json:"isserial"`
 		} `json:"list"`
 	} `json:"data"`
 }
@@ -120,8 +122,11 @@ func (s *XiaoYinSource) Search(ctx context.Context, keyword string) ([]Book, err
 		return nil, errors.New("xiaoyin: 请输入书名或主播")
 	}
 	q := url.Values{}
+	q.Set("act", "list")
+	q.Set("mod", "movie")
+	q.Set("classid", "0")
 	q.Set("page", "1")
-	q.Set("pageSize", "15")
+	q.Set("pagesize", "15")
 	q.Set("keyword", keyword)
 	raw, err := s.get(ctx, s.searchURL+"?"+q.Encode())
 	if err != nil {
@@ -142,22 +147,20 @@ func (s *XiaoYinSource) Search(ctx context.Context, keyword string) ([]Book, err
 		return books, nil
 	}
 	for _, it := range body.Data.List {
-		fromURL := strings.TrimSpace(it.TitleURL)
-		if fromURL == "" {
+		id := flexString(it.ID)
+		if id == "" {
 			continue
 		}
-		// Book 没有单独的 fromUrl 字段，ID 直接保存 titleurl（如
-		// /album/8-107805.html），Detail 再从其中截出书音的书号。
+		// 不按免费/付费过滤；上游标记只作为元数据保留。
 		books = append(books, Book{
-			ID:         fromURL,
+			ID:         id,
 			Title:      strings.TrimSpace(it.Title),
 			Author:     strings.TrimSpace(it.Player),
 			CoverURL:   it.TitlePic,
 			Intro:      it.MovieSay,
 			SourceID:   xiaoYinID,
 			SourceName: xiaoYinName,
-			// 不按免费/付费过滤；上游标记只作为元数据保留。
-			Free: true,
+			Free:       true,
 		})
 	}
 	return books, nil

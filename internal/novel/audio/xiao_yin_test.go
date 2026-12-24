@@ -18,12 +18,15 @@ func TestXiaoYinSearchDetailAndStream(t *testing.T) {
 		if got := q.Get("keyword"); got != "完美世界" {
 			t.Fatalf("keyword = %q", got)
 		}
-		if got := q.Get("page"); got != "1" || q.Get("pageSize") != "15" {
-			t.Fatalf("page=%q pageSize=%q", q.Get("page"), q.Get("pageSize"))
+		if q.Get("act") != "list" || q.Get("mod") != "movie" || q.Get("classid") != "0" {
+			t.Fatalf("act=%q mod=%q classid=%q", q.Get("act"), q.Get("mod"), q.Get("classid"))
 		}
-		_, _ = w.Write([]byte(`{"code":"1","data":{"list":[
-			{"title":"完美世界","titleurl":"/album/8-107805.html","player":"主播甲","titlepic":"https://c/1.jpg","moviesay":"简介","filetype":"完结"},
-			{"title":"完美世界 有声版","titleurl":"/album/38-15626.html","player":"主播乙","titlepic":"https://c/2.jpg","moviesay":"简介2","filetype":"连载"}
+		if got := q.Get("page"); got != "1" || q.Get("pagesize") != "15" {
+			t.Fatalf("page=%q pagesize=%q", q.Get("page"), q.Get("pagesize"))
+		}
+		_, _ = w.Write([]byte(`{"code":1,"data":{"total":2,"list":[
+			{"id":107805,"title":"完美世界","player":"主播甲","titlepic":"https://c/1.jpg","moviesay":"简介","filetype":"完结"},
+			{"id":15626,"title":"完美世界 有声版","player":"主播乙","titlepic":"https://c/2.jpg","moviesay":"简介2","filetype":"连载"}
 		]}}`))
 	})
 	mux.HandleFunc("/detail", func(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +92,7 @@ func TestXiaoYinSearchDetailAndStream(t *testing.T) {
 	if len(books) != 2 {
 		t.Fatalf("expected 2 books, got %+v", books)
 	}
-	if books[0].ID != "/album/8-107805.html" || books[0].Author != "主播甲" || books[0].SourceID != "xiaoyin" || books[0].SourceName != "小音听书" {
+	if books[0].ID != "107805" || books[0].Author != "主播甲" || books[0].SourceID != "xiaoyin" || books[0].SourceName != "小音听书" {
 		t.Fatalf("unexpected book: %+v", books[0])
 	}
 

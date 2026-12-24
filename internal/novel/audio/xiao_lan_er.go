@@ -17,7 +17,7 @@ const (
 	xiaoLanErName = "小兰听书·备用"
 
 	xiaoLanErSearchURL = "https://m.lrts.me/ajax/search"
-	xiaoLanErMenuURL   = "https://m.lrts.me/ajax/getAlbumAudios"
+	xiaoLanErMenuURL   = "https://m.lrts.me/ajax/getBookMenu"
 	xiaoLanErPlayURL   = "https://m.lanrentingshu.com/ajax/getListenPath"
 )
 
@@ -75,35 +75,27 @@ func (s *XiaoLanErSource) getJSON(ctx context.Context, rawURL, cookie string, ou
 	return nil
 }
 
+type xiaoLanErSearchItem struct {
+	ID        json.RawMessage `json:"id"`
+	Name      string          `json:"name"`
+	Announcer string          `json:"announcer"`
+	NickName  string          `json:"nickName"`
+	Cover     string          `json:"cover"`
+	Desc      string          `json:"desc"`
+	Sections  int             `json:"sections"`
+}
+
 type xiaoLanErSearchResp struct {
-	Status json.RawMessage `json:"status"`
-	Msg    string          `json:"msg"`
-	List   []struct {
-		ID        json.RawMessage `json:"id"`
-		Name      string          `json:"name"`
-		Announcer string          `json:"announcer"`
-		NickName  string          `json:"nickName"`
-		Cover     string          `json:"cover"`
-		Desc      string          `json:"desc"`
-		Sections  int             `json:"sections"`
-		Tags      []struct {
-			Type string `json:"type"`
-		} `json:"tags"`
-	} `json:"list"`
-	Data *struct {
+	Status    json.RawMessage       `json:"status"`
+	APIStatus json.RawMessage       `json:"apiStatus"`
+	Msg       string                `json:"msg"`
+	List      []xiaoLanErSearchItem `json:"list"`
+	Data      *struct {
+		BookResult *struct {
+			List []xiaoLanErSearchItem `json:"list"`
+		} `json:"bookResult"`
 		AlbumResult *struct {
-			List []struct {
-				ID        json.RawMessage `json:"id"`
-				Name      string          `json:"name"`
-				Announcer string          `json:"announcer"`
-				NickName  string          `json:"nickName"`
-				Cover     string          `json:"cover"`
-				Desc      string          `json:"desc"`
-				Sections  int             `json:"sections"`
-				Tags      []struct {
-					Type string `json:"type"`
-				} `json:"tags"`
-			} `json:"list"`
+			List []xiaoLanErSearchItem `json:"list"`
 		} `json:"albumResult"`
 	} `json:"data"`
 }
@@ -133,8 +125,12 @@ func (s *XiaoLanErSource) Search(ctx context.Context, keyword string) ([]Book, e
 		return nil, fmt.Errorf("xiaolaner: %s", msg)
 	}
 	items := body.List
-	if len(items) == 0 && body.Data != nil && body.Data.AlbumResult != nil {
-		items = body.Data.AlbumResult.List
+	if len(items) == 0 && body.Data != nil {
+		if body.Data.BookResult != nil && len(body.Data.BookResult.List) > 0 {
+			items = body.Data.BookResult.List
+		} else if body.Data.AlbumResult != nil {
+			items = body.Data.AlbumResult.List
+		}
 	}
 	books := make([]Book, 0, len(items))
 	for _, it := range items {
@@ -168,13 +164,16 @@ func (s *XiaoLanErSource) Search(ctx context.Context, keyword string) ([]Book, e
 }
 
 type xiaoLanErMenuResp struct {
-	Status json.RawMessage `json:"status"`
-	Msg    string          `json:"msg"`
-	List   []struct {
+	Status   json.RawMessage `json:"status"`
+	Msg      string          `json:"msg"`
+	Sections int             `json:"sections"`
+	List     []struct {
+		ID        json.RawMessage `json:"id"`
 		SectionID json.RawMessage `json:"sectionId"`
 		Section   int             `json:"section"`
 		Name      string          `json:"name"`
 		Length    int             `json:"length"`
+		PayType   json.RawMessage `json:"payType"`
 		TmeID     string          `json:"tmeId"`
 	} `json:"list"`
 }
@@ -183,33 +182,40 @@ func (s *XiaoLanErSource) Detail(ctx context.Context, book Book) ([]Chapter, err
 	if strings.TrimSpace(book.ID) == "" {
 		return nil, errors.New("xiaolaner: 缺少专辑 ID")
 	}
-	q := url.Values{}
-	q.Set("ablumnId", book.ID)
-	q.Set("sortType", "0")
-	var body xiaoLanErMenuResp
-	if err := s.getJSON(ctx, s.menuURL+"?"+q.Encode(), "", &body); err != nil {
-		return nil, err
-	}
-	if flexInt(body.Status) != 0 {
-		return nil, fmt.Errorf("xiaolaner: %s", firstNonEmpty(body.Msg, "读取章节失败"))
-	}
-	chapters := make([]Chapter, 0, len(body.List))
-	for i, it := range body.List {
-		resID := flexString(it.SectionID)
-		if resID == "" || it.Section <= 0 {
-			continue
+	const pageSize = 60
+	var chapters []Chapter
+	for page := 1; page <= 50; page++ {
+		q := url.Values{}
+		q.Set("bookId", book.ID)
+		q.Set("pageNum", strconv.Itoa(page))
+		q.Set("pageSize", strconv.Itoa(pageSize))
+		q.Set("sortType", "0")
+		var body xiaoLanErMenuResp
+		if err := s.getJSON(ctx, s.menuURL+"?"+q.Encode(), s.cookie, &body); err != nil {
+			return nil, err
 		}
-		index := it.Section
-		if index <= 0 {
-			index = i + 1
+		if flexInt(body.Status) != 0 {
+			return nil, fmt.Errorf("xiaolaner: %s", firstNonEmpty(body.Msg, "读取章节失败"))
 		}
-		chapters = append(chapters, Chapter{
-			ID:       fmt.Sprintf("%s__%d", resID, it.Section),
-			Title:    strings.TrimSpace(it.Name),
-			Index:    index,
-			Duration: time.Duration(it.Length) * time.Second,
-			Extra:    it.TmeID,
-		})
+		for _, it := range body.List {
+			resID := flexString(it.SectionID)
+			if resID == "" {
+				resID = flexString(it.ID)
+			}
+			if resID == "" || it.Section <= 0 {
+				continue
+			}
+			chapters = append(chapters, Chapter{
+				ID:       fmt.Sprintf("%s__%d", resID, it.Section),
+				Title:    strings.TrimSpace(it.Name),
+				Index:    it.Section,
+				Duration: time.Duration(it.Length) * time.Second,
+				Extra:    fmt.Sprintf("%s__%d__%s", resID, it.Section, flexString(it.PayType)),
+			})
+		}
+		if len(body.List) < pageSize || (body.Sections > 0 && len(chapters) >= body.Sections) {
+			break
+		}
 	}
 	if len(chapters) == 0 {
 		return nil, errors.New("xiaolaner: 该专辑没有可播放章节")
@@ -239,10 +245,10 @@ func (s *XiaoLanErSource) Stream(ctx context.Context, book Book, chapter Chapter
 	}
 	q := url.Values{}
 	q.Set("entityId", book.ID)
-	q.Set("entityType", "2")
+	q.Set("entityType", "3")
 	q.Set("section", strconv.Itoa(section))
 	q.Set("resId", parts[0])
-	q.Set("opType", "0")
+	q.Set("opType", "1")
 	q.Set("quality", "1")
 	q.Set("_source", "")
 	var body xiaoLanErPlayResp
