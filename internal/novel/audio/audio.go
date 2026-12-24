@@ -26,6 +26,9 @@ type Book struct {
 	SourceName   string
 	ChapterCount int
 	Free         bool
+	// DetailURL carries the source's album page path when the source's Detail
+	// cannot rebuild it from ID alone (for example 小十's HTML lines).
+	DetailURL string
 }
 
 // Chapter is one playable episode. URL is set when the album endpoint already
@@ -58,7 +61,19 @@ func DefaultSources(client *http.Client) []Source {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return []Source{NewXiaoLanSource(client), NewXiaoBoSource(client)}
+	return []Source{
+		NewXiaoLanSource(client),
+		NewXiaoLanErSource(client),
+		NewXiaoBoSource(client),
+		NewXiaoKuSource(client),
+		NewXiaoGouSource(client),
+		NewXiaoQingSource(client),
+		NewXiaoShiSource(client),
+		NewXiaoYueSource(client),
+		NewXiaoYinSource(client),
+		NewXiaoFanSource(client),
+		NewSanMaoSource(client),
+	}
 }
 
 // --- 小博 (Bookan / 博看有声) ---

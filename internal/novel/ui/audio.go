@@ -115,7 +115,7 @@ func (p *Page) audioResults(c *ui.Context, t *ui.Theme, svc ui.Services) {
 		if !p.audioBusy && p.audioErr == "" {
 			p.emptyState(c, t,
 				"还没有搜索结果，所以这里空着。",
-				"在上方输入书名或主播后按回车或点「搜索」。当前内置的是小博听书（博看有声）的公开接口，免费专辑可直接试听。")
+				"在上方输入书名或主播后按回车或点「搜索」，再在上方切换飞鸟听书的各条线路。")
 		}
 		return
 	}
