@@ -69,10 +69,13 @@ func DefaultSources(client *http.Client) []Source {
 		NewXiaoGouSource(client),
 		NewXiaoQingSource(client),
 		NewXiaoShiSource(client),
+		NewXiaoShi2Source(client),
+		NewXiaoShi3Source(client),
 		NewXiaoYueSource(client),
 		NewXiaoYinSource(client),
 		NewXiaoFanSource(client),
 		NewSanMaoSource(client),
+		NewXASource(client),
 	}
 }
 
