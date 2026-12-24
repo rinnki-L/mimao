@@ -532,7 +532,7 @@ func TestAudioSourceSearchAndChapters(t *testing.T) {
 
 	click(t, tester, "听书")
 	waitFor(t, tester, "audio section", func() bool {
-		return tester.HasText("飞鸟听书源 · 搜索、章节与音频播放")
+		return tester.HasText("飞鸟听书源 · 搜索专辑、选择章节并播放音频")
 	})
 	click(t, tester, "小博听书")
 	typeInto(t, tester, "搜索书名", "好书快读")
