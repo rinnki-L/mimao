@@ -1,11 +1,13 @@
 package audio
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -139,12 +141,7 @@ func (p *Player) PlayChapter(ctx context.Context, src Source, book Book, chapter
 		_ = os.Remove(f.Name())
 		return fmt.Errorf("audio: 保存音频: %w", err)
 	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		_ = f.Close()
-		_ = os.Remove(f.Name())
-		return err
-	}
-	ap, err := audio.OpenStream(f)
+	ap, usedFile, err := openAudioFile(ctx, f)
 	if err != nil {
 		_ = f.Close()
 		_ = os.Remove(f.Name())
@@ -153,7 +150,7 @@ func (p *Player) PlayChapter(ctx context.Context, src Source, book Book, chapter
 	p.mu.Lock()
 	p.disposeLocked()
 	p.source, p.book, p.chapters, p.index = src, book, chapters, index
-	p.player, p.file, p.path = ap, f, f.Name()
+	p.player, p.file, p.path = ap, usedFile, usedFile.Name()
 	p.mu.Unlock()
 
 	if startAt > 0 {
@@ -167,6 +164,63 @@ func (p *Player) PlayChapter(ctx context.Context, src Source, book Book, chapter
 	})
 	p.startTicker()
 	ap.Play()
+	return nil
+}
+
+// openAudioFile decodes the downloaded chapter. MyGo's pure-Go decoders don't
+// handle every codec Chinese audiobook sites serve (HE-AAC/SBR, MPEG-2.5), so on
+// a decode failure it transcodes once with ffmpeg to MP3 and decodes that. It
+// returns the player and the file that owns the bytes (the original is removed
+// when a transcode happened). ffmpeg is optional: without it the original
+// decode error is returned so the UI can show why the chapter won't play.
+func openAudioFile(ctx context.Context, f *os.File) (*audio.Player, *os.File, error) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, nil, err
+	}
+	if ap, err := audio.OpenStream(f); err == nil {
+		return ap, f, nil
+	} else {
+		srcPath := f.Name()
+		dstPath := srcPath + "-t.mp3"
+		if terr := transcodeToMP3(ctx, srcPath, dstPath); terr != nil {
+			return nil, nil, fmt.Errorf("%w（转码兜底不可用：%v）", err, terr)
+		}
+		df, derr := os.Open(dstPath)
+		if derr != nil {
+			return nil, nil, derr
+		}
+		ap2, aerr := audio.OpenStream(df)
+		if aerr != nil {
+			_ = df.Close()
+			_ = os.Remove(dstPath)
+			return nil, nil, aerr
+		}
+		// Original bytes are no longer needed once we have the transcoded file.
+		_ = f.Close()
+		_ = os.Remove(srcPath)
+		return ap2, df, nil
+	}
+}
+
+// transcodeToMP3 converts src to a standard MP3 via ffmpeg so MyGo's decoder
+// can always play it regardless of the upstream codec.
+func transcodeToMP3(ctx context.Context, src, dst string) error {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		return fmt.Errorf("未找到 ffmpeg")
+	}
+	cmd := exec.CommandContext(ctx, ffmpeg,
+		"-hide_banner", "-loglevel", "error", "-y",
+		"-i", src, "-c:a", "libmp3lame", "-q:a", "4", "-f", "mp3", dst)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("ffmpeg 转码失败：%v %s", err, stderr.String())
+	}
+	info, statErr := os.Stat(dst)
+	if statErr != nil || info.Size() == 0 {
+		return fmt.Errorf("ffmpeg 转码输出为空")
+	}
 	return nil
 }
 
