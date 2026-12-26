@@ -125,6 +125,25 @@ func TestFixtureSourceSearchDetailImages(t *testing.T) {
 	}
 }
 
+func TestBridgeBodyIsStringForGet(t *testing.T) {
+	e, _, _ := newFixtureEngine(t)
+	val, err := e.Pool.Execute(context.Background(), "fixture", `(async () => {
+		const r = await Network.get('https://fixture.invalid/search?q=x');
+		const b = await Network.fetchBytes('GET', 'https://fixture.invalid/search?q=x');
+		return { getType: typeof r.body, bytesType: typeof b.body, isArray: Array.isArray(b.body) };
+	})()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := val.(map[string]any)
+	if m["getType"] != "string" {
+		t.Fatalf("Network.get body should be a string, got %v", m["getType"])
+	}
+	if m["bytesType"] != "object" || m["isArray"] != true {
+		t.Fatalf("fetchBytes body should be a byte array, got type=%v isArray=%v", m["bytesType"], m["isArray"])
+	}
+}
+
 func TestBridgeConvertDOMAndKV(t *testing.T) {
 	h, err := engine.NewHost("fixture", request.NewWebClient(&http.Client{Transport: &fakeTransport{t: t}}), nil)
 	if err != nil {

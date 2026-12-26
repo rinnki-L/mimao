@@ -213,10 +213,18 @@ func (b *Bridge) http(msg map[string]any) (any, error) {
 	for k, v := range resp.Header {
 		respHeaders[k] = strings.Join(v, ", ")
 	}
+	// Venera contract (see the legacy js_bridge.dart): `Network.get/post` (no
+	// bytes flag) return `body` as a decoded String, while `fetchBytes` (bytes
+	// flag) returns the raw byte list. Community sources rely on
+	// `JSON.parse(res.body)` / `new HtmlDocument(res.body)` treating body as text.
+	var bodyOut any = resp.Body
+	if msg["bytes"] != true {
+		bodyOut = resp.Text()
+	}
 	return map[string]any{
 		"status":  resp.StatusCode,
 		"headers": respHeaders,
-		"body":    resp.Body,
+		"body":    bodyOut,
 		"url":     resp.URL,
 	}, nil
 }
