@@ -122,9 +122,13 @@ type Client interface {
 // WebClient is the production Client backed by net/http + cookiejar.
 // Its Transport can be replaced in tests so no real network is touched.
 type WebClient struct {
-	HTTP         *http.Client
-	DefaultUA    string
-	Challenge    ChallengeSolver
+	HTTP      *http.Client
+	DefaultUA string
+	Challenge ChallengeSolver
+	// Browser, when set, is the fallback used when the plain Go request is
+	// reset or answered with a Cloudflare/gatekeeper challenge. It drives a
+	// real headless Chromium so anti-bot gates pass.
+	Browser      Browser
 	MaxBodyBytes int64
 	// CookieUA records a User-Agent bound to a host by a challenge pass so
 	// cf_clearance retries use the same UA (see ChallengePass.UserAgent).
@@ -158,10 +162,22 @@ func (c *WebClient) Fetch(ctx context.Context, rawURL string, opts Options) (*Re
 	}
 	resp, err := c.send(ctx, parsed, opts)
 	if err != nil {
+		if c.Browser != nil {
+			if bresp, berr := c.Browser.Fetch(ctx, rawURL, opts); berr == nil {
+				return bresp, nil
+			}
+		}
 		return nil, err
 	}
 	solver := c.Challenge
 	kind := DetectChallenge(resp)
+	// A headless-browser fallback solves Cloudflare/gatekeeper gates that a
+	// plain request cannot; prefer it over the (optional) cookie-only solver.
+	if c.Browser != nil && kind != "" {
+		if bresp, berr := c.Browser.Fetch(ctx, rawURL, opts); berr == nil && DetectChallenge(bresp) == "" {
+			return bresp, nil
+		}
+	}
 	if solver == nil || kind == "" {
 		return resp, nil
 	}

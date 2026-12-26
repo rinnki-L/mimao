@@ -51,6 +51,10 @@ type Module struct {
 	// into the tracked rows and re-syncing the shelf projection.
 	CoverRefresh *ComicCoverRefreshService
 
+	// Browser is the optional headless-browser fetcher used as an anti-bot
+	// fallback by the shared WebClient (nil when the runtime is unavailable).
+	Browser *request.BrowserFetcher
+
 	// LoadFailures records broken persisted sources on Init without blocking startup.
 	LoadFailures []string
 }
@@ -73,6 +77,14 @@ func (m *Module) Init(deps core.Deps) error {
 	}
 	m.DB = db
 	m.Client = request.NewWebClient(deps.HTTP)
+	// Optional headless-browser fallback for Cloudflare/gatekeeper-protected
+	// sources and connections reset by regional filtering. When the runtime
+	// (node + playwright-core + Chromium) is absent the module still works for
+	// plain sources; only gated ones will report a fetch error.
+	if bf, err := request.NewBrowserFetcher(request.BrowserConfig{}); err == nil {
+		m.Client.Browser = bf
+		m.Browser = bf
+	}
 	m.KV = engine.NewMemoryKVStore()
 	m.Pool = engine.NewPool(m.Client, m.KV, 30*time.Second)
 	m.Engine = engine.NewSourceEngine(m.Pool)
