@@ -3,6 +3,7 @@ package request
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -20,8 +21,22 @@ func TestFindChromeAndPlaywrightCore(t *testing.T) {
 	chrome := FindChrome()
 	pw := FindPlaywrightCore()
 	t.Logf("chrome=%q playwright-core=%q", chrome, pw)
-	if chrome != "" && !strings.Contains(chrome, "chrome") {
-		t.Fatalf("unexpected chrome path %q", chrome)
+	if chrome != "" {
+		base := strings.ToLower(filepath.Base(chrome))
+		switch base {
+		case "chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+			"chrome", "headless_shell", "chrome-headless-shell":
+		default:
+			t.Fatalf("unexpected chrome path %q", chrome)
+		}
+		if info, err := os.Stat(chrome); err != nil || info.IsDir() {
+			t.Fatalf("chrome path %q is not an executable file: %v", chrome, err)
+		}
+	}
+	if pw != "" {
+		if _, err := os.Stat(filepath.Join(pw, "package.json")); err != nil {
+			t.Fatalf("playwright-core %q missing package.json", pw)
+		}
 	}
 }
 
